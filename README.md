@@ -3,6 +3,7 @@
 August 是一个基于 [JUCE 8](https://juce.com/) 的 Windows 桌面 DAW（数字音频工作站）原型，使用 C++20 编写，采用 CMake 构建。
 
 > 当前为开发阶段原型（v0.1.0），功能持续完善中。
+> 由于开发者时间有限，本项目主要由生成式大语言模型辅助完成，仅用于个人学习与实验，不保证长期维护或生产可用。（详见AI_ASSISTANCE.md）
 
 ![August 主界面](docs/images/screenshot-main.png)
 
