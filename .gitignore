@@ -1,0 +1,75 @@
+# ==== 构建产物（体积很大，不上传；只放行四个手工构建脚本）====
+/build/*
+!/build/cc.sh
+!/build/link.sh
+!/build/release.sh
+!/build/stale.py
+/build-clean/
+/Builds/
+/build-*/
+/r159reg/
+/r170reg/
+/r*reg/
+*.obj
+*.pdb
+*.ilk
+*.exe
+*.dll
+*.lib
+*.exp
+*.log
+
+# ==== 本地备份 / 测试产物 / 个人工程 / 内部工具（不上传）====
+/backups/
+/artifacts/
+/other/
+/tools/
+/Tests/
+/PluginDevKit/
+*.jhost
+*.jhost.bak
+*.miora
+
+# ==== 密钥 / AI 对话记录 / 音频素材（不上传）====
+.env*
+*.pem
+*.key
+credentials*
+*.august-chat.json
+*.sf2
+*.wav
+*.mp3
+/third_party/vst2sdk/pluginterfaces/
+
+# ==== 助手本地数据（不上传）====
+/.workbuddy/
+/.agents/
+/.tmpconv/
+/.tmpscrape/
+
+# ==== 根目录零散草稿/临时文件（不上传）====
+/1）时
+/「1
+/用户反馈（截图）：钢琴窗下方条左上角是
+/进不去
+/\*\*提案，未实现\*\*。本文只讲一条轨道里的 MIDI 通道怎么被送到不同乐器。
+/\*\*提案，未实现\*\*。本文只讲音符内部的音高怎么弯。
+
+# ==== 系统杂项 ====
+.DS_Store
+Thumbs.db
+desktop.ini
+*提案*
+
+# ==== 公开仓库只保留精选文档与源码（开发过程文档/截图/草稿留在本机）====
+/docs/*
+!/docs/使用说明书-各界面详解.md
+!/docs/AI-内置插件手册.md
+!/docs/MCP使用说明.md
+!/docs/images/
+/docs/images/*
+!/docs/images/screenshot-main.png
+/AGENTS.md
+/工程规范.txt
+/August.jucer
+/JuceLibraryCode/
