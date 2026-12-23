@@ -10,7 +10,7 @@ const juce::Identifier kPropTrackId { "id" };
 const juce::Identifier kPropTrackType { "type" };
 } // namespace
 
-// 第 125 轮：轨道高度来自设置，左右两侧都用它。
+// 轨道高度来自设置，左右两侧都用它。
 int LaneHeight() noexcept
 {
     return august::GetTrackHeightSetting();
@@ -68,7 +68,7 @@ std::vector<LaneInfo> BuildLaneList (const ProjectModel& model)
         lane.track_id = track_id;
         lane.tree_index = i;
         lane.y = y;
-        // 第 117 轮：轨道纵向折叠 → 行高减半（与组头同高）。
+        // 轨道纵向折叠 → 行高减半（与组头同高）。
         lane.height = model.IsTrackCollapsed (track_id) ? ModuleRowHeight() : LaneHeight();
         lanes.push_back (lane);
         y += lane.height;

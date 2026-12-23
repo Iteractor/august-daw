@@ -24,7 +24,7 @@ MixNodeID NodeGraphModel::AddNode (MixNodeType type, const juce::String& title)
     return AddNodeWithId (AllocateNodeId(), type, title);
 }
 
-// 第 36 轮：用指定 ID 建节点（加载工程时恢复原 ID —— 自动化绑定串里存的是它）。
+// 用指定 ID 建节点（加载工程时恢复原 ID —— 自动化绑定串里存的是它）。
 MixNodeID NodeGraphModel::AddNodeWithId (MixNodeID id, MixNodeType type,
                                          const juce::String& title)
 {
@@ -34,7 +34,7 @@ MixNodeID NodeGraphModel::AddNodeWithId (MixNodeID id, MixNodeType type,
     node.id = id_usable ? id : AllocateNodeId();
     node.type = type;
     node.title = title.isEmpty() ? MixNodeTypeDefaultTitle (type) : title;
-    // 第 12 轮：内置 DSP 节点参数按定义初始化默认值。
+    // 内置 DSP 节点参数按定义初始化默认值。
     const auto defs = GetNodeParamDefs (type);
     for (const auto& def : defs)
         node.param_values.push_back (def.default_value);
@@ -120,7 +120,7 @@ bool NodeGraphModel::RemoveNode (MixNodeID node_id)
     if (it == _nodes.end())
         return false;
 
-    // 第 136 轮（用户："Track out 节点现在无法删除了"）：
+    // （用户："Track out 节点现在无法删除了"）：
     // 只有**输入节点**仍然不可删除（它是"这条轨的声音从哪来"的定义）。
     // 输出节点可以删：删的若是"声明的输出"，就把声明改指向本图里另一个
     // TrackAudioOut / GroupAudioOut（没有就置空 —— 此时该轨暂时不外送，
@@ -128,12 +128,12 @@ bool NodeGraphModel::RemoveNode (MixNodeID node_id)
     if (node_id == _input_node_id)
         return false;
 
-    // 第 40 轮 / 第 43 轮（用户要求）：**只有"每轨默认那个推子"不可删除**，
+    // / （用户要求）：**只有"每轨默认那个推子"不可删除**，
     // 用户自己新建的推子可以删。
-    //   · 默认推子 = `FindFaderNode()` 返回的那个（`_nodes` 是 std::map，按 ID 升序，
-    //     也就是**最早创建**的那个：新建轨道时自动串进链路、或老工程迁移时补上的那个）。
-    //     它就是"主界面那两个旋钮"在图上的落点，删掉对应关系就断了。
-    //   · 用户后来从菜单加的 fader 拿到更大的 ID → **可删**（不妨碍随手加/拆电平节点）。
+    // · 默认推子 = `FindFaderNode()` 返回的那个（`_nodes` 是 std::map，按 ID 升序，
+    // 也就是**最早创建**的那个：新建轨道时自动串进链路、或老工程迁移时补上的那个）。
+    // 它就是"主界面那两个旋钮"在图上的落点，删掉对应关系就断了。
+    // · 用户后来从菜单加的 fader 拿到更大的 ID → **可删**（不妨碍随手加/拆电平节点）。
     // 想把这一个拿出电路请**断开连线**（它是普通节点，线照样能拆），不是删除。
     if (it->second.type == MixNodeType::kFader && ! _allow_fader_removal_for_test
         && IsDefaultFader (node_id))
@@ -162,7 +162,7 @@ bool NodeGraphModel::RemoveNode (MixNodeID node_id)
     return true;
 }
 
-// 第 38 轮：本图里的推子节点（音量+声像）。
+// 本图里的推子节点（音量+声像）。
 MixNodeID NodeGraphModel::FindFaderNode() const noexcept
 {
     for (const auto& entry : _nodes)
@@ -175,7 +175,7 @@ MixNodeID NodeGraphModel::FindFaderNode() const noexcept
 // 用反向 DFS：从"喂给它的那些节点"往上找，命中推子节点即为推子后。
 bool NodeGraphModel::IsInputPostFader (MixNodeID node_id) const
 {
-    // 第 38 轮：推子成了普通节点 → 取点判定的参照物优先用推子节点；
+    // 推子成了普通节点 → 取点判定的参照物优先用推子节点；
     // 旧工程 / 用户删掉推子节点时退回输出节点（那时推子确实在输出节点内部）。
     MixNodeID fader = FindFaderNode();
     if (fader == kInvalidNodeID)
@@ -209,7 +209,7 @@ bool NodeGraphModel::IsInputPostFader (MixNodeID node_id) const
 
 MixNodeID NodeGraphModel::GetDefaultFaderNode() const noexcept
 {
-    // 第 135 轮：登记过的优先（建图时 / pattern 组初始化时写入）。
+    // 登记过的优先（建图时 / pattern 组初始化时写入）。
     if (_default_fader_resolved && _default_fader_id != kInvalidNodeID
         && GetNode (_default_fader_id) != nullptr)
         return _default_fader_id;
@@ -219,9 +219,9 @@ MixNodeID NodeGraphModel::GetDefaultFaderNode() const noexcept
 }
 
 //==============================================================================
-// 第 136 轮：输出链路里"最靠近输出"的推子（见头文件说明）。
+// 输出链路里"最靠近输出"的推子（见头文件说明）。
 // 做法：从输出节点沿**反向**连线做 BFS，第一个遇到的 kFader 就是答案
-//      （BFS 保证层数最少 = 离输出最近 = 链路里最后一个处理环节）。
+// （BFS 保证层数最少 = 离输出最近 = 链路里最后一个处理环节）。
 //==============================================================================
 MixNodeID NodeGraphModel::FindOutputFaderNode() const noexcept
 {
@@ -261,10 +261,10 @@ bool NodeGraphModel::InsertNodeIntoDefaultChain (MixNodeID node_id)
         return false;
 
     //==========================================================================
-    // 插入点（第 136 轮加固）：优先"输出链路上最靠近输出的推子"，
+    // 插入点（加固）：优先"输出链路上最靠近输出的推子"，
     // 其次"登记过的默认推子"，最后才是输出端点。
-    //   旧顺序是先取默认推子 —— 一旦这个登记值不在当前链路上（改过线/旧工程），
-    //   节点就被插到输出端点前面，等于插到了推子**之后**（推子不再是最后一步）。
+    // 旧顺序是先取默认推子 —— 一旦这个登记值不在当前链路上（改过线/旧工程），
+    // 节点就被插到输出端点前面，等于插到了推子**之后**（推子不再是最后一步）。
     //==========================================================================
     MixNodeID target = FindOutputFaderNode();
     if (target == kInvalidNodeID || GetNode (target) == nullptr)
@@ -278,40 +278,101 @@ bool NodeGraphModel::InsertNodeIntoDefaultChain (MixNodeID node_id)
     if (pins == nullptr)
         return false;
 
+    // （用户选择"按真实接口适配任意插件"）：自动接线不再看节点类型，
+    // 只看插件实际暴露出来的口：音频入/出、MIDI 入/出可以任意组合。
     int in_pin = -1;
     int out_pin = -1;
-    bool input_is_midi = false;
+    int audio_in = -1, audio_out = -1, midi_in = -1, midi_out = -1;
     for (size_t i = 0; i < pins->size(); ++i)
     {
         const auto& pin = (*pins)[i];
-        if (pin.kind == PinKind::kInput && in_pin < 0)
+        if (pin.kind == PinKind::kInput)
         {
-            in_pin = (int) i;
-            input_is_midi = (pin.data_type == PinDataType::kMidi);
+            if (in_pin < 0) in_pin = (int) i;
+            if (pin.data_type == PinDataType::kAudio && audio_in < 0) audio_in = (int) i;
+            if (pin.data_type == PinDataType::kMidi && midi_in < 0) midi_in = (int) i;
         }
-        if (pin.kind == PinKind::kOutput && out_pin < 0)
-            out_pin = (int) i;
+        if (pin.kind == PinKind::kOutput)
+        {
+            if (out_pin < 0) out_pin = (int) i;
+            if (pin.data_type == PinDataType::kAudio && audio_out < 0) audio_out = (int) i;
+            if (pin.data_type == PinDataType::kMidi && midi_out < 0) midi_out = (int) i;
+        }
     }
+    // 常用的音频节点：按音频口插入（MIDI 口只作附加连接，不能把音频链打断）。
+    if (audio_out >= 0)
+        out_pin = audio_out;
+    if (audio_in >= 0)
+        in_pin = audio_in;
+    else if (midi_in >= 0)
+        in_pin = midi_in;
     if (in_pin < 0 || out_pin < 0)
         return false;
+
+    auto find_midi_source = [this, node_id]() -> MixNodeID
+    {
+        MixNodeID source_node = _input_node_id;
+        const MixNode* src = GetNode (source_node);
+        if (src == nullptr || src->type != MixNodeType::kMidiIn)
+        {
+            source_node = kInvalidNodeID;
+            for (const auto& entry : _nodes)
+                if (entry.second.type == MixNodeType::kMidiIn && entry.first != node_id)
+                {
+                    source_node = entry.first;
+                    break;
+                }
+        }
+        return source_node;
+    };
+
+    // 纯 MIDI 效果（MIDI 入 -> MIDI 出，没有任何音频口）：串到已有的 MIDI 链路里。
+    // 例：MidiIn -> 琶音器 -> 合成器。把原先从 MidiIn 出发的 MIDI 连接改由本节点输出。
+    if (audio_in < 0 && audio_out < 0 && midi_in >= 0 && midi_out >= 0)
+    {
+        const MixNodeID source_node = find_midi_source();
+        if (source_node == kInvalidNodeID || source_node == node_id)
+            return false;
+        std::vector<MixConnection> outgoing;
+        for (const auto& conn : _connections)
+            if (conn.source.node_id == source_node && conn.dest.node_id != node_id)
+                outgoing.push_back (conn);
+        AddConnection ({ source_node, 0 }, { node_id, midi_in });
+        for (const auto& conn : outgoing)
+        {
+            if (! RemoveConnection (conn.source, conn.dest))
+                continue;
+            AddConnection ({ node_id, midi_out }, conn.dest);
+        }
+        return true;
+    }
+
+    // 有音频输入的普通插件：若还带 MIDI 输入（声码器、MIDI 控制的滤波器等），
+    // 同时把设备 MIDI 接到它的 MIDI 口；没有就什么都不加。
+    if (audio_in >= 0 && midi_in >= 0)
+    {
+        const MixNodeID midi_source = find_midi_source();
+        if (midi_source != kInvalidNodeID && midi_source != node_id)
+            AddConnection ({ midi_source, 0 }, { node_id, midi_in });
+    }
+
+    const bool input_is_midi = audio_in < 0 && midi_in >= 0;
 
     const MixPinID target_in { target, 0 };
 
     //==========================================================================
     // ① 乐器（MIDI 入 / 音频出）
-    //
-    // 第 166 轮（用户："新建节点不要断开已有连线"）：
+    // （用户："新建节点不要断开已有连线"）：
     // 旧实现为了给新乐器腾出推子的输入口，会把 `原乐器 -> 推子` 整根删掉 ——
     // 用户看到的就是"我只是加了个乐器，原来那个乐器的线却没了"。
     // 新规则（**两条链都保留、新乐器也立刻有声**）：
-    //   · 推子输入口空着 → `MidiIn -> 新乐器 -> 推子`（纯新增）；
-    //   · 已被占用 → 自动加一个 `com` 合并节点：
-    //       原上游 -> com -> 推子        （原信号路径没丢，只是经过 com）
-    //       MidiIn -> 新乐器 -> com      （新乐器也进同一条链）
-    //     com 的输入脚按需扩到 `原上游数 + 1`，失败时整张图回滚并删掉 com。
-    //
+    // · 推子输入口空着 → `MidiIn -> 新乐器 -> 推子`（纯新增）；
+    // · 已被占用 → 自动加一个 `com` 合并节点：
+    // 原上游 -> com -> 推子        （原信号路径没丢，只是经过 com）
+    // MidiIn -> 新乐器 -> com      （新乐器也进同一条链）
+    // com 的输入脚按需扩到 `原上游数 + 1`，失败时整张图回滚并删掉 com。
     // 为什么不"让新乐器悬空等用户手动接"：那样虽然没删线，但新乐器是哑的，
-    // 用户会以为"加了没声"，上一轮（第 135 轮）就是为这个问题才加的自动串联。
+    // 用户会以为"加了没声"，之前就是为这个问题才加的自动串联。
     //==========================================================================
     if (input_is_midi)
     {
@@ -320,18 +381,7 @@ bool NodeGraphModel::InsertNodeIntoDefaultChain (MixNodeID node_id)
             if (conn.dest.node_id == target && conn.source.node_id != node_id)
                 into_target.push_back (conn);
 
-        MixNodeID source_node = _input_node_id;
-        const MixNode* src = GetNode (source_node);
-        if (src == nullptr || src->type != MixNodeType::kMidiIn)
-        {
-            source_node = kInvalidNodeID;
-            for (const auto& entry : _nodes)
-                if (entry.second.type == MixNodeType::kMidiIn)
-                {
-                    source_node = entry.first;
-                    break;
-                }
-        }
+        MixNodeID source_node = find_midi_source();
 
         if (source_node != kInvalidNodeID && source_node != node_id)
             AddConnection ({ source_node, 0 }, { node_id, in_pin });
@@ -421,11 +471,10 @@ bool NodeGraphModel::InsertNodeIntoDefaultChain (MixNodeID node_id)
 
     //==========================================================================
     // ② 效果器 / 内置 DSP（音频入 / 音频出）：插进插入点的上游，逐根改线。
-    //    先收集再改（不能边遍历 _connections 边删）。
-    //
-    //    第 166 轮：整套改线做成**事务** —— 只要有一根接不回去，就把整张图的
-    //    连线恢复到改线之前。旧实现只还原"当前这一根"，前面已经改掉的几根留在
-    //    半截状态里（典型表现：插一个效果器，轨道上原来那几条线全乱了）。
+    // 先收集再改（不能边遍历 _connections 边删）。
+    // 整套改线做成**事务** —— 只要有一根接不回去，就把整张图的
+    // 连线恢复到改线之前。旧实现只还原"当前这一根"，前面已经改掉的几根留在
+    // 半截状态里（典型表现：插一个效果器，轨道上原来那几条线全乱了）。
     //==========================================================================
     std::vector<MixConnection> into_target;
     for (const auto& conn : _connections)
@@ -500,15 +549,14 @@ MixNode* NodeGraphModel::GetNode (MixNodeID node_id) noexcept
 }
 
 //==============================================================================
-// 第 156 轮：深拷贝整张图（复制轨道用）。
-//
+// 深拷贝整张图（复制轨道用）。
 // 三个必须做对的地方（都是本项目踩过的坑）：
-//   ① **节点 ID 重新分配**：引擎的 `_engine_nodes` 不分轨，同号会互相覆盖
-//      （第 153 轮"只有一条轨出声"就是这么来的）；
-//   ② **引脚 ID 重写**：UI 的 `_pin_layouts` 按 pin.id 建键，拷旧 id 会让连线
-//      世界坐标查不到 → 零长度曲线（第 155 轮总览"没有连线"）；
-//   ③ 连线、输入/输出、默认推子、目标组、节点级路由都要按 id 映射搬过去，
-//      否则复制出来的轨道"有节点但没声音"。
+// ① **节点 ID 重新分配**：引擎的 `_engine_nodes` 不分轨，同号会互相覆盖
+// （"只有一条轨出声"就是这么来的）；
+// ② **引脚 ID 重写**：UI 的 `_pin_layouts` 按 pin.id 建键，拷旧 id 会让连线
+// 世界坐标查不到 → 零长度曲线（总览"没有连线"）；
+// ③ 连线、输入/输出、默认推子、目标组、节点级路由都要按 id 映射搬过去，
+// 否则复制出来的轨道"有节点但没声音"。
 //==============================================================================
 void NodeGraphModel::CloneInto (NodeGraphModel& dst,
                                 std::map<MixNodeID, MixNodeID>* out_id_map) const
@@ -555,7 +603,7 @@ void NodeGraphModel::CloneInto (NodeGraphModel& dst,
         for (const auto& point : src.env_points)
             dst.AddNodeEnvPoint (new_id, point.beat, point.value);
 
-        // 第 156 轮：Bit Invader 的波表也要一起复制（否则复制出来的轨道音色变了）。
+        // Bit Invader 的波表也要一起复制（否则复制出来的轨道音色变了）。
         if (! src.wavetable.empty())
             dst.SetNodeWavetable (new_id, src.wavetable);
     }
@@ -685,8 +733,8 @@ bool NodeGraphModel::GetNodePreFader (MixNodeID node_id) const noexcept
 }
 
 //==============================================================================
-// 第 156 轮：Bit Invader 手绘波表（纯数据；不在这里推引擎 —— 引擎侧由
-//   UI 显式调 MixEngine::SetBitInvaderWave，加载期由 MixNodesInternal 推）。
+// Bit Invader 手绘波表（纯数据；不在这里推引擎 —— 引擎侧由
+// UI 显式调 MixEngine::SetBitInvaderWave，加载期由 MixNodesInternal 推）。
 //==============================================================================
 void NodeGraphModel::SetNodeWavetable (MixNodeID node_id, const std::vector<float>& table)
 {
@@ -813,7 +861,7 @@ MixError NodeGraphModel::AddConnection (const MixPinID& source, const MixPinID& 
 }
 
 //==============================================================================
-// 第 13 轮：env 节点包络关键点（拍/值；同拍去重 = 后添加生效）。
+// env 节点包络关键点（拍/值；同拍去重 = 后添加生效）。
 int NodeGraphModel::AddNodeEnvPoint (MixNodeID node_id, double beat, double value)
 {
     auto* node = GetNode (node_id);

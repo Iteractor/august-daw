@@ -7,8 +7,7 @@
 
 #include <cmath>
 //==============================================================================
-// 内置乐器 / 组输入 / 广播收发 处理器实现（第 20 轮从 MixEngine.cpp 拆出）。
-//
+// 内置乐器 / 组输入 / 广播收发 处理器实现（从 MixEngine.cpp 拆出）。
 // BuiltInInstrumentProcessor：默认内置 VSTi（正弦合成，供没有 VST3 的乐器轨试听）
 // 及其音色/发声类；GroupInProcessor：把子级轨道汇总到组；
 // Broadcast 收发：跨轨共享音频/MIDI 的总线（双缓冲，见 MixEngine 的
@@ -46,15 +45,15 @@ public:
         _level = velocity * 0.25f;
         _phase = 0.0;
         _lfo_phase = 0.0;
-        _env = 0.0f;        // 第 39 轮：起音斜坡（防硬起咔哒）
+        _env = 0.0f;        // 起音斜坡（防硬起咔哒）
         _releasing = false;
-        // 第 14 轮：音符声像（CC10，在 NoteOn 之前同块写入 _owner->_pan_cc）。
+        // 音符声像（CC10，在 NoteOn 之前同块写入 _owner->_pan_cc）。
         if (_owner != nullptr)
             _pan = juce::jlimit (-1.0f, 1.0f, (_owner->GetLastPanCc() - 64) / 63.0f);
         _active = true;
     }
 
-    // 第 39 轮：延音踏板/换音用**尾音释放**（5ms 斜坡），不再硬切（会咔哒）。
+    // 延音踏板/换音用**尾音释放**（5ms 斜坡），不再硬切（会咔哒）。
     void stopNote (float, bool allow_tail_off) override
     {
         if (allow_tail_off)
@@ -77,12 +76,12 @@ public:
         if (! _active)
             return;
 
-        // 第 14 轮：恒定功率声像（pan=-1 全左，+1 全右）。
+        // 恒定功率声像（pan=-1 全左，+1 全右）。
         const float angle = (_pan + 1.0f) * juce::MathConstants<float>::pi / 4.0f;
         const float gain_l = std::cos (angle);
         const float gain_r = std::sin (angle);
 
-        // 第 39 轮：弯音 + 颤音（调制轮/触后）+ 波形（程序变更）——每块读一次。
+        // 弯音 + 颤音（调制轮/触后）+ 波形（程序变更）——每块读一次。
         const float bend = _owner != nullptr ? _owner->GetBendSemitones() : 0.0f;
         const float vibrato = _owner != nullptr ? _owner->GetVibratoSemitones() : 0.0f;
         const int waveform = _owner != nullptr ? _owner->GetWaveformIndex() : 0;
@@ -157,11 +156,11 @@ private:
     BuiltInInstrumentProcessor* _owner = nullptr;
     double _phase = 0.0;
     double _phase_step = 0.0;
-    double _lfo_phase = 0.0;    // 第 39 轮：颤音 LFO
+    double _lfo_phase = 0.0;    // 颤音 LFO
     float _level = 0.0f;
-    float _env = 0.0f;          // 第 39 轮：起音/释放包络（0..1）
-    bool _releasing = false;    // 第 39 轮：尾音释放中
-    float _pan = 0.0f;   // 第 14 轮：声像 -1..1
+    float _env = 0.0f;          // 起音/释放包络（0..1）
+    bool _releasing = false;    // 尾音释放中
+    float _pan = 0.0f;   // 声像 -1..1
     bool _active = false;
 };
 
@@ -185,7 +184,7 @@ void BuiltInInstrumentProcessor::prepareToPlay (double sample_rate, int samples_
 {
     ignoreUnused (samples_per_block);
     _synth.setCurrentPlaybackSampleRate (sample_rate);
-    // 第 39 轮：**复音**（旧实现只加 1 个 voice = 单音，弹和弦会互相抢音）。
+    // **复音**（旧实现只加 1 个 voice = 单音，弹和弦会互相抢音）。
     // 16 个足够弹和弦/多指，且只在真的同时按下时才占 CPU。
     if (_synth.getNumVoices() == 0)
         for (int i = 0; i < 16; ++i)
@@ -199,16 +198,16 @@ void BuiltInInstrumentProcessor::releaseResources()
 void BuiltInInstrumentProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
 {
     //==========================================================================
-    // 第 39 轮：**完整 MIDI 支持**的控制器预扫描（音符事件仍交给 Synthesiser 的
+    // **完整 MIDI 支持**的控制器预扫描（音符事件仍交给 Synthesiser 的
     // renderNextBlock 分发，这里只处理它不管的：弯音 / 调制 / 延音 / 音量 / 表情 /
     // 触后 / 程序变更 / 全音符关）。
-    //   · 弯音       0xE0（中心 0x2000）→ ±2 半音
-    //   · CC1  调制轮 → 颤音（最多 ±0.5 半音）
-    //   · CC64 延音踏板（>=64 踩下）：交给 Synthesiser，NoteOff 后延迟停音
-    //   · CC7 / CC11  → 通道音量 / 表情（作用在整条输出上）
-    //   · CC10        → 声像（既有，每音符在 startNote 读取）
-    //   · CC120/123   → 全音符关；CC121 → 复位控制器
-    //   · 通道压力/复音触后 → 颤音；程序变更 → 波形（0..3）
+    // · 弯音       0xE0（中心 0x2000）→ ±2 半音
+    // · CC1  调制轮 → 颤音（最多 ±0.5 半音）
+    // · CC64 延音踏板（>=64 踩下）：交给 Synthesiser，NoteOff 后延迟停音
+    // · CC7 / CC11  → 通道音量 / 表情（作用在整条输出上）
+    // · CC10        → 声像（既有，每音符在 startNote 读取）
+    // · CC120/123   → 全音符关；CC121 → 复位控制器
+    // · 通道压力/复音触后 → 颤音；程序变更 → 波形（0..3）
     //==========================================================================
     for (const auto metadata : midi)
     {
@@ -425,7 +424,7 @@ void GroupInProcessor::setStateInformation (const void* data, int size_in_bytes)
 }
 
 //==============================================================================
-// BroadcastSenderProcessor（第 4 轮）
+// BroadcastSenderProcessor
 //==============================================================================
 BroadcastSenderProcessor::BroadcastSenderProcessor (BroadcastBusState* bus)
     : _bus (bus)
@@ -525,7 +524,7 @@ void BroadcastSenderProcessor::setStateInformation (const void* data, int size_i
 }
 
 //==============================================================================
-// BroadcastReceiverProcessor（第 4 轮）
+// BroadcastReceiverProcessor
 //==============================================================================
 BroadcastReceiverProcessor::BroadcastReceiverProcessor (BroadcastBusState* bus)
     : _bus (bus)

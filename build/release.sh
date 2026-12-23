@@ -1,12 +1,10 @@
 #!/usr/bin/env bash
 # ============================================================================
 # 单文件发布构建：静态 CRT（/MT）+ Release 优化（/O2 + /DNDEBUG）。
-#
 # 用法（在 build/ 目录下执行）：
 #   bash release.sh              # 编译全部源码并链接
 #   bash release.sh --link-only  # 只重新链接（源码没变时）
 # 产物：dist/August.exe（只依赖 Windows 自带系统 DLL）
-#
 # 可配置环境变量：
 #   VCDIR             MSVC x64 工具链目录
 #   SDK               Windows SDK 根目录
@@ -59,7 +57,7 @@ FLAGS=(/c /nologo /std:c++20 /EHa /utf-8 /bigobj /MP4 /W3
   /DJUCE_MODULE_AVAILABLE_juce_audio_formats=1 /DJUCE_MODULE_AVAILABLE_juce_audio_processors=1
   /DJUCE_MODULE_AVAILABLE_juce_audio_processors_headless=1 /DJUCE_MODULE_AVAILABLE_juce_dsp=1)
 
-INCLUDES=(/IAugust_artefacts/JuceLibraryCode /I../Source /I../Source/Audio
+INCLUDES=(/IAugust_artefacts/JuceLibraryCode /I../Source /I../Source/Audio /I../third_party/clap/include
           /I../Source/Mix /I../Source/Model /I../Source/UI /I../Source/Plugins
           "/I$J" "/I$J/juce_audio_processors_headless/format_types/VST3_SDK")
 

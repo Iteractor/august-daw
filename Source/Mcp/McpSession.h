@@ -1,14 +1,12 @@
 #pragma once
 
 //==============================================================================
-// 第 61 轮：一次 MCP 会话的"上下文"。
-//
+// 一次 MCP 会话的"上下文"。
 // 只持有**引用/指针**，不拥有任何东西 —— 生命周期由调用方（Main.cpp 或测试）决定。
 // 这样同一套工具实现既能在 `August.exe --mcp` 的 headless 进程里跑，
 // 也能在回归测试里对着一份临时 ProjectModel 跑，不需要任何 UI。
-//
 // ★ 线程约定：所有工具执行必须在**消息线程**（模型非线程安全、UI 也在用它）。
-//   会话本身不做线程检查 —— 调度是 McpServer 的责任（见 McpServer::RunStdioLoop）。
+// 会话本身不做线程检查 —— 调度是 McpServer 的责任（见 McpServer::RunStdioLoop）。
 //==============================================================================
 
 #include "McpJson.h"
@@ -39,7 +37,7 @@ public:
     void SetProjectPath (const juce::File& file) { _project_path = file; }
     juce::File GetProjectPath() const { return _project_path; }
 
-    // 第 64 轮（TCP 活会话）：**禁止换工程**。
+    // （TCP 活会话）：**禁止换工程**。
     // 运行中的宿主里 `LoadFromFile` 会把模型整体换掉，界面持有的引用/窗口全乱；
     // 换工程必须走界面。stdio 会话（一次性进程）保持允许。
     void SetAllowProjectLoad (bool allow) noexcept { _allow_project_load = allow; }

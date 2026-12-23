@@ -32,7 +32,7 @@ void PhaseVocoderPitchShifter::Prepare (double sample_rate, int samples_per_bloc
 
     // 窗长 = 最接近 43ms 的 2 的幂，夹在 [1024, 8192]。
     // （取"最接近"而不是"不小于"：43ms@48k 目标 2064，取最近是 2048 而不是 4096，
-    //   延迟少一半。）
+    // 延迟少一半。）
     int n = 1024;
     const double want = _sample_rate * kWindowSeconds;
     if (want > 1.0)
@@ -116,7 +116,7 @@ void PhaseVocoderPitchShifter::Reset() noexcept
     _out_read = 0;
     _out_write = Wrap (_latency, _out_size);
 
-    // 第 160 轮：换挡过渡状态清零（SetSemitones 会在 Reset 之后按需重新设置）。
+    // 换挡过渡状态清零（SetSemitones 会在 Reset 之后按需重新设置）。
     _prime_remaining = 0;
     _xfade_remaining = 0;
     _xfade_total = 0;
@@ -138,7 +138,7 @@ void PhaseVocoderPitchShifter::SetSemitones (double semitones) noexcept
     if (_prepared && was_bypass && ! _bypass)
     {
         Reset();
-        // 第 160 轮：Reset 之后输出延迟线里是 `_latency` 个零。不要把它们放出去
+        // Reset 之后输出延迟线里是 `_latency` 个零。不要把它们放出去
         //（那就是"按一下 pitch，声音断一下"），先原样输出干信号，再交叉淡入。
         _prime_remaining = _latency;
         _xfade_remaining = 0;
@@ -152,7 +152,7 @@ void PhaseVocoderPitchShifter::SetSemitones (double semitones) noexcept
         int hs = (int) std::llround ((double) _ha * _ratio);
         hs = juce::jlimit (1, _half, hs);
         _hs = hs;
-        // 第 175 轮：重采样倍率 = hs/ha；倍率变了才重建 sinc 权重表。
+        // 重采样倍率 = hs/ha；倍率变了才重建 sinc 权重表。
         const double step = (double) _hs / (double) _ha;
         if (std::abs (step - _kernel_step) > 1.0e-6)
         {
@@ -182,7 +182,7 @@ void PhaseVocoderPitchShifter::Process (juce::AudioBuffer<float>& buffer, int nu
     for (int s = 0; s < num_samples; ++s)
     {
         // ① 输入推进；每凑满一个分析步长就跑一帧。
-        //    干信号必须先取出来（下面同一格会被写成输出）。
+        // 干信号必须先取出来（下面同一格会被写成输出）。
         float dry[kMaxChannels] = { 0.0f, 0.0f };
         for (int c = 0; c < channels; ++c)
         {
@@ -201,7 +201,7 @@ void PhaseVocoderPitchShifter::Process (juce::AudioBuffer<float>& buffer, int nu
         }
 
         // ② 输出（延迟线保证输出与输入等长）。
-        //    换挡过渡：先整段干声，再 20ms 交叉淡入到湿声（见头文件说明）。
+        // 换挡过渡：先整段干声，再 20ms 交叉淡入到湿声（见头文件说明）。
         const bool priming = _prime_remaining > 0;
         if (! priming && _prime_remaining == 0 && _xfade_remaining == 0 && _xfade_total > 0)
             _xfade_remaining = _xfade_total;   // 干声段刚结束 → 进入交叉淡入
@@ -239,7 +239,7 @@ void PhaseVocoderPitchShifter::RunFrame() noexcept
 
     //--------------------------------------------------------------------------
     // ① 先把 OLA 缓冲里最靠前的 hs 个样本"归一化 + 重采样"成 ha 个输出样本。
-    //    第 k 帧覆盖伸缩域 [k·hs, (k+1)·hs)，所以逐帧重采样是精确拼接、无接缝。
+    // 第 k 帧覆盖伸缩域 [k·hs, (k+1)·hs)，所以逐帧重采样是精确拼接、无接缝。
     //--------------------------------------------------------------------------
     const double step = (double) hs / (double) _ha;   // 每个输出样本消耗的伸缩域样本数
 
@@ -253,7 +253,7 @@ void PhaseVocoderPitchShifter::RunFrame() noexcept
 
         for (int c = 0; c < kMaxChannels; ++c)
         {
-            // 第 175 轮：线性插值 → 16 抽头窗函数 sinc（降采样时自带抗混叠低通）。
+            // 线性插值 → 16 抽头窗函数 sinc（降采样时自带抗混叠低通）。
             float y = 0.0f;
             for (int t = 0; t < SincKernelTable::kTaps; ++t)
             {
@@ -308,12 +308,11 @@ void PhaseVocoderPitchShifter::RunFrame() noexcept
 
         //======================================================================
         // 相位声码器：每个 bin 求真实频率，累积合成相位。
-        // 第 156 轮：改成 **identity phase locking**（两遍）。
-        //
+        // 改成 **identity phase locking**（两遍）。
         // 第一遍只算 mag / 原始相位 / 真实频率，并标出谱峰；
         // 第二遍才写合成相位：
-        //   · 峰 bin 正常推进 ψ = ψ_prev + ω·Hs；
-        //   · 非峰 bin 锁到最近的峰：ψ[k] = ψ[peak] + (φ[k] − φ[peak])。
+        // · 峰 bin 正常推进 ψ = ψ_prev + ω·Hs；
+        // · 非峰 bin 锁到最近的峰：ψ[k] = ψ[peak] + (φ[k] − φ[peak])。
         // 这样峰周围一个主瓣内的相对相位被完整保留，帧波形不会被摊平 ——
         // 稳态音的"颤/发虚/像混响"主要就是逐 bin 独立推进造成的。
         // （JUCE 的实数逆变换会自动按共轭镜像负频半边，所以只改 0..N/2 即可。）
@@ -348,7 +347,7 @@ void PhaseVocoderPitchShifter::RunFrame() noexcept
                 const bool peak = (m > left) && (m > right) && (m > 1.0e-7f);
                 _bin_is_peak[(size_t) k] = peak ? 1 : 0;
             }
-            // 第 175 轮：瞬态检测（帧能量突然翻几倍 = 敲击/辅音起音）。
+            // 瞬态检测（帧能量突然翻几倍 = 敲击/辅音起音）。
             // 瞬态帧直接用原始相位重建，避免相位推进把攻击抹成"颗粒/金属"。
             double frame_energy = 0.0;
             for (int k = 0; k <= _half; ++k)
@@ -378,13 +377,11 @@ void PhaseVocoderPitchShifter::RunFrame() noexcept
         }
 
         //======================================================================
-        // 第 156 轮：**垂直相位一致性**（谐波锁到基频）。
-        //
+        // **垂直相位一致性**（谐波锁到基频）。
         // identity locking 只保证"同一个峰在时间上的连续性"（水平），
         // 但复合音的各个谐波是**各自独立的峰**，它们之间的相对相位每帧都被
         // 重新打散 → 重建时互相干涉 → 包络周期性起伏（用户听到的"颤"）。
         // 实测 55Hz + 4 个谐波、+3 半音：不锁垂直相位时短时 RMS 起伏 32%。
-        //
         // 做法：把最低的显著峰当基频 f0，其余峰若落在整数倍上（±1 bin），
         // 就锁成 ψ[k] = m·ψ[f0] + (φ[k] − m·φ[f0])。这样各次谐波在重建时
         // 保持"相位是基频的整数倍"这一物理事实，干涉消失。
@@ -503,7 +500,7 @@ float PhaseVocoderPitchShifter::NormalizedOla (int channel, int index) const noe
 {
     if (channel < 0 || channel >= kMaxChannels)
         return 0.0f;
-    // 第 175 轮：负下标（本帧开头 sinc 抽头往回看）取上一帧消费掉的末尾样本。
+    // 负下标（本帧开头 sinc 抽头往回看）取上一帧消费掉的末尾样本。
     if (index < 0)
         return index >= -SincKernelTable::kRadius
                    ? _prev_out[channel][index + SincKernelTable::kRadius] : 0.0f;

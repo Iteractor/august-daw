@@ -117,9 +117,8 @@ void AddClampHint (juce::var& result, bool was_clamped, const juce::String& what
 
 //------------------------------------------------------------------------------
 // 批量写期间的"引擎重建抑制"。
-//
 // ★ 工程铁律 4：写模型会触发全量 RebuildPlaybackSnapshot；AI 一次写几百个音符
-//   就会掐断正在播的声音。所以批量接口先挂起增量同步，末尾**只重建一次**。
+// 就会掐断正在播的声音。所以批量接口先挂起增量同步，末尾**只重建一次**。
 //------------------------------------------------------------------------------
 struct EngineRebuildGuard
 {
@@ -964,7 +963,7 @@ void RegisterWriteTools (McpToolRegistry& registry)
 
                                      graph->SetNodeParamValue (node->id, index, value);
 
-                                     // 推子：参数同时是"轨道音量/声像"的唯一真相（第 38 轮）。
+                                     // 推子：参数同时是"轨道音量/声像"的唯一真相。
                                      if (graph->FindFaderNode() == node->id)
                                      {
                                          if (index == 0)
@@ -1006,7 +1005,7 @@ void RegisterWriteTools (McpToolRegistry& registry)
     }
 
     //--------------------------------------------------------------------------
-    // 自动化（第 63 轮 P3）
+    // 自动化（ P3）
     //--------------------------------------------------------------------------
     registry.Add (WriteTool ("automation_add_track",
                              juce::String (u8"新建一条自动化轨道（自动化片段都放在这种轨道上），"

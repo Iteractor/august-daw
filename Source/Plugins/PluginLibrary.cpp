@@ -1,6 +1,7 @@
 #include "PluginLibrary.h"
 
 #include "AppLog.h"
+#include "ClapPluginFormat.h"
 #include "AppSettings.h"
 
 #include <set>
@@ -46,10 +47,10 @@ void SplitCategory (const juce::String& raw, bool is_instrument,
     parts.removeEmptyStrings();
 
     // 各家用得极不统一（实测样本）：
-    //   "Fx|Modulation"                              -> 想要 Modulation
-    //   "Instrument|Synth"                           -> 想要 Synth
-    //   "Fx|Fx|Dynamics"                             -> 想要 Dynamics（重复了 Fx）
-    //   "Instrument|Instrument|Sampler|Instrument|Drum|Stereo" -> 想要 Sampler
+    // "Fx|Modulation"                              -> 想要 Modulation
+    // "Instrument|Synth"                           -> 想要 Synth
+    // "Fx|Fx|Dynamics"                             -> 想要 Dynamics（重复了 Fx）
+    // "Instrument|Instrument|Sampler|Instrument|Drum|Stereo" -> 想要 Sampler
     // 规则：**取第一个与第一段不同的段**（跳过重复的前缀）；若全相同/只有一段则留空
     //（界面归到"其它"）。这比"取第 2 段"更贴合上面四种写法。
     subgroup_out.clear();
@@ -95,7 +96,7 @@ std::vector<juce::File> GetPluginSearchDirectories()
     AddIfDirectory (dirs, juce::File::getSpecialLocation (juce::File::userDocumentsDirectory)
                               .getChildFile ("VST3"));
 
-    // 第 175 轮（用户："让插件库可以扫描的更全面"）：
+    // （用户："让插件库可以扫描的更全面"）：
     // 常见第三方/旧版安装器位置：Steinberg 目录、ProgramData、LocalAppData 下的
     // Common\VST3（很多新安装器放这里，不需要管理员权限，以前完全扫不到）。
     AddIfDirectory (dirs, juce::File ("C:/Program Files/Common Files/Steinberg/VST3"));
@@ -134,6 +135,15 @@ std::vector<juce::File> GetPluginSearchDirectories()
     for (const auto& d : GetUserPluginDirectories())
         AddIfDirectory (dirs, d);
 
+    // CLAP 标准目录（%COMMONPROGRAMFILES%\CLAP 等）。用户自定义目录
+    // 同样会被 ScanAllPlugins 递归查找 .clap 文件。
+    AddIfDirectory (dirs, juce::File ("C:/Program Files/Common Files/CLAP"));
+    AddIfDirectory (dirs, juce::File ("C:/Program Files/CLAP"));
+    AddIfDirectory (dirs, app_data.getChildFile ("August").getChildFile ("CLAP"));
+    AddIfDirectory (dirs, app_data.getChildFile ("CLAP"));
+    AddIfDirectory (dirs, juce::File::getSpecialLocation (juce::File::userHomeDirectory)
+                              .getChildFile (".clap"));
+
     return dirs;
 }
 
@@ -164,7 +174,7 @@ void SetUserPluginDirectories (const std::vector<juce::File>& dirs)
 }
 
 //==============================================================================
-// 第 81 轮：`.vst3` 包的真实大小。
+// `.vst3` 包的真实大小。
 // Windows 上包是**目录**（Contents\x86_64-win\xxx.vst3），
 // `File::getSize()` 对目录一律返回 0 —— 这就是"插件大小全是 0 bytes"的原因。
 juce::int64 GetPluginBundleSizeBytes (const juce::File& bundle)
@@ -191,7 +201,7 @@ std::vector<juce::File> FindVst3Bundles (const juce::File& dir)
     // Windows 上 `.vst3` 是**目录**（里面 Contents\x86_64-win\*.vst3 才是二进制），
     // 所以 findFilesAndDirectories + 看名字后缀，比"只找文件"更可靠。
     juce::Array<juce::File> children;
-    // 第 175 轮：不再跳过隐藏目录（部分安装器把 .vst3 放在隐藏的 AppData 目录里）。
+    // 不再跳过隐藏目录（部分安装器把 .vst3 放在隐藏的 AppData 目录里）。
     dir.findChildFiles (children,
                         juce::File::findFilesAndDirectories,
                         true, "*.vst3");
@@ -224,6 +234,18 @@ std::vector<juce::File> FindVst3Bundles (const juce::File& dir)
     return out;
 }
 
+std::vector<juce::File> FindClapFiles (const juce::File& dir)
+{
+    std::vector<juce::File> out;
+    if (! dir.isDirectory())
+        return out;
+    juce::Array<juce::File> children;
+    dir.findChildFiles (children, juce::File::findFiles, true, "*.clap");
+    for (const auto& f : children)
+        out.push_back (f);
+    return out;
+}
+
 //==============================================================================
 PluginScanResult ScanAllPlugins (const std::vector<juce::File>& dirs,
                                  const PluginScanProgress& progress)
@@ -232,7 +254,7 @@ PluginScanResult ScanAllPlugins (const std::vector<juce::File>& dirs,
     result.scanned_at = juce::Time::getCurrentTime();
 
     // 先把所有包找出来（才能给出 "N/M" 的进度）。
-    // 第 175 轮：多个扫描目录可能互相包含（如 D:\VST3 与 D:\VST3\Sub），
+    // 多个扫描目录可能互相包含（如 D:\VST3 与 D:\VST3\Sub），
     // 同一个包只保留一次（否则插件库里出现重复条目、还要读两遍元数据）。
     std::vector<juce::File> bundles;
     std::set<juce::String> seen_paths;
@@ -240,6 +262,12 @@ PluginScanResult ScanAllPlugins (const std::vector<juce::File>& dirs,
     {
         result.scanned_dirs.add (dir.getFullPathName());
         for (const auto& b : FindVst3Bundles (dir))
+        {
+            const auto key = b.getFullPathName().toLowerCase();
+            if (seen_paths.insert (key).second)
+                bundles.push_back (b);
+        }
+        for (const auto& b : FindClapFiles (dir))
         {
             const auto key = b.getFullPathName().toLowerCase();
             if (seen_paths.insert (key).second)
@@ -253,6 +281,7 @@ PluginScanResult ScanAllPlugins (const std::vector<juce::File>& dirs,
 
     // VST3 元数据读取（会把插件加载起来问它的描述）。
     juce::VST3PluginFormat format;
+    august::ClapPluginFormat clap_format;
     juce::OwnedArray<juce::PluginDescription> found;
 
     int index = 0;
@@ -265,7 +294,10 @@ PluginScanResult ScanAllPlugins (const std::vector<juce::File>& dirs,
         try
         {
             // findAllTypesForFile 返回 void（把结果填进 found）。
-            format.findAllTypesForFile (found, bundle.getFullPathName());
+            if (bundle.hasFileExtension ("clap"))
+                clap_format.findAllTypesForFile (found, bundle.getFullPathName());
+            else
+                format.findAllTypesForFile (found, bundle.getFullPathName());
         }
         catch (...)
         {
@@ -292,7 +324,7 @@ PluginScanResult ScanAllPlugins (const std::vector<juce::File>& dirs,
                 e.category = desc->category;
                 e.path = bundle.getFullPathName();
                 e.is_instrument = desc->isInstrument;
-                e.is_vst3 = true;
+                e.is_vst3 = ! bundle.hasFileExtension ("clap");
                 e.bundle_bytes = bundle_bytes;
                 SplitCategory (desc->category, desc->isInstrument, e.group, e.subgroup);
                 result.entries.push_back (std::move (e));
@@ -409,7 +441,7 @@ PluginScanResult LoadPluginCache()
             e.subgroup = o->getProperty ("subgroup").toString();
             e.path = o->getProperty ("path").toString();
             e.is_instrument = (bool) o->getProperty ("instrument");
-            // 第 81 轮：老缓存没有 "bytes" 字段（值 0）—— 补算一次，
+            // 老缓存没有 "bytes" 字段（值 0）—— 补算一次，
             // 这样用户**不需要重扫全部插件**就能看到正确的大小。
             e.bundle_bytes = (juce::int64) o->getProperty ("bytes");
             if (e.bundle_bytes <= 0 && e.path.isNotEmpty())

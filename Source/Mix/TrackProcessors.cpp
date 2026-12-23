@@ -12,11 +12,10 @@
 // 轨道处理器实现：TrackOut（推子/声像/宿主侧音符表情）、TrackSource（AudioIn：
 // 按播放头混音片段）、TrackMidiSource（MidiIn：把调度好的音符投给下游插件），
 // 以及图渲染的 SEH 防护与片段混音工具。
-//
-// 第 20 轮从 MixEngine.cpp 拆出（工程规范：单文件 <= 1100 行）。同时拆出的还有：
-//   MixEngine.cpp        主总线（Master Limiter）+ MixEngine 编排与渲染
-//   MixInstrumentDsp.cpp 内置乐器 / GroupIn / Broadcast 收发处理器
-//   MixNodes*.cpp        节点与连线管理；MixProcDsp / MixPitchDsp 内置 DSP
+// 从 MixEngine.cpp 拆出（工程规范：单文件 <= 1100 行）。同时拆出的还有：
+// MixEngine.cpp        主总线（Master Limiter）+ MixEngine 编排与渲染
+// MixInstrumentDsp.cpp 内置乐器 / GroupIn / Broadcast 收发处理器
+// MixNodes*.cpp        节点与连线管理；MixProcDsp / MixPitchDsp 内置 DSP
 //==============================================================================
 
 namespace august {
@@ -24,12 +23,11 @@ namespace august {
 namespace {
 
 //==============================================================================
-// 图渲染 SEH 防护（第 14 轮）：音频回调中的插件代码必须在 __try 中调用。
+// 图渲染 SEH 防护：音频回调中的插件代码必须在 __try 中调用。
 // 任何插件 processBlock 崩溃（AV/非法指令等）只让本块静音，宿主继续运行。
 // 前提：目标必须用 /EHa 编译（SEH 异常会触发 C++ 栈展开，释放 JUCE 图内部
 // 持有的 callback lock——否则崩溃后锁永占，下一块即死锁，表现为"功能全不能用"）。
 // 注意：__try 所在函数内不能有带析构的自动对象，全部通过参数/原始缓冲传递。
-//
 // 崩溃信息只能在 __except 的**过滤器表达式**里取（GetExceptionInformation 的限制），
 // 因此这里用一个过滤器函数写 POD，再返回 EXECUTE_HANDLER。
 int CaptureGraphCrash (unsigned int code, void* info_ptr, GraphCrashInfo* crash_out) noexcept
@@ -67,17 +65,16 @@ bool ProcessGraphBlockSafely (juce::AudioProcessor* graph,
 }
 
 //==============================================================================
-// 第 53 轮（用户报告"关闭程序时会崩溃"）：插件**卸载**阶段的 SEH 保护。
+// （用户报告"关闭程序时会崩溃"）：插件**卸载**阶段的 SEH 保护。
 // 详见 MixEngineInternal.h 的说明。核心两点：
-//   ① 崩在插件析构里 → 兜住，别把宿主一起带走；
-//   ② 兜住之后**必须放弃这块内存**（release）—— `reset()` 是在 delete 途中崩的，
-//      内部指针还指着那块"删了一半"的对象，不放弃就会在隐式析构时二次 delete。
-//
+// ① 崩在插件析构里 → 兜住，别把宿主一起带走；
+// ② 兜住之后**必须放弃这块内存**（release）—— `reset()` 是在 delete 途中崩的，
+// 内部指针还指着那块"删了一半"的对象，不放弃就会在隐式析构时二次 delete。
 // ⚠️ `__try` 里**不能构造 class 类型的临时量**，否则 MSVC 报
 // **C2712（"要求对象展开的函数中不能使用 __try"）**。
-//   · `g->reset()` 能写进 __try —— `unique_ptr::reset` 是 noexcept，且不造临时量；
-//   · `g->removeNode(NodeID{uid})` **不能** —— 形参按值传递，会在 __try 内
-//     构造一个 NodeID 临时量（实测就是这条报 C2712）。
+// · `g->reset()` 能写进 __try —— `unique_ptr::reset` 是 noexcept，且不造临时量；
+// · `g->removeNode(NodeID{uid})` **不能** —— 形参按值传递，会在 __try 内
+// 构造一个 NodeID 临时量（实测就是这条报 C2712）。
 // 所以"有临时量"的那一句挪进跳板函数，`__try` 里只留一次 POD 实参的调用。
 // ⚠️ 跳板**不能声明 noexcept**：/EHa 下 SEH 会转成 C++ 异常，而 noexcept 函数
 // 让异常外逃会直接 std::terminate —— 那就白兜了。
@@ -159,19 +156,33 @@ bool MixClipIntoBuffer (juce::AudioBuffer<float>& buffer, const TrackClipPlaybac
     if (gain <= 0.0f)
         return true;
 
-    // 第 142 轮：秒换算用**片段起点 BPM**，不用块 BPM。
-    // 块 BPM 在跨速度标记的那一块会变，拿它算读指针会让音频在标记处跳一下；
-    // 片段起点 BPM 与画面宽度（length_beats × 该段每拍像素）是同一个值。
+    // （BPM 自动化下变速片段失真）：秒换算和块内步进必须匹配。
+    // 旧实现：块首读位置用 start_bpm 的拍→秒换算（会随当前 BPM 推着走），
+    // 块内却按快照生成时的固定倍率走 —— 一旦 Auto BPM 让当前块速度偏离
+    // start_bpm，下一块起点就会跳过/倒回一段（每块一次，听感就是强失真）。
+    // · tape：源位置只由源 BPM × 手动倍率决定，块内步长用当前 BPM 计算；
+    // · wsola（已有预伸缩 buffer）：块内步长按当前 BPM / 生成 buffer 的 BPM，
+    // 保证块与块连续（buffer 的重新生成/交叉淡化仍由快照负责）；
+    // · none：按积分秒轴（原逻辑）。
     const double clip_bpm = clip.start_bpm > 0.0 ? clip.start_bpm : bpm;
     const double beats_per_second = clip_bpm / 60.0;
-    // 【第 31 轮】源内偏移（拍）：切开右半段从源文件中段开始播放——
+    const bool wsola_tape_fallback = clip.audio_mode == 1 && ! clip.buffer_prestretched;
+    const bool tape_like = clip.audio_mode == 2 || wsola_tape_fallback;
+    const double source_bpm_for_tape = clip.source_bpm > 0.0 ? clip.source_bpm : clip_bpm;
+    const double manual_for_tape = clip.manual_stretch > 0.0 ? clip.manual_stretch : 1.0;
+    double seconds_per_beat = 1.0 / juce::jmax (1.0, beats_per_second);
+    if (tape_like)
+        seconds_per_beat = (60.0 / juce::jmax (1.0, source_bpm_for_tape)) * manual_for_tape;
+    // 【】源内偏移（拍）：切开右半段从源文件中段开始播放——
     // 把偏移折进"片段内相对时间"的起点，播放/插值逻辑完全不变。
-    const bool use_absolute_seconds = clip.audio_mode == 0 && tempo_curve != nullptr;
-    const double source_offset_seconds = clip.source_offset_beats / beats_per_second;
+    // 按 BPM 曲线映射好的 wsola 缓冲也使用项目真实秒轴（同 none）。
+    const bool use_absolute_seconds = (clip.audio_mode == 0 || clip.tempo_mapped_wsola)
+                                      && tempo_curve != nullptr;
+    const double source_offset_seconds = clip.source_offset_beats * seconds_per_beat;
     double playhead_seconds = 0.0;
     if (use_absolute_seconds)
     {
-        // 第 157 轮（用户："Auto 变 BPM 会把 none 片段变成变速变调"）：
+        // （用户："Auto 变 BPM 会把 none 片段变成变速变调"）：
         // none 片段的读指针走**积分后的真实秒**，不再拿"拍差 ÷ 起点 BPM"。
         // 后者在 BPM 自动化中途改变时等于把音频按新速度播放 → 升调、提前读完。
         playhead_seconds = tempo_curve->SecondsAt (playhead_beat)
@@ -180,24 +191,35 @@ bool MixClipIntoBuffer (juce::AudioBuffer<float>& buffer, const TrackClipPlaybac
     }
     else
     {
-        playhead_seconds = (playhead_beat - clip.start_beat) / beats_per_second
+        playhead_seconds = (playhead_beat - clip.start_beat) * seconds_per_beat
                            + source_offset_seconds;
     }
-    // 第 94 轮（用户 4：变速）：读指针步长额外乘以变速倍率。
+    // （用户 4：变速）：读指针步长额外乘以变速倍率。
     // 倍率 > 1 → 每个输出样本跨过更多源样本 → 播得更快、音高更高（磁带式）；
     // 倍率 < 1 → 更慢更低。想"变速不变调"需要时间伸缩（后续可接 WSOLA）。
-    const double stretch = juce::jlimit (0.25, 4.0, clip.stretch_ratio);
-    const double ratio = (clip.source_sample_rate / sample_rate) * stretch;
-    // 第 175 轮：磁带式变速变调的重采样从线性插值换成 16 抽头窗函数 sinc，
+    double ratio = 1.0;
+    if (tape_like)
+        ratio = (clip.source_sample_rate / sample_rate)
+                * (juce::jmax (1.0, bpm) / juce::jmax (1.0, source_bpm_for_tape))
+                * manual_for_tape;
+    else if (clip.tempo_mapped_wsola)
+        ratio = clip.source_sample_rate / sample_rate;
+    else if (clip.audio_mode == 1)
+        ratio = (clip.source_sample_rate / sample_rate)
+                * (juce::jmax (1.0, bpm) / juce::jmax (1.0, clip_bpm));
+    else
+        ratio = (clip.source_sample_rate / sample_rate)
+                * juce::jlimit (0.25, 4.0, clip.stretch_ratio);
+    // 磁带式变速变调的重采样从线性插值换成 16 抽头窗函数 sinc，
     // 加速/升调时自动做抗混叠低通（线性插值会把高频折回来，听起来发刺发脏）。
-    // 第 176 轮（性能）：Build 会算 65 相位 × 16 抽头的 sin/cos/窗函数，原来**每次
+    // （性能）：Build 会算 65 相位 × 16 抽头的 sin/cos/窗函数，原来**每次
     // 调用都重建**（= 每个音频块、每个有声片段一次）。改成按 ratio 缓存的
     // thread_local 内核：倍率不变时零开销；ratio == 1（未变速、同源采样率）直接
     // 跳过 sinc 抽头，纯拷贝。
     double src_pos = playhead_seconds * clip.source_sample_rate;
     const int num_src_samples = clip.buffer->getNumSamples();
     const int num_channels = buffer.getNumChannels();
-    // 第 14 轮修复：立体声片段逐通道混音（旧实现只读通道 0 复制到两通道，
+    // 修复：立体声片段逐通道混音（旧实现只读通道 0 复制到两通道，
     // 立体声片段右声道丢失；立体声片段经 sep 拆分后左右相同 = "sep 无效"）。
     const int clip_channels = clip.buffer->getNumChannels();
     const bool unity_resample = std::abs (ratio - 1.0) < 1.0e-9;
@@ -213,7 +235,7 @@ bool MixClipIntoBuffer (juce::AudioBuffer<float>& buffer, const TrackClipPlaybac
         kernel_cache.ratio = ratio;
     }
     const august::SincKernelTable& resample_kernel = kernel_cache.kernel;
-    // 第 176 轮（性能）：读写指针提到循环外 —— 原来每个样本、每个声道都要
+    // （性能）：读写指针提到循环外 —— 原来每个样本、每个声道都要
     // getReadPointer / addSample 各查一次通道边界。
     const int mix_channels = juce::jmin (2, num_channels);
     const float* src_ptrs[2] = { nullptr, nullptr };
@@ -224,7 +246,7 @@ bool MixClipIntoBuffer (juce::AudioBuffer<float>& buffer, const TrackClipPlaybac
         dst_ptrs[c] = buffer.getWritePointer (c);
     }
 
-    // 【第 31 轮】淡入/淡出（拍 → 秒）与相位反转。fade 按"片段内相对秒"计算，
+    // 【】淡入/淡出（拍 → 秒）与相位反转。fade 按"片段内相对秒"计算，
     // 用增量步进（每样本 +1/时长），避免逐样本除法。
     const double offset_seconds = source_offset_seconds;
     const double rel_seconds_begin = playhead_seconds - offset_seconds;
@@ -252,7 +274,7 @@ bool MixClipIntoBuffer (juce::AudioBuffer<float>& buffer, const TrackClipPlaybac
     const float base_gain = gain * sign;
 
     //==========================================================================
-    // 第 159 轮：修好第 158 轮的**死代码**。
+    // 修好的**死代码**。
     // 旧写法 `double declick = 1.0; ... jmin(1.0, declick)` —— 数值永远是 1，
     // 所谓"5ms 淡入"根本没发生，所以用户一改 BPM 还是听见撕裂。
     // 现在用"换 buffer 时的拍位 → 当前拍位"经 tempo_curve 积分出的**真实秒数**
@@ -275,7 +297,7 @@ bool MixClipIntoBuffer (juce::AudioBuffer<float>& buffer, const TrackClipPlaybac
     }
 
     //==========================================================================
-    // 第 161 轮（用户 P0-2）：**真交叉淡化**。
+    // （用户 P0-2）：**真交叉淡化**。
     // 换伸缩 buffer 的那一小段里，把"切换前那份内容"一起读出来按 1−a 混进去，
     // 于是既没有空洞、也没有硬切（旧实现只有"淡入新的"，等于压出一个小洞）。
     // 两份 buffer 的读位置都由同一个 playhead_seconds 决定，无需跨块状态。
@@ -286,9 +308,23 @@ bool MixClipIntoBuffer (juce::AudioBuffer<float>& buffer, const TrackClipPlaybac
     const double xfade_rate = clip.xfade_source_sample_rate > 0.0
                                  ? clip.xfade_source_sample_rate
                                  : clip.source_sample_rate;
-    double xfade_pos = playhead_seconds * xfade_rate;
     const bool use_xfade = xfade != nullptr && clip.declick_samples > 0
                            && declick < 1.0;
+    // 旧 buffer 是按它自己的 start_bpm（或原始素材的等效基准）生成的，
+    // 交叉淡化时必须用它自己的拍→秒映射来读，不能拿新 buffer 的 start_bpm 去读
+    // —— 否则新旧两份内容不在同一段源素材位置上，跳变时反而混出更强的噪声。
+    const double xfade_bpm = clip.xfade_start_bpm > 0.0 ? clip.xfade_start_bpm
+                                                          : clip_bpm;
+    double xfade_pos = 0.0;
+    double xfade_step = 0.0;
+    if (use_xfade)
+    {
+        xfade_pos = ((playhead_beat - clip.start_beat) * (60.0 / juce::jmax (1.0, xfade_bpm))
+                     + clip.source_offset_beats * (60.0 / juce::jmax (1.0, xfade_bpm)))
+                    * xfade_rate;
+        xfade_step = (juce::jmax (1.0, bpm) / juce::jmax (1.0, xfade_bpm))
+                     * (xfade_rate / juce::jmax (1.0, sample_rate));
+    }
 
     for (int sample = 0; sample < buffer.getNumSamples(); ++sample)
     {
@@ -306,7 +342,7 @@ bool MixClipIntoBuffer (juce::AudioBuffer<float>& buffer, const TrackClipPlaybac
         }
         // 有旧 buffer 时：两份内容按 a 交叉混合，**不再额外乘 a**（否则等于平方，
         // 中间会掉电平）。没有旧 buffer（比如探针手建的快照、或旧工程）时退回
-        // 第 159 轮的淡入兜底 —— 虽有个小洞，但总比硬切的一声响好。
+        // 的淡入兜底 —— 虽有个小洞，但总比硬切的一声响好。
         const float sample_gain = base_gain * (float) fade_gain
                                  * (use_xfade ? 1.0f : (float) juce::jmin (1.0, declick));
         const float effective_gain = sample_gain;
@@ -336,7 +372,7 @@ bool MixClipIntoBuffer (juce::AudioBuffer<float>& buffer, const TrackClipPlaybac
             }
             value *= effective_gain;
 
-            // 第 161 轮：交叉淡化段里把"切换前那份内容"按同一条时间轴读出来混合。
+            // 交叉淡化段里把"切换前那份内容"按同一条时间轴读出来混合。
             if (use_xfade)
             {
                 const int old_index = (int) xfade_pos;
@@ -359,7 +395,7 @@ bool MixClipIntoBuffer (juce::AudioBuffer<float>& buffer, const TrackClipPlaybac
 
         src_pos += ratio;
         if (use_xfade)
-            xfade_pos += ratio * (xfade_rate / juce::jmax (1.0, sample_rate));
+            xfade_pos += xfade_step;
     }
     return true;
 }
@@ -382,7 +418,7 @@ void TrackOutProcessor::prepareToPlay (double sample_rate, int samples_per_block
     ignoreUnused (sample_rate);
     _last_left_gain = 1.0f;
     _last_right_gain = 1.0f;
-    // 第 146 轮（PDC）：补偿延迟线的缓冲在这里分配并清零（按块大小，不按延迟值）；
+    // （PDC）：补偿延迟线的缓冲在这里分配并清零（按块大小，不按延迟值）；
     // 采样率/块大小变化时重新分配 = 自动清零，跨块状态从干净处重新开始。
     _latency_line.Prepare (samples_per_block);
 }
@@ -391,7 +427,7 @@ void TrackOutProcessor::releaseResources()
 {
 }
 
-// 选出本块生效的音符表情（第 16 轮）。
+// 选出本块生效的音符表情。
 // 多个音符重叠时取"起点最晚且仍在响"的那个——它是最新按下、听感上占主导的音符；
 // 这也让同块内先后开始的多个音符在块粒度上自然收敛到最后一个。
 bool TrackOutProcessor::PickExpressionForBlock (double block_start_beat, double samples_per_beat,
@@ -441,7 +477,7 @@ void TrackOutProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mi
 {
     ignoreUnused (midi);
 
-    // 第 64 轮（MCP 单轨电平）：离开本函数时把"本块输出峰值"写进原子量。
+    // （MCP 单轨电平）：离开本函数时把"本块输出峰值"写进原子量。
     // 用 RAII 是因为下面有多处 return（推子归零 / 0 通道）—— 每一处都要计到。
     // 音频线程只做一次 atomic store：不加锁、不分配、不抛异常。
     struct PeakProbe
@@ -462,7 +498,7 @@ void TrackOutProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mi
     };
     PeakProbe peak_probe { _peak_sink.load (std::memory_order_relaxed), buffer };
 
-    // 第 94 轮（频谱）：把本块输出推进轨道波形抽头。与峰值探针同理用 RAII ——
+    // （频谱）：把本块输出推进轨道波形抽头。与峰值探针同理用 RAII ——
     // 下面有多处 return（推子归零 / 0 通道），每一处都要写（归零也要写，
     // 否则频谱会停在"最后一次有声"的样子）。
     struct TapProbe
@@ -479,20 +515,18 @@ void TrackOutProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mi
     TapProbe tap_probe { _tap_sink.load (std::memory_order_relaxed), buffer };
 
     //==========================================================================
-    // 第 146 轮（PDC）：把本轨额外延迟补偿量补上（对齐到全局最大延迟）。
-    //
+    // （PDC）：把本轨额外延迟补偿量补上（对齐到全局最大延迟）。
     // 位置放在增益之前：纯延迟与增益可交换（delay(g·x) = g·delay(x)），而放在
     // 前面能保证下面的每一条早退路径（推子归零 / 0 通道）**都**已经让延迟线
     // 正常流过——流水线不会因为"这段时间静音"就停住、然后在恢复时把老样本
     // 又放一遍（静音期间被延迟的那 20 多毫秒本来就该继续往前走）。
-    //
     // 延迟 = 0（工程里没有任何插件延迟）时本调用**立即返回**：
     // 零开销、零行为变化（老工程与加 PDC 之前逐样本一致）。
     //==========================================================================
     _latency_line.Process (buffer);
 
     // 音量 / 声像 DSP（FaderInsertionPoint：位于本节点内、输出总线之前））
-    // 第 126 轮：再叠一层 CC 曲线调制（gain 乘上去、pan 相加后夹住）。
+    // 再叠一层 CC 曲线调制（gain 乘上去、pan 相加后夹住）。
     const float gain = _gain.load (std::memory_order_relaxed)
                        * _curve_gain.load (std::memory_order_relaxed);
     const float pan = juce::jlimit (-1.0f, 1.0f,
@@ -514,17 +548,17 @@ void TrackOutProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mi
         return;
 
     // 两级声像独立叠加（互不干扰）：
-    //   ① 轨道声像：常数功率，但**归一化到中心单位增益**（pan=0 → 左右各乘 1.0）。
-    //      之前中心是 gain*cos45 = gain*0.7071（−3dB），与"推子 0dB 应该是原音量"
-    //      的直觉不符，也让用户在中心位置凭空少 3dB（第 16 轮一并修掉）。
-    //   ② 音符表情声像：同样常数功率、同样归一化（pan=0 → 左右各 1.0）。
+    // ① 轨道声像：常数功率，但**归一化到中心单位增益**（pan=0 → 左右各乘 1.0）。
+    // 之前中心是 gain*cos45 = gain*0.7071（−3dB），与"推子 0dB 应该是原音量"
+    // 的直觉不符，也让用户在中心位置凭空少 3dB（一并修掉）。
+    // ② 音符表情声像：同样常数功率、同样归一化（pan=0 → 左右各 1.0）。
     // 极左/极右仍是"一侧满、另一侧零"。
     const float track_angle = (pan + 1.0f) * juce::MathConstants<float>::pi / 4.0f;
     const float pan_normalize = juce::MathConstants<float>::sqrt2;
     const float track_left = gain * std::cos (track_angle) * pan_normalize;
     const float track_right = gain * std::sin (track_angle) * pan_normalize;
 
-    // 音符表情（第 16 轮）：在轨道推子之上再叠加该音符自己的力度增益与声像。
+    // 音符表情：在轨道推子之上再叠加该音符自己的力度增益与声像。
     // 力度同时保留在 MIDI 里发给插件（愿意响应的插件照旧），所以这里只做宿主侧兜底。
     bool expression_is_onset = false;
     const bool has_expression = PickExpressionForBlock (
@@ -696,25 +730,24 @@ void TrackSourceProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
         && ! _state->parent_gate->load (std::memory_order_relaxed))
         return;
 
-    // 第 18 轮的初衷不变：只短锁取一份片段快照的 shared_ptr（拷贝一个引用计数，
+    // 的初衷不变：只短锁取一份片段快照的 shared_ptr（拷贝一个引用计数，
     // 微秒级），之后整个渲染过程不再持锁 —— 消息线程的编辑不会等音频块，
     // 也不会造成 _snapshot_lock 与 _graph_lock 反向获取。
     // 快照是**不可变**的（重建时换新对象），所以拿到之后不加锁渲染是安全的。
-    //
-    // 第 22 轮修的是**取法**（这是"刺耳噪声 + 随机崩溃"的真身）：
+    // 修的是**取法**（这是"刺耳噪声 + 随机崩溃"的真身）：
     // 旧代码 `const auto clips_snapshot = *_state->clips;` 读的是
     // AudioEngine `_source_snapshots` 这个 map 节点里的 shared_ptr —— 而
     // RebuildPlaybackSnapshot 每次重建都会 erase 那些节点，于是这里读的是
     // **已释放的 shared_ptr**，拷贝引用计数时踩野指针。
     // 证据：mix_engine.log 崩溃栈
-    //   `TrackSourceProcessor::processBlock+343 → _Ptr_base::_Copy_construct_from
-    //    → _Incref`（0xC0000005）。坏指针混进的垃圾样本被主限幅器压成满幅方波
+    // `TrackSourceProcessor::processBlock+343 → _Ptr_base::_Copy_construct_from
+    // → _Incref`（0xC0000005）。坏指针混进的垃圾样本被主限幅器压成满幅方波
     // = 用户听到的"持续刺耳噪声"。
     // 现在快照槽由 TrackSourceState 自己持有（地址稳定），读侧持 snapshot_lock 拷贝。
-    // 第 25 轮（堆损坏根因修复）：**无条件**持锁拷贝。
+    // （堆损坏根因修复）：**无条件**持锁拷贝。
     // 锁是状态对象自带的成员（永不为空），所以"处理器先建好、快照后注入"这段
     // 启动窗口期也不会退化成无锁读。上一版的
-    //     if (_state->snapshot_lock != nullptr) {…} else { 无锁拷贝 }
+    // if (_state->snapshot_lock != nullptr) {…} else { 无锁拷贝 }
     // 正是 heap corruption（0xC0000374 / "wrote to memory after end of heap buffer"）
     // 的根因：无锁读与消息线程的发布写并发 → 撕裂的 shared_ptr → 引用计数
     // 自增到失效的控制块上。
@@ -733,12 +766,12 @@ void TrackSourceProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
     // 按播放头混音该轨道片段（原始信号；音量/声像在 TrackAudioOut 处理）
     const double playhead = _state->playhead_beats->load (std::memory_order_relaxed);
     const double bpm = _state->bpm->load (std::memory_order_relaxed);
-    // 焦点片段（第 8 轮 Pattern/Segment 模式）：focus_clip_id > 0 时只播放该片段的内容）
+    // 焦点片段（ Pattern/Segment 模式）：focus_clip_id > 0 时只播放该片段的内容）
     const int focus_clip_id = _state->focus_clip_id != nullptr
                                   ? _state->focus_clip_id->load (std::memory_order_relaxed)
                                   : 0;
     int mixed = 0;
-    // 第 13 轮：env 触发（音频片段开始播放）。判据：本块播放头跨入片段起点
+    // env 触发（音频片段开始播放）。判据：本块播放头跨入片段起点
     // （上一块 < 起点 <= 当前），pattern 片段另加循环回绕判据。整块只触发一次
     // （多个片段同时开始也只触发一次，符合"多片段同拍只触发一次"）。
     bool clip_started = false;
@@ -771,7 +804,7 @@ void TrackSourceProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
                     clip_started = true;   // pattern 循环回绕 = 内容重新开始
             }
 
-            // 第 166 轮：嵌套片段的起点是**绝对拍**（展平时已加上父片段起点），
+            // 嵌套片段的起点是**绝对拍**（展平时已加上父片段起点），
             // 所以这里传绝对播放头 = 父起点 + pattern 内相对拍。
             // 旧实现传相对拍，none 片段的读指针会用"第 0 小节的速度"积分，
             // pattern 摆在别处时素材就被拉长/变调（听感 = 扭曲）。
@@ -786,7 +819,7 @@ void TrackSourceProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
         }
         else if (clip.is_drum_clip)
         {
-            // 第 125 轮：音频鼓机 —— 每个触发声部自己判断"播放头是否落在它的
+            // 音频鼓机 —— 每个触发声部自己判断"播放头是否落在它的
             // 采样时长内"，落在就叠一份。无状态，seek/循环都正确。
             for (const auto& voice : clip.drum_voices)
                 if (MixClipIntoBuffer (buffer, voice, playhead, bpm, _sample_rate, clip.gain,
@@ -807,7 +840,7 @@ void TrackSourceProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
     }
 
     // 本块有音频片段开始播放：触发一次 env（多片段同拍合并为一次）。
-    // 第 22 轮：改用本块开头在锁内拷贝下来的 env_trigger_snapshot。
+    // 改用本块开头在锁内拷贝下来的 env_trigger_snapshot。
     // 旧写法 `*_state->env_trigger` 与片段快照是同一类野指针问题
     // （槽位指向 AudioEngine 的 map 节点，erase 后失效）。
     if (clip_started && env_trigger_snapshot != nullptr)

@@ -13,43 +13,43 @@ constexpr const char* kKeyCcMappings       = "midi.ccMappings";       // "ch,cc,
 constexpr const char* kKeyMetronomeDefault = "ui.metronomeDefault";
 constexpr const char* kKeyMetronomeGain    = "ui.metronomeGain";
 constexpr const char* kKeyMasterGain       = "ui.masterGain";
-// 第 40 轮：主总线总门限（限幅器）开关；默认关闭。
+// 主总线总门限（限幅器）开关；默认关闭。
 constexpr const char* kKeyMasterLimiterEnabled = "ui.masterLimiterEnabled";
-// 第 46 轮：启动时是否全屏（默认开）。
+// 启动时是否全屏（默认开）。
 constexpr const char* kKeyFullscreenOnStartup = "ui.fullscreenOnStartup";
-// 第 49 轮：导出是否经过主限幅器（默认开）。关闭 = 导出不限幅 + 整段峰值归一化。
+// 导出是否经过主限幅器（默认开）。关闭 = 导出不限幅 + 整段峰值归一化。
 constexpr const char* kKeyExportLimiterEnabled = "export.limiterEnabled";
-// 第 49 轮：主输出频谱窗口的频段数（默认 32；可 32/48/64/96/128/160）。
+// 主输出频谱窗口的频段数（默认 32；可 32/48/64/96/128/160）。
 constexpr const char* kKeySpectrumBands = "ui.spectrumBands";
-// 第 125 轮：界面参数与导出参数。
+// 界面参数与导出参数。
 constexpr const char* kKeyUiFontScale   = "ui.fontScale";
 constexpr const char* kKeyUiTrackHeight = "ui.trackHeight";
 constexpr const char* kKeyUiWindowSize  = "ui.windowSize";
 constexpr const char* kKeyExportBits    = "export.bitsPerSample";
 constexpr const char* kKeyExportQuality = "export.oggQuality";
-// 第 178 轮：MP3 导出 —— 记住用户选过的 LAME 编码器位置与音质档位（索引 0..23）。
+// MP3 导出 —— 记住用户选过的 LAME 编码器位置与音质档位（索引 0..23）。
 constexpr const char* kKeyExportMp3Quality = "export.mp3Quality";
 constexpr const char* kKeyMp3LamePath      = "export.mp3LamePath";
 constexpr const char* kKeyExportLoopOnly = "export.loopOnly";
-// 第 51 轮：监听工具（单声道折叠 / Dim），默认都关。
+// 监听工具（单声道折叠 / Dim），默认都关。
 constexpr const char* kKeyMonitorMono = "ui.monitorMono";
 constexpr const char* kKeyMonitorDim = "ui.monitorDim";
-// 第 53 轮：上次退出时在"卸载插件"阶段崩过的插件名（空串 = 正常退出）。
+// 上次退出时在"卸载插件"阶段崩过的插件名（空串 = 正常退出）。
 constexpr const char* kKeyLastTeardownCrashPlugin = "diag.lastTeardownCrashPlugin";
-// 第 138 轮：插件状态恢复的"卡死标记"（进入前写、正常返回后清；残留 = 上次被强杀）
+// 插件状态恢复的"卡死标记"（进入前写、正常返回后清；残留 = 上次被强杀）
 // 与"跳过名单"（换行分隔的 "插件名|UID"）。
 constexpr const char* kKeyPendingPluginStateRestore = "diag.pendingPluginStateRestore";
 constexpr const char* kKeySkipPluginStateRestore    = "diag.skipPluginStateRestore";
-// 第 161 轮：插件**实例化**卡死隔离（与上面那对键同构）。
+// 插件**实例化**卡死隔离（与上面那对键同构）。
 constexpr const char* kKeyPendingPluginCreate      = "diag.pendingPluginCreate";
 constexpr const char* kKeySkipPluginCreate         = "diag.skipPluginCreate";
 
-// 第 54 轮：可折叠工具组的展开状态（逗号分隔组名）。
+// 可折叠工具组的展开状态（逗号分隔组名）。
 constexpr const char* kKeyToolbarGroups = "ui.toolbarGroups";
-// 第 83 轮：顶栏播放头读数格式（小节.拍 / 分:秒.毫秒）。
+// 顶栏播放头读数格式（小节.拍 / 分:秒.毫秒）。
 constexpr const char* kKeyPlayheadFormatBars = "ui.playheadFormatBars";
-constexpr const char* kKeyThemePreset = "ui.themePreset";   // 第 106 轮：配色预设
-// 第 108 轮：自定义配色的 19 个槽位（"%08x" 逗号分隔）+ 氛围灯参数。
+constexpr const char* kKeyThemePreset = "ui.themePreset";   // 配色预设
+// 自定义配色的 19 个槽位（"%08x" 逗号分隔）+ 氛围灯参数。
 constexpr const char* kKeyThemeCustom       = "ui.themeCustom";
 constexpr const char* kKeyAmbienceEnabled   = "ui.ambienceEnabled";
 constexpr const char* kKeyAmbienceMode      = "ui.ambienceMode";
@@ -62,12 +62,12 @@ constexpr const char* kKeyAmbienceColourB   = "ui.ambienceColourB";
 constexpr const char* kKeyAmbienceGradient  = "ui.ambienceGradient";
 constexpr const char* kKeyAmbienceBand      = "ui.ambienceBand";
 
-// 第 171 轮（用户："让浏览器布局可以改（在设置里）"）：
+// （用户："让浏览器布局可以改（在设置里）"）：
 // 每个工具默认开在哪个"标签页浏览器"（left / bottom / right / center）。
 // 存成 "type=home;type=home" 一条，读写都简单，清空一键完成。
 constexpr const char* kKeyToolHomes = "ui.toolHomes";
 
-// 第 66 轮：应用内 AI 助手（OpenAI 兼容 /chat/completions）。
+// 应用内 AI 助手（OpenAI 兼容 /chat/completions）。
 constexpr const char* kKeyAiBaseUrl          = "ai.baseUrl";
 constexpr const char* kKeyAiApiKey           = "ai.apiKey";
 constexpr const char* kKeyAiModel            = "ai.model";
@@ -146,7 +146,6 @@ void SetMidiInputDeviceIdentifiers (const juce::StringArray& identifiers)
 
 //==============================================================================
 // MIDI CC 映射
-//
 // 序列化格式：每行 "channel,cc,target"。target 里不会出现逗号（都是
 // "master_volume" / "track_volume:3" 这类），所以用逗号分隔是安全的。
 //==============================================================================
@@ -235,7 +234,7 @@ void SetMasterGainSetting (double gain)
 
 bool GetMasterLimiterEnabledSetting()
 {
-    // 第 40 轮：默认**关闭**（见 AppSettings.h 的说明）。
+    // 默认**关闭**（见 AppSettings.h 的说明）。
     return Settings().getBoolValue (kKeyMasterLimiterEnabled, false);
 }
 
@@ -248,7 +247,7 @@ void SetMasterLimiterEnabledSetting (bool enabled)
 
 bool GetFullscreenOnStartupSetting()
 {
-    // 第 46 轮：默认**开启**（用户要求"默认打开全屏"）。
+    // 默认**开启**（用户要求"默认打开全屏"）。
     return Settings().getBoolValue (kKeyFullscreenOnStartup, true);
 }
 
@@ -259,7 +258,7 @@ void SetFullscreenOnStartupSetting (bool enabled)
     s.saveIfNeeded();
 }
 
-// 第 49 轮：导出是否经过主限幅器（默认**开**）。
+// 导出是否经过主限幅器（默认**开**）。
 bool GetExportLimiterEnabledSetting()
 {
     return Settings().getBoolValue (kKeyExportLimiterEnabled, true);
@@ -272,8 +271,8 @@ void SetExportLimiterEnabledSetting (bool enabled)
     s.saveIfNeeded();
 }
 
-// 第 49 轮：主输出频谱窗口的频段数（细分频段用）。合法值见白名单。
-// 第 124 轮（用户："让波形的频段最高可选 320，最低可选 4"）：
+// 主输出频谱窗口的频段数（细分频段用）。合法值见白名单。
+// （用户："让波形的频段最高可选 320，最低可选 4"）：
 // 白名单改成连续范围，菜单与设置共用同一个上下限。
 int GetSpectrumBandCountSetting()
 {
@@ -288,7 +287,7 @@ void SetSpectrumBandCountSetting (int bands)
     s.saveIfNeeded();
 }
 
-// 第 51 轮：监听工具（单声道折叠 / Dim）—— 随会话保存，重启沿用。
+// 监听工具（单声道折叠 / Dim）—— 随会话保存，重启沿用。
 bool GetMonitorMonoSetting()
 {
     return Settings().getBoolValue (kKeyMonitorMono, false);
@@ -311,12 +310,12 @@ void SetMonitorDimSetting (bool dim)
 }
 
 //==============================================================================
-// 第 53 轮（用户报告"关闭程序时会崩溃"）：上次退出时"卸载插件崩了"的那个插件名。
+// （用户报告"关闭程序时会崩溃"）：上次退出时"卸载插件崩了"的那个插件名。
 // 写它必须**立刻落盘**（saveIfNeeded）：写的时候进程正处在崩溃边缘，
 // 不落盘就白写了 —— 那条信息正是下次启动要提示用户的。
 //==============================================================================
 //==============================================================================
-// 第 54 轮：可折叠工具组（顶栏 / 钢琴窗工具条共用）。
+// 可折叠工具组（顶栏 / 钢琴窗工具条共用）。
 // 一个字符串存所有组的展开状态，避免每加一个组就多一个键。
 //==============================================================================
 juce::String GetToolbarGroupsSetting()
@@ -330,7 +329,7 @@ void SetToolbarGroupsSetting (const juce::String& names)
     s.saveIfNeeded();
 }
 
-// 第 58 轮：插件搜索目录（用户自定义）。
+// 插件搜索目录（用户自定义）。
 juce::String GetPluginSearchPathsSetting()
 {
     return Settings().getValue ("plugins.searchPaths", juce::String());
@@ -343,7 +342,7 @@ void SetPluginSearchPathsSetting (const juce::String& paths)
     s.saveIfNeeded();
 }
 
-// 第 64 轮（MCP P4）：TCP 服务开关 + 端口。
+// （MCP P4）：TCP 服务开关 + 端口。
 bool GetMcpEnabledSetting()
 {
     return Settings().getBoolValue ("mcp.enabled", false);
@@ -373,12 +372,11 @@ bool IsToolGroupExpanded (const juce::String& group)
     const auto raw = GetToolbarGroupsSetting();
 
     //==========================================================================
-    // 第 93 轮（用户第 2 项）：撤销/重做/切割都在「编辑」组里，但组默认是折叠的，
+    // （用户第 2 项）：撤销/重做/切割都在「编辑」组里，但组默认是折叠的，
     // 用户会**找不到**（"把切割放到编辑里"之后点不到）。
-    //
     // 这里区分两种情况：
-    //   · 从来没记过任何分组状态（空串）→ 「编辑」默认展开，其它保持折叠；
-    //   · 用户主动点过组头（串非空）→ 完全按记录走（他把编辑折起来就折不展开）。
+    // · 从来没记过任何分组状态（空串）→ 「编辑」默认展开，其它保持折叠；
+    // · 用户主动点过组头（串非空）→ 完全按记录走（他把编辑折起来就折不展开）。
     // 这样既不覆盖用户偏好，又保证第一次能看见新按钮。
     //==========================================================================
     if (raw.isEmpty())
@@ -399,7 +397,7 @@ void SetToolGroupExpanded (const juce::String& group, bool expanded)
 }
 
 //==============================================================================
-// 第 83 轮 A16：顶栏播放头读数格式（默认「分:秒.毫秒」）。
+// A16：顶栏播放头读数格式（默认「分:秒.毫秒」）。
 //==============================================================================
 bool GetPlayheadFormatBarsSetting()
 {
@@ -426,7 +424,7 @@ void SetThemePresetSetting (int index)
 }
 
 //==============================================================================
-// 第 108 轮：自定义配色 + 氛围灯
+// 自定义配色 + 氛围灯
 //==============================================================================
 juce::String GetThemeCustomSetting()
 {
@@ -510,11 +508,11 @@ void SetAmbienceGradientSetting (int type)
     auto& s = Settings(); s.setValue (kKeyAmbienceGradient, juce::jlimit (0, 2, type)); s.saveIfNeeded();
 }
 //==============================================================================
-// 第 171 轮：标签页浏览器布局 —— 每个工具的默认浏览器归属。
+// 标签页浏览器布局 —— 每个工具的默认浏览器归属。
 //==============================================================================
 namespace
 {
-// 第 173 轮：归属可以是四个默认区域、float，也可以是用户自建浏览器的 id（如 b1）。
+// 归属可以是四个默认区域、float，也可以是用户自建浏览器的 id（如 b1）。
 bool IsValidToolHomeToken (const juce::String& home)
 {
     if (home.isEmpty() || home.length() > 32)
@@ -586,7 +584,7 @@ void SetLastTeardownCrashPlugin (const juce::String& plugin_name)
 }
 
 //==============================================================================
-// 第 138 轮：插件状态恢复卡死防护（细节见 AppSettings.h 的说明）。
+// 插件状态恢复卡死防护（细节见 AppSettings.h 的说明）。
 //==============================================================================
 juce::String GetPendingPluginStateRestore()
 {
@@ -654,7 +652,7 @@ void SetPluginStateRestoreSkipped (const juce::String& token, bool skipped)
 }
 
 //==============================================================================
-// 第 162 轮：快捷键覆盖。
+// 快捷键覆盖。
 //==============================================================================
 namespace
 {
@@ -715,7 +713,7 @@ juce::StringArray GetAllShortcutActions()
 }
 
 //==============================================================================
-// 第 161 轮：插件实例化卡死隔离（与"音色恢复跳过"同构，见 AppSettings.h）。
+// 插件实例化卡死隔离（与"音色恢复跳过"同构，见 AppSettings.h）。
 //==============================================================================
 juce::String GetPendingPluginCreate()
 {
@@ -772,7 +770,7 @@ juce::String ConsumePendingPluginCreateHang()
 }
 
 //==============================================================================
-// 第 66 轮：应用内 AI 助手设置。
+// 应用内 AI 助手设置。
 //==============================================================================
 namespace
 {
@@ -867,7 +865,7 @@ void SetAiAllowDestructiveSetting (bool allow)
 
 
 //==============================================================================
-// 第 125 轮：界面 / 导出参数
+// 界面 / 导出参数
 //==============================================================================
 double GetUiFontScale()
 {
@@ -954,7 +952,7 @@ void SetExportLoopOnly (bool on)
 namespace august {
 
 //==============================================================================
-// 第 140 轮（用户："打开程序时显示一个最近打开列表"）。
+// （用户："打开程序时显示一个最近打开列表"）。
 // 存成换行分隔的绝对路径（路径里不会出现换行，比 JSON 省事、肉眼可读）。
 //==============================================================================
 namespace {

@@ -6,13 +6,14 @@
 #include "Audio/AudioEngine.h"
 #include "AppSettings.h"
 #include "AppLog.h"
-// 第 51 轮：MIDI 映射行左侧的"最近更改"与自动化绑定共用同一份列表。
+// MIDI 映射行左侧的"最近更改"与自动化绑定共用同一份列表。
 #include "UI/AutomationEditorWindow.h"
+#include "Plugins/PluginLibrary.h"
 
 namespace august {
 
 //==============================================================================
-// 第 108 轮（用户："对于各种主题颜色要能正确适配"）：
+// （用户："对于各种主题颜色要能正确适配"）：
 // 这些原来是文件级 `const juce::Colour`（进程启动时定死），选亮色主题时
 // 主界面就会"半黑半白"。改成函数：每次 paint 现取主题槽位。
 //==============================================================================
@@ -52,11 +53,11 @@ namespace {
 
 
 
-// 第 83 轮（用户 24："设置界面现在不能滚动"）：常规页从上往下排的完整高度。
+// （用户 24："设置界面现在不能滚动"）：常规页从上往下排的完整高度。
 // BasicPanel::resized() 是一串 removeFromTop 累加出来的，给 Viewport 一个明确的
 // 内容高度，窗口矮了就能滚。
-// 第 84 轮⑤：MCP 区块整体删除后内容缩到约 480px，这里同步调小（否则底部留一大片空白）。
-constexpr int kBasicPanelContentHeight = 620;   // 第 106 轮：加「外观」区
+// ⑤：MCP 区块整体删除后内容缩到约 480px，这里同步调小（否则底部留一大片空白）。
+constexpr int kBasicPanelContentHeight = 620;   // 加「外观」区
 
 // 曲线名（索引 = MidiVelocityCurve）。
 juce::String CurveName (int c)
@@ -72,7 +73,7 @@ juce::String CurveName (int c)
 }
 
 // 映射目标的显示名。
-// 第 51 轮：目标串改成与**自动化**共用一套语法（`track:<id>:volume|pan`、
+// 目标串改成与**自动化**共用一套语法（`track:<id>:volume|pan`、
 // `plugin:<轨>:<节点>:<参数>`），这里相应扩展；旧写法（track_volume:/track_pan:）
 // 仍要认得，否则老设置文件里的行会显示成一串裸数字。
 juce::String DescribeTarget (const juce::String& target)
@@ -133,7 +134,7 @@ juce::String DescribeControl (int channel, int cc)
 } // namespace
 
 //==============================================================================
-// 第 125 轮（用户："在设置里加入一些控制字体大小、分辨率、轨道高度等的界面参数"）：
+// （用户："在设置里加入一些控制字体大小、分辨率、轨道高度等的界面参数"）：
 // 独立一页，改动即时写入 AppSettings（下次启动沿用；行高/字号即时生效）。
 //==============================================================================
 class InterfacePanel final : public juce::Component
@@ -239,7 +240,7 @@ class BasicPanel final : public juce::Component,
                         private juce::Timer
 {
 public:
-    // 第 84 轮⑤（用户："把设置里的 MCP 那块删掉"）：
+    // ⑤（用户："把设置里的 MCP 那块删掉"）：
     // MCP 的开关/端口/复制配置/打开说明**整块移除**（服务端与持久化仍保留在
     // AppSettings / MainComponent 里，只是设置界面不再暴露）。
     BasicPanel (AudioEngine& engine, ProjectModel& model)
@@ -253,10 +254,9 @@ public:
         };
 
         //==========================================================================
-        // 第 106 轮：外观（配色预设）——「整理设置布局」后的第一块：先"长什么样"，
+        // 外观（配色预设）——「整理设置布局」后的第一块：先"长什么样"，
         // 再"输入怎么响应"，最后"播放/监听"。
-        //
-        // 第 108 轮（用户："把所有和界面颜色等有关的在设置里新开一个选项卡「主题」放"）：
+        // （用户："把所有和界面颜色等有关的在设置里新开一个选项卡「主题」放"）：
         // 预设/自定义颜色/氛围灯整体搬去「主题」栏（ThemePanel）。这里只留一句指路。
         //==========================================================================
         _look_title.setText (u8"外观", juce::dontSendNotification);
@@ -320,14 +320,14 @@ public:
         _master_gain.onValueChange = [this] { CommitMaster(); };
         addAndMakeVisible (_master_gain);
 
-        // 第 40 轮：总门限（限幅器）开关 —— 默认关闭。
+        // 总门限（限幅器）开关 —— 默认关闭。
         _master_limiter.setButtonText (u8"主总线总门限（限幅器）");
         _master_limiter.setToggleState (GetMasterLimiterEnabledSetting(),
                                         juce::dontSendNotification);
         _master_limiter.onClick = [this] { CommitLimiter(); };
         addAndMakeVisible (_master_limiter);
 
-        // 第 46 轮（用户要求）：启动时全屏（默认开）。运行中改这项要下次启动才生效。
+        // （用户要求）：启动时全屏（默认开）。运行中改这项要下次启动才生效。
         _start_fullscreen.setButtonText (u8"启动时全屏（下次启动生效）");
         _start_fullscreen.setToggleState (GetFullscreenOnStartupSetting(),
                                           juce::dontSendNotification);
@@ -337,7 +337,7 @@ public:
         };
         addAndMakeVisible (_start_fullscreen);
 
-        // ---- 第 51 轮（补齐 DAW 差距）：监听工具 ----
+        // ---- （补齐 DAW 差距）：监听工具 ----
         // 只影响实时监听；导出走非实时路径，不受这两个开关影响。
         _monitor_mono.setButtonText (u8"单声道折叠");
         _monitor_mono.setToggleState (GetMonitorMonoSetting(), juce::dontSendNotification);
@@ -349,7 +349,7 @@ public:
         _monitor_dim.onClick = [this] { CommitMonitorTools(); };
         addAndMakeVisible (_monitor_dim);
 
-        // 第 49 轮（用户要求）：导出是否经过主限幅器（默认开）。
+        // （用户要求）：导出是否经过主限幅器（默认开）。
         // 关掉 = 导出不限幅，改为"整段峰值归一化"（把最高点压到合法上限、整段同倍率）。
         _export_limiter.setButtonText (u8"导出时使用限幅器防削顶");
         _export_limiter.setToggleState (GetExportLimiterEnabledSetting(),
@@ -358,13 +358,13 @@ public:
         addAndMakeVisible (_export_limiter);
 
 
-        // 第 33 轮：主限幅器增益衰减实时显示（回答"为什么下面的轨道一响，
+        // 主限幅器增益衰减实时显示（回答"为什么下面的轨道一响，
         // 上面的轨道就往下掉"——那是主限幅器在全局压限，不只是某一轨）。
         _gr_label.setFont (juce::Font (august::ui::UiFontOptions (13.0f)));
         addAndMakeVisible (_gr_label);
 
         //--------------------------------------------------------------------------
-        // 第 84 轮⑤：MCP 服务区块（第 64/65 轮的 `_mcp_*` 控件）**从常规页整体删除**。
+        // ⑤：MCP 服务区块（之前的 `_mcp_*` 控件）**从常规页整体删除**。
         // 用户要删的就是这一块；AppSettings 里的端口读写继续保留（服务端还在用）。
         //--------------------------------------------------------------------------
 
@@ -372,8 +372,8 @@ public:
         CommitVelocity();
         CommitMetronome();
         CommitMaster();
-        CommitLimiter();   // 第 40 轮：把持久化的总门限开关推给引擎
-        CommitMonitorTools();   // 第 51 轮：把持久化的监听开关推给引擎
+        CommitLimiter();   // 把持久化的总门限开关推给引擎
+        CommitMonitorTools();   // 把持久化的监听开关推给引擎
         startTimerHz (5);
     }
 
@@ -419,22 +419,22 @@ public:
         _master_l.setBounds (master_row.removeFromLeft (110));
         _master_gain.setBounds (master_row.removeFromLeft (260));
         area.removeFromTop (4);
-        // 第 40 轮：总门限开关（放在音量下面、说明文字上面）。
+        // 总门限开关（放在音量下面、说明文字上面）。
         _master_limiter.setBounds (area.removeFromTop (24));
         area.removeFromTop (4);
         _start_fullscreen.setBounds (area.removeFromTop (24));
         area.removeFromTop (2);
-        // 第 51 轮：监听工具（单声道折叠 / Dim）。
+        // 监听工具（单声道折叠 / Dim）。
         _monitor_mono.setBounds (area.removeFromTop (24).removeFromLeft (260));
         area.removeFromTop (2);
         _monitor_dim.setBounds (area.removeFromTop (24).removeFromLeft (260));
         area.removeFromTop (2);
-        // 第 49 轮：导出限幅器开关。
+        // 导出限幅器开关。
         _export_limiter.setBounds (area.removeFromTop (24));
         area.removeFromTop (2);
         _gr_label.setBounds (area.removeFromTop (20));
 
-        // 第 84 轮⑤：MCP 区块已删除（原来这里排 `_mcp_*`）。
+        // ⑤：MCP 区块已删除（原来这里排 `_mcp_*`）。
 
         UpdateFixedEnabled();
     }
@@ -450,9 +450,9 @@ private:
             : juce::String (u8"主限幅器：未压限（混音未超过 0 dBFS）");
         if (text != _gr_label.getText())
             _gr_label.setText (text, juce::dontSendNotification);
-        // ★ 第 144 轮：颜色原来写在上面这个"文字变了"的 if **里面** ——
-        //   换主题时文字没变，于是留着浅色主题的深灰字压在深底上
-        //   （探针实测对比度 1.45）。颜色必须每帧按当前主题/状态重算。
+        // ★ 颜色原来写在上面这个"文字变了"的 if **里面** ——
+        // 换主题时文字没变，于是留着浅色主题的深灰字压在深底上
+        // （探针实测对比度 1.45）。颜色必须每帧按当前主题/状态重算。
         _gr_label.setColour (juce::Label::textColourId,
                              gr_db < -0.05f ? august::ui::Theme::Current().warning : kDim());
     }
@@ -463,7 +463,7 @@ private:
         _fixed_l.setEnabled (is_fixed);
     }
 
-    // 第 84 轮⑤：CommitMcp / CopyMcpConfig（MCP 区块的持久化与一键复制）随之删除。
+    // ⑤：CommitMcp / CopyMcpConfig（MCP 区块的持久化与一键复制）随之删除。
 
     void CommitVelocity()
     {
@@ -493,7 +493,7 @@ private:
         _engine.SetMasterGain ((float) gain);
     }
 
-    // 第 40 轮（用户要求）：主总线总门限（限幅器）开关 —— **默认关闭**。
+    // （用户要求）：主总线总门限（限幅器）开关 —— **默认关闭**。
     void CommitLimiter()
     {
         const bool enabled = _master_limiter.getToggleState();
@@ -508,13 +508,13 @@ private:
             juce::dontSendNotification);
     }
 
-    // 第 49 轮（用户要求）：导出限幅器开关。关掉后导出走"整段峰值归一化"。
+    // （用户要求）：导出限幅器开关。关掉后导出走"整段峰值归一化"。
     void CommitExportLimiter()
     {
         SetExportLimiterEnabledSetting (_export_limiter.getToggleState());
     }
 
-    // 第 51 轮：监听工具（单声道折叠 / Dim）—— 立即生效 + 持久化。
+    // 监听工具（单声道折叠 / Dim）—— 立即生效 + 持久化。
     void CommitMonitorTools()
     {
         const bool mono = _monitor_mono.getToggleState();
@@ -528,7 +528,7 @@ private:
     AudioEngine& _engine;
     ProjectModel& _model;
 
-    // 第 106 轮（用户："让用户可以个性化 Daw 界面的配色，现在这个设为一个预设"）
+    // （用户："让用户可以个性化 Daw 界面的配色，现在这个设为一个预设"）
     juce::Label _look_title, _look_hint;
     juce::Label _sec_input, _sec_play;   // 分节标题（整理布局）
 
@@ -542,13 +542,13 @@ private:
 
     juce::Label _master_title, _master_l, _master_hint, _gr_label;
     juce::Slider _master_gain;
-    juce::ToggleButton _master_limiter;   // 第 40 轮：总门限开关（默认关）
-    juce::ToggleButton _start_fullscreen;  // 第 46 轮：启动时全屏（默认开）
-    juce::ToggleButton _export_limiter;    // 第 49 轮：导出限幅器（默认开）
-    juce::ToggleButton _monitor_mono;      // 第 51 轮：监听单声道折叠
-    juce::ToggleButton _monitor_dim;       // 第 51 轮：监听 Dim −20dB
+    juce::ToggleButton _master_limiter;   // 总门限开关（默认关）
+    juce::ToggleButton _start_fullscreen;  // 启动时全屏（默认开）
+    juce::ToggleButton _export_limiter;    // 导出限幅器（默认开）
+    juce::ToggleButton _monitor_mono;      // 监听单声道折叠
+    juce::ToggleButton _monitor_dim;       // 监听 Dim −20dB
 
-    // 第 84 轮⑤：原 `_mcp_*` 控件与 MCP 回调成员已随区块一并移除。
+    // ⑤：原 `_mcp_*` 控件与 MCP 回调成员已随区块一并移除。
 };
 
 //==============================================================================
@@ -557,14 +557,12 @@ private:
 class MidiPanel;   // 前置
 
 //==============================================================================
-// 一条映射行（第 51 轮重做，用户要求）：
-//
-//   ┌─ 参数（左）───────────┬─ MIDI 控制器（右）───┬ 学习 ┬ × ┐
-//   │ 选中轨道 · 推子        │ CC 1 · 调制 (通道1)  │      │   │
-//   └──────────────────────┴─────────────────────┴──────┴───┘
-//
+// 一条映射行（重做，用户要求）：
+// ┌─ 参数（左）───────────┬─ MIDI 控制器（右）───┬ 学习 ┬ × ┐
+// │ 选中轨道 · 推子        │ CC 1 · 调制 (通道1)  │      │   │
+// └──────────────────────┴─────────────────────┴──────┴───┘
 // 左边点开 = 挑参数：主输出/节拍器 / 选中轨推子·声像 / **最近更改（同自动化绑定）**
-//            / **本轨节点参数**（内置 + 插件，归一化 0..1）—— 与自动化绑定同一套目标串。
+// / **本轨节点参数**（内置 + 插件，归一化 0..1）—— 与自动化绑定同一套目标串。
 // 右边点开 = 挑控制器：**检测最近改变**（你刚推过的那个推子/旋钮）+ 最近控制器列表。
 //==============================================================================
 class MappingRow final : public juce::Component
@@ -590,7 +588,7 @@ private:
 
     MidiPanel& _owner;
     int _index;
-    bool _learning = false;       // 第 144 轮：换主题时按这个状态重算按钮底色
+    bool _learning = false;       // 换主题时按这个状态重算按钮底色
     juce::TextButton _param;      // 左：参数
     juce::TextButton _ctrl;       // 右：MIDI 控制器
     juce::TextButton _learn { u8"学习" };
@@ -642,7 +640,7 @@ public:
         };
         addAndMakeVisible (_add);
 
-        // 第 123 轮：删掉常驻说明小字（说明书里有），不再 add / 占位。
+        // 删掉常驻说明小字（说明书里有），不再 add / 占位。
         _map_hint.setFont (juce::Font (august::ui::UiFontOptions (12.0f)));
 
         _map_viewport.setViewedComponent (&_map_list, false);
@@ -681,7 +679,7 @@ public:
         auto map_head = area.removeFromTop (26);
         _add.setBounds (map_head.removeFromRight (100).reduced (0, 1));
         area.removeFromTop (2);
-        // 第 123 轮：说明行已删除，不占高度。
+        // 说明行已删除，不占高度。
         _map_viewport.setBounds (area);
     }
 
@@ -695,7 +693,7 @@ public:
         if (statuses.isEmpty())
         {
             auto* none = new juce::Label ({}, u8"（未检测到 MIDI 输入设备）");
-            // 第 144 轮：改绑定 —— 原来一次性取当时主题的灰色，浅色下建窗再切深色
+            // 改绑定 —— 原来一次性取当时主题的灰色，浅色下建窗再切深色
             // 就变成"深灰字压深灰底"（探针对比度 1.45）。
             august::ui::Theme::BindColour (*none, juce::Label::textColourId,
                                            august::ui::ThemeSlot::dim_text);
@@ -771,7 +769,7 @@ public:
         CommitMappings();
     }
 
-    // 第 51 轮：控制器（通道/CC）由右侧 UI 选定。
+    // 控制器（通道/CC）由右侧 UI 选定。
     void OnControllerChanged (int row, int channel, int cc)
     {
         if (row < 0 || row >= _mappings.size())
@@ -934,12 +932,12 @@ MappingRow::MappingRow (MidiPanel& owner, int index)
     _remove.onClick = [this] { _owner.OnRemoveClicked (_index); };
     addAndMakeVisible (_remove);
 
-    // 第 144 轮：按钮底色跟着"是否在学习中"变（平时是控件底、学习中是强调色）——
+    // 按钮底色跟着"是否在学习中"变（平时是控件底、学习中是强调色）——
     // 换主题时要按当前状态重算一遍，否则浅色下建的行切到深色会留一块浅底。
     august::ui::Theme::BindRefresh (*this, [this] { SetLearning (_learning); });
 }
 
-// 第 51 轮：左侧"参数"菜单 —— 目标串与**自动化绑定**共用一套语法，所以"最近更改"里
+// 左侧"参数"菜单 —— 目标串与**自动化绑定**共用一套语法，所以"最近更改"里
 // 你刚在节点图/插件里动过的那个参数，这里点一下就能绑给 MIDI 控制器。
 void MappingRow::ShowParamMenu()
 {
@@ -974,7 +972,7 @@ void MappingRow::ShowParamMenu()
     }
     if (! param_names.isEmpty())
     {
-        // 第 123 轮：全部参数收进子菜单，第一层不再铺几十项。
+        // 全部参数收进子菜单，第一层不再铺几十项。
         juce::PopupMenu all_params;
         for (int i = 0; i < param_names.size() && i < 60; ++i)
             all_params.addItem (2000 + i, param_names[i]);
@@ -1013,7 +1011,7 @@ void MappingRow::ShowParamMenu()
                         });
 }
 
-// 第 51 轮：右侧"控制器"菜单 —— "检测最近改变"（进学习态：转哪个就绑哪个），
+// 右侧"控制器"菜单 —— "检测最近改变"（进学习态：转哪个就绑哪个），
 // 或直接从"最近改变的控制器"列表里挑一条。
 void MappingRow::ShowControlMenu()
 {
@@ -1110,16 +1108,14 @@ void MappingRow::SetLearning (bool learning)
 }
 
 //==============================================================================
-// 第 108 轮（用户："把所有和界面颜色等有关的在设置里新开一个选项卡「主题」放"）。
-//
+// （用户："把所有和界面颜色等有关的在设置里新开一个选项卡「主题」放"）。
 // 这一页集中三件事：
-//   ① 预设（最后一个 = 「自定义」）；
-//   ② 自定义的**每一个**语义槽位都能单独取色（19 个），改完立即生效并存盘
-//      —— 用户原话"让界面主题色可以自己定义，随意选择"；
-//   ③ 氛围灯（阈值 / 曲线两种模式 + 可渐变的目标色）。
-//
+// ① 预设（最后一个 = 「自定义」）；
+// ② 自定义的**每一个**语义槽位都能单独取色（19 个），改完立即生效并存盘
+// —— 用户原话"让界面主题色可以自己定义，随意选择"；
+// ③ 氛围灯（阈值 / 曲线两种模式 + 可渐变的目标色）。
 // ★ 这里的控件**不写死颜色**，一律交给 LookAndFeel —— 否则"在设置里把主题切到
-//   亮色、设置窗口自己还是黑底黑字"，正是用户说的"非常不协调"。
+// 亮色、设置窗口自己还是黑底黑字"，正是用户说的"非常不协调"。
 //==============================================================================
 namespace {
 
@@ -1135,10 +1131,10 @@ public:
         setTooltip (juce::String (u8"点击选择颜色（可拖动取色 / 输入十六进制）"));
 
         //======================================================================
-        // 第 110 轮（用户："氛围灯颜色要能让我调"）★ 真因：
-        //   旧版只给色块挂了 `OnColourPicked` 回调，**从来没绑 onClick 打开取色器**
-        //   —— 所以点它一点反应都没有，看起来就是"颜色不能调"。
-        //   这里用 CallOutBox 弹一个 ColourSelector，改一次回调一次（即时生效）。
+        // （用户："氛围灯颜色要能让我调"）★ 真因：
+        // 旧版只给色块挂了 `OnColourPicked` 回调，**从来没绑 onClick 打开取色器**
+        // —— 所以点它一点反应都没有，看起来就是"颜色不能调"。
+        // 这里用 CallOutBox 弹一个 ColourSelector，改一次回调一次（即时生效）。
         //======================================================================
         onClick = [this]
         {
@@ -1202,12 +1198,12 @@ private:
 } // namespace
 
 //==============================================================================
-// 第 109 轮（用户："氛围灯调阈值、曲线等等不直观"）：
+// （用户："氛围灯调阈值、曲线等等不直观"）：
 // 一张小图把这件事画出来 —— 横轴是响度（-60..0 dB），
-//   · 底部：实时电平条；
-//   · 模式 1：阈值线 + "会变色"的区域底色；
-//   · 模式 2：从"静音"到"最高响度"的变色曲线；
-//   · 橙点：当前响度 ↔ 当前变色程度（= 你在界面上看到的效果）。
+// · 底部：实时电平条；
+// · 模式 1：阈值线 + "会变色"的区域底色；
+// · 模式 2：从"静音"到"最高响度"的变色曲线；
+// · 橙点：当前响度 ↔ 当前变色程度（= 你在界面上看到的效果）。
 // 曲线用的公式和引擎是同一个（august::ui::Theme::AmbienceAmountForDb），所见即生效。
 //==============================================================================
 class AmbiencePreview final : public juce::Component,
@@ -1369,7 +1365,7 @@ public:
         _amb_on.onClick = [this] { CommitAmbience(); };
         addAndMakeVisible (_amb_on);
 
-        // 第 110 轮（用户："让我可以选择触发氛围灯看的响度看的频段"）。
+        // （用户："让我可以选择触发氛围灯看的响度看的频段"）。
         _amb_band_lbl.setText (u8"触发依据（看哪个频段）", juce::dontSendNotification);
         _amb_band_lbl.setFont (juce::Font (august::ui::UiFontOptions (13.0f)));
         addAndMakeVisible (_amb_band_lbl);
@@ -1467,7 +1463,7 @@ public:
         _amb_hint.setFont (juce::Font (august::ui::UiFontOptions (12.0f)));
         addAndMakeVisible (_amb_hint);
 
-        // 第 109 轮：把"阈值/曲线到底在干什么"画出来。
+        // 把"阈值/曲线到底在干什么"画出来。
         addAndMakeVisible (_preview);
 
         setSize (640, GetPreferredHeight());
@@ -1483,7 +1479,7 @@ public:
     }
 
     //==========================================================================
-    // 第 111 轮（用户："左侧设置窗口的文字因为背景没正常变而看不清"）★ 真因：
+    // （用户："左侧设置窗口的文字因为背景没正常变而看不清"）★ 真因：
     // 本页原来**没有 paint()**，背景全靠 TabbedComponent 的 tab 背景色 ——
     // 那是 addTab 时（窗口构造那一刻）传进去的常量，换预设后不会更新。
     // 于是切到浅灰预设：Label 按新 LookAndFeel 变成深色字，底色却还是旧的深色，
@@ -1628,7 +1624,7 @@ private:
 };
 
 //==============================================================================
-// 第 170 轮：MCP 栏目（原来在「查看」菜单里的「MCP 说明 / MCP 接入配置」搬到这里）。
+// MCP 栏目（原来在「查看」菜单里的「MCP 说明 / MCP 接入配置」搬到这里）。
 //==============================================================================
 class McpPanel final : public juce::Component
 {
@@ -1763,7 +1759,7 @@ private:
 };
 
 //==============================================================================
-// 第 173 轮（用户："让设置可以改浏览器布局"）：
+// （用户："让设置可以改浏览器布局"）：
 // 「布局」栏目 —— 布局预设一键切换 / 命名布局方案保存·切换·删除 /
 // 浏览器区域增删改名·改停靠边·调顺序·横纵排布 / 每个工具的默认位置 / 恢复默认。
 // 改动即时生效并记住；放在 Viewport 里，窄区域/矮窗口都能滚。
@@ -1825,7 +1821,7 @@ public:
         addAndMakeVisible (_scheme_delete);
 
         // ---- 浏览器区域 ----
-        // 第 175 轮：区域优先级（顶底优先 / 左右优先）。
+        // 区域优先级（顶底优先 / 左右优先）。
         StyleLabel (_priority_label, juce::String (u8"区域优先级"), false);
         addAndMakeVisible (_priority_label);
         _priority_combo.addItem (juce::String (u8"顶底优先（顶/底通栏）"), 1);
@@ -1843,7 +1839,7 @@ public:
         _browser_add.setButtonText (juce::String (u8"+ 新建浏览器"));
         _browser_add.onClick = [this] { DoAddBrowser ({}, "right", false); };
         addAndMakeVisible (_browser_add);
-        // 第 175 轮：精简设置界面 —— 去掉冗长说明小字。
+        // 精简设置界面 —— 去掉冗长说明小字。
 
         // ---- 工具默认位置 ----
         StyleLabel (_tool_title, juce::String (u8"工具默认位置"), true);
@@ -2476,6 +2472,200 @@ private:
 };
 
 //==============================================================================
+// 设置「插件」栏目 —— 自定义插件扫描路径的添加 / 删除 / 重新扫描。
+// 标准 VST3 / CLAP 目录仍然始终自动扫描，这里只管用户额外添加的目录。
+//==============================================================================
+class PluginPanel final : public juce::Component,
+                          public juce::ListBoxModel
+{
+public:
+    explicit PluginPanel (std::function<void()> rescan)
+        : _rescan (std::move (rescan))
+    {
+        _title.setText (juce::String (u8"插件扫描路径"), juce::dontSendNotification);
+        _title.setFont (juce::Font (august::ui::UiFontOptions (16.0f, juce::Font::bold)));
+        august::ui::Theme::BindLabelTextColour (_title, false);
+        addAndMakeVisible (_title);
+
+        _hint.setText (juce::String (u8"标准 VST3 / CLAP 目录始终自动扫描；这里管理额外添加的目录（也可在插件库里添加）。"),
+                            juce::dontSendNotification);
+        _hint.setFont (juce::Font (august::ui::UiFontOptions (12.0f)));
+        august::ui::Theme::BindLabelTextColour (_hint, true);
+        addAndMakeVisible (_hint);
+
+        _list.setModel (this);
+        _list.setRowHeight (28);
+        _list.setMultipleSelectionEnabled (true);
+        _list.setOutlineThickness (1);
+        addAndMakeVisible (_list);
+
+        _add.setButtonText (juce::String (u8"添加目录…"));
+        _add.onClick = [this] { AddDirs(); };
+        addAndMakeVisible (_add);
+        _remove.setButtonText (juce::String (u8"删除选中"));
+        _remove.onClick = [this] { RemoveSelected(); };
+        addAndMakeVisible (_remove);
+        _rescan_button.setButtonText (juce::String (u8"重新扫描插件库"));
+        _rescan_button.onClick = [this]
+        {
+            if (_rescan != nullptr)
+            {
+                _rescan();
+                _status.setText (juce::String (u8"已请求重新扫描插件库…"), juce::dontSendNotification);
+            }
+            else
+                _status.setText (juce::String (u8"打开「插件库」标签页后点「重新扫描」。"), juce::dontSendNotification);
+        };
+        addAndMakeVisible (_rescan_button);
+
+        _status.setFont (juce::Font (august::ui::UiFontOptions (12.0f)));
+        august::ui::Theme::BindLabelTextColour (_status, true);
+        addAndMakeVisible (_status);
+        Reload();
+    }
+
+    void paint (juce::Graphics& g) override { g.fillAll (kBg()); }
+
+    void resized() override
+    {
+        auto area = getLocalBounds().reduced (20, 16);
+        _title.setBounds (area.removeFromTop (30));
+        _hint.setBounds (area.removeFromTop (22));
+        area.removeFromTop (8);
+        _status.setBounds (area.removeFromBottom (22));
+        area.removeFromBottom (6);
+        auto btn = area.removeFromBottom (32);
+        const int bw = juce::jmin (130, juce::jmax (84, (btn.getWidth() - 20) / 3));
+        _add.setBounds (btn.removeFromLeft (bw));
+        btn.removeFromLeft (8);
+        _remove.setBounds (btn.removeFromLeft (bw));
+        btn.removeFromLeft (8);
+        _rescan_button.setBounds (btn.removeFromLeft (juce::jmin (160, btn.getWidth())));
+        area.removeFromBottom (8);
+        _list.setBounds (area);
+    }
+
+    int getNumRows() override { return (int) _dirs.size(); }
+
+    void paintListBoxItem (int row, juce::Graphics& g, int width, int height,
+                           bool row_is_selected) override
+    {
+        if (row < 0 || row >= (int) _dirs.size())
+            return;
+        if (row_is_selected)
+            g.fillAll (august::ui::Theme::Current().selection);
+        const auto& d = _dirs[(size_t) row];
+        const bool exists = juce::File (d).isDirectory();
+        g.setFont (juce::Font (august::ui::UiFontOptions (13.0f)));
+        g.setColour (row_is_selected ? august::ui::Theme::ReadableTextOn (
+                                           august::ui::Theme::Current().selection)
+                                     : (exists ? kText() : kDim()));
+        g.drawText (d + (exists ? juce::String() : juce::String (u8"  （目录不存在）")),
+                    juce::Rectangle<int> (8, 0, width - 16, height),
+                    juce::Justification::centredLeft, true);
+    }
+
+private:
+    void Reload()
+    {
+        _dirs.clear();
+        for (const auto& line : juce::StringArray::fromLines (august::GetPluginSearchPathsSetting()))
+        {
+            const auto t = line.trim();
+            if (t.isNotEmpty())
+                _dirs.push_back (t);
+        }
+        _list.updateContent();
+        _list.repaint();
+        RefreshStatus();
+    }
+
+    void SaveDirs()
+    {
+        juce::StringArray lines;
+        for (const auto& d : _dirs)
+            lines.add (d);
+        august::SetPluginSearchPathsSetting (lines.joinIntoString ("\n"));
+        if (_rescan != nullptr)
+            _rescan();
+    }
+
+    void RefreshStatus()
+    {
+        _status.setText (juce::String (u8"当前自定义扫描目录：")
+                             + juce::String ((int) _dirs.size()) + juce::String (u8" 个"),
+                         juce::dontSendNotification);
+    }
+
+    void AddDirs()
+    {
+        const auto start = juce::File::getSpecialLocation (juce::File::userHomeDirectory);
+        _chooser = std::make_unique<juce::FileChooser> (
+            juce::String (u8"选择要扫描的 VST3 / CLAP 目录（可多选）"), start);
+        _chooser->launchAsync (
+            juce::FileBrowserComponent::openMode
+                | juce::FileBrowserComponent::canSelectDirectories
+                | juce::FileBrowserComponent::canSelectMultipleItems,
+            [safe = juce::Component::SafePointer<PluginPanel> (this)] (const juce::FileChooser& fc)
+            {
+                auto* self = safe.getComponent();
+                if (self == nullptr)
+                    return;
+                const auto results = fc.getResults();
+                self->_chooser.reset();
+                bool added = false;
+                for (const auto& r : results)
+                {
+                    if (! r.isDirectory())
+                        continue;
+                    const auto path = r.getFullPathName();
+                    bool exists = false;
+                    for (const auto& d : self->_dirs)
+                        if (d.equalsIgnoreCase (path))
+                            exists = true;
+                    if (! exists)
+                    {
+                        self->_dirs.push_back (path);
+                        added = true;
+                    }
+                }
+                if (added)
+                {
+                    self->SaveDirs();
+                    self->Reload();
+                    self->_status.setText (juce::String (u8"已添加，正在重新扫描插件库…"), juce::dontSendNotification);
+                }
+            });
+    }
+
+    void RemoveSelected()
+    {
+        auto rows = _list.getSelectedRows();
+        if (rows.isEmpty())
+        {
+            _status.setText (juce::String (u8"先在列表里选中要删除的目录"), juce::dontSendNotification);
+            return;
+        }
+        for (int i = rows.size() - 1; i >= 0; --i)
+        {
+            const int row = rows[i];
+            if (row >= 0 && row < (int) _dirs.size())
+                _dirs.erase (_dirs.begin() + row);
+        }
+        SaveDirs();
+        Reload();
+        _status.setText (juce::String (u8"已删除，正在重新扫描插件库…"), juce::dontSendNotification);
+    }
+
+    juce::Label _title, _hint, _status;
+    juce::ListBox _list { "plugin_scan_dirs", this };
+    juce::TextButton _add, _remove, _rescan_button;
+    std::vector<juce::String> _dirs;
+    std::unique_ptr<juce::FileChooser> _chooser;
+    std::function<void()> _rescan;
+};
+
+//==============================================================================
 // 内容容器（两个栏目）
 //==============================================================================
 class SettingsContent final : public juce::Component
@@ -2485,31 +2675,35 @@ public:
                      std::function<juce::String()> make_mcp_config,
                      std::function<void()> open_mcp_manual,
                      std::function<void()> apply_mcp_settings,
-                     BrowserLayoutCallbacks layout)
+                     BrowserLayoutCallbacks layout,
+                     std::function<void()> rescan_plugins = {})
     {
-        addAndMakeVisible (_manual_button);   // 第 122 轮：「书」→ 说明书 §12
+        addAndMakeVisible (_manual_button);   // 「书」→ 说明书 §12
         _tabs.setTabBarDepth (30);
         _basic = new BasicPanel (engine, model);
         _midi = new MidiPanel (engine, model);
 
-        // 第 83 轮（用户 24）：常规页装进 Viewport，窗口矮了能纵向滚动。
+        // （用户 24）：常规页装进 Viewport，窗口矮了能纵向滚动。
         // Viewport 拥有 BasicPanel（setViewedComponent 第二参 true），
         // 再把 Viewport 交给 Tab 管理（addTab 末参 true = tab 负责删除 Viewport），
         // 所有权链是闭合的，不会泄漏也不会双重 delete。
         auto* basic_viewport = new juce::Viewport();
         basic_viewport->setViewedComponent (_basic, true);
-        basic_viewport->setScrollBarsShown (true, true);   // 第 170 轮：窄标签页里也能横向滚
+        basic_viewport->setScrollBarsShown (true, true);
         basic_viewport->setScrollBarThickness (10);
         _basic_viewport = basic_viewport;
         _tabs.addTab (juce::String (u8"常规"), august::ui::Theme::Current().panel_bg,
                       basic_viewport, true);
 
-        // 第 108 轮（用户："把所有和界面颜色等有关的在设置里新开一个选项卡「主题」放"）：
-        // 主题页较高（19 个颜色槽 + 氛围灯），同样装进 Viewport，窗口矮了能滚。
+        // 栏目重新排序 —— 常规 / 界面 / 主题 / MIDI 设备 /
+        // 插件 / 布局 / MCP（“界面”紧跟“常规”，插件路径单独一栏）。
+        _tabs.addTab (juce::String (u8"界面"), august::ui::Theme::Current().panel_bg,
+                      new InterfacePanel(), true);
+
         _theme_panel = new ThemePanel();
         auto* theme_viewport = new juce::Viewport();
         theme_viewport->setViewedComponent (_theme_panel, true);
-        theme_viewport->setScrollBarsShown (true, true);   // 第 170 轮：窄标签页里也能横向滚
+        theme_viewport->setScrollBarsShown (true, true);
         theme_viewport->setScrollBarThickness (10);
         _theme_viewport = theme_viewport;
         _tabs.addTab (juce::String (u8"主题"), august::ui::Theme::Current().panel_bg,
@@ -2517,14 +2711,11 @@ public:
 
         _tabs.addTab (juce::String (u8"MIDI 设备"), august::ui::Theme::Current().panel_bg,
                       _midi, true);
-        // 第 125 轮：界面参数页。
-        _tabs.addTab (juce::String (u8"界面"), august::ui::Theme::Current().panel_bg,
-                      new InterfacePanel(), true);
-        // 第 170 轮：MCP 两项从菜单移进来（放最后，不改变既有栏目序号）。
-        _tabs.addTab (juce::String (u8"MCP"), august::ui::Theme::Current().panel_bg,
-                      new McpPanel (std::move (make_mcp_config), std::move (open_mcp_manual),
-                                    std::move (apply_mcp_settings)), true);
-        // 第 171 轮：新增「布局」栏目（放最后，前面的栏目序号不变）。
+
+        _plugin_panel = new PluginPanel (std::move (rescan_plugins));
+        _tabs.addTab (juce::String (u8"插件"), august::ui::Theme::Current().panel_bg,
+                      _plugin_panel, true);
+
         _layout_panel = new LayoutPanel (std::move (layout));
         auto* layout_viewport = new juce::Viewport();
         layout_viewport->setViewedComponent (_layout_panel, true);
@@ -2533,12 +2724,16 @@ public:
         _layout_viewport = layout_viewport;
         _tabs.addTab (juce::String (u8"布局"), august::ui::Theme::Current().panel_bg,
                       layout_viewport, true);
+
+        _tabs.addTab (juce::String (u8"MCP"), august::ui::Theme::Current().panel_bg,
+                      new McpPanel (std::move (make_mcp_config), std::move (open_mcp_manual),
+                                    std::move (apply_mcp_settings)), true);
         addAndMakeVisible (_tabs);
-        // 第 176 轮：切主题时栏目条颜色无条件重算（不再依赖是否走到 lookAndFeelChanged）。
+        // 切主题时栏目条颜色无条件重算（不再依赖是否走到 lookAndFeelChanged）。
         august::ui::Theme::BindRefresh (*this, [this] { RefreshTabColours(); });
     }
 
-    // 第 111 轮：换主题时 TabbedComponent 的 tab 背景色也要跟着刷
+    // 换主题时 TabbedComponent 的 tab 背景色也要跟着刷
     //（addTab 传进去的是构造时的颜色，之后不会自动更新）。
     void lookAndFeelChanged() override
     {
@@ -2562,7 +2757,7 @@ public:
     {
         RefreshTabColours();
         _tabs.setBounds (getLocalBounds());
-        // 第 83 轮：内容宽度跟随视口（布局前 getMaximumVisibleWidth() 可能是负数，
+        // 内容宽度跟随视口（布局前 getMaximumVisibleWidth() 可能是负数，
         // 夹一个下限 400，见项目硬约束"布局前算出来的尺寸全是病态的"）。
         if (_basic_viewport != nullptr && _basic != nullptr)
         {
@@ -2658,7 +2853,7 @@ public:
         if (_layout_panel != nullptr)
             _layout_panel->DebugDeleteScheme (name);
     }
-    // 第 175 轮：区域优先级。
+    // 区域优先级。
     void DebugSetLayoutSidesFirst (bool sf)
     {
         if (_layout_panel != nullptr)
@@ -2677,14 +2872,14 @@ public:
             _layout_panel->RefreshFromCallbacks();
     }
 
-    // 第 110 轮（截图探针）：把「主题」栏滚到指定位置（色块在页面下半部）。
+    // （截图探针）：把「主题」栏滚到指定位置（色块在页面下半部）。
     void ScrollTheme (int y)
     {
         if (_theme_viewport != nullptr)
             _theme_viewport->setViewPosition (0, y);
     }
 
-    // 第 108 轮（截图探针）：切栏目。
+    // （截图探针）：切栏目。
     void SelectTab (int index)
     {
         _tabs.setCurrentTabIndex (juce::jlimit (0, _tabs.getNumTabs() - 1, index));
@@ -2699,7 +2894,8 @@ private:
     ThemePanel* _theme_panel = nullptr;          // 由 _theme_viewport 持有
     juce::Viewport* _basic_viewport = nullptr;   // 由 _tabs 持有（不 delete）
     juce::Viewport* _theme_viewport = nullptr;
-    LayoutPanel* _layout_panel = nullptr;        // 第 171 轮：由 _layout_viewport 持有
+    LayoutPanel* _layout_panel = nullptr;        // 由 _layout_viewport 持有
+    PluginPanel* _plugin_panel = nullptr;        // 插件扫描路径栏目
     juce::Viewport* _layout_viewport = nullptr;
 };
 
@@ -2711,18 +2907,20 @@ SettingsWindow::SettingsWindow (AudioEngine& engine, ProjectModel& model,
                                 std::function<juce::String()> make_mcp_config,
                                 std::function<void()> open_mcp_manual,
                                 std::function<void()> apply_mcp_settings,
-                                BrowserLayoutCallbacks layout)
+                                BrowserLayoutCallbacks layout,
+                                std::function<void()> rescan_plugins)
     : juce::DocumentWindow (juce::String (u8"设置 · August"), august::ui::Theme::GetWindowBackground(),
-                            // 第 107 轮：与其它工具窗统一（原来只有关闭按钮，
+                            // 与其它工具窗统一（原来只有关闭按钮，
                             // 设置项一多就只能靠拖边框找高度）。
                             juce::DocumentWindow::allButtons),
       _on_closed (std::move (on_closed))
 {
-    setUsingNativeTitleBar (false);   // 第 105 轮：统一深色自绘标题栏
+    setUsingNativeTitleBar (false);   // 统一深色自绘标题栏
     auto* content = new SettingsContent (engine, model, std::move (make_mcp_config),
                                          std::move (open_mcp_manual),
                                          std::move (apply_mcp_settings),
-                                         std::move (layout));
+                                         std::move (layout),
+                                         std::move (rescan_plugins));
     _content = content;
     setContentOwned (content, true);
     setResizable (true, false);

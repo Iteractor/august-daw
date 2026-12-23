@@ -19,17 +19,19 @@ InstrumentPanel::InstrumentPanel (NodeGraphModel& graph, MixNodeID node_id,
                                   std::function<void (int, double)> on_param_changed,
                                   std::function<int (float*, int)> peaks_provider,
                                   std::function<void()> on_pick_sample,
+                                  std::function<void()> on_pick_preset,
                                   std::function<void (const std::vector<float>&)> on_wave_changed,
                                   std::function<void()> on_import_wave)
     : _graph (graph), _node_id (node_id),
       _on_param_changed (std::move (on_param_changed)),
       _peaks (std::move (peaks_provider)),
       _on_pick_sample (std::move (on_pick_sample)),
+      _on_pick_preset (std::move (on_pick_preset)),
       _on_wave_changed (std::move (on_wave_changed)),
       _on_import_wave (std::move (on_import_wave))
 {
     setOpaque (true);
-    // 第 156 轮：Bit Invader 的显示区是"画布"—— 鼠标移上去给十字光标，
+    // Bit Invader 的显示区是"画布"—— 鼠标移上去给十字光标，
     // 否则用户不知道那块波形是可以画的。
     if (NodeType() == MixNodeType::kBitInvader && _on_wave_changed != nullptr)
         setMouseCursor (juce::MouseCursor::CrosshairCursor);
@@ -85,9 +87,11 @@ InstrumentPanel::InstrumentPanel (NodeGraphModel& graph, MixNodeID node_id,
         _params.push_back (std::move (ui));
     }
 
-    // 采样器才有"选择采样"；3x Osc / SF2 没有这个入口（它们不读单文件）。
+    // 采样器「选择采样…」、SF2「选择音色…」都在内置插件界面里；
+    // 不再要求用户去节点右键菜单找另一个入口。
     if (NodeType() == MixNodeType::kSampler && _on_pick_sample != nullptr)
     {
+        _pick_button.setButtonText (juce::String (u8"选择采样…"));
         _pick_button.onClick = [this]
         {
             if (_on_pick_sample != nullptr)
@@ -95,8 +99,19 @@ InstrumentPanel::InstrumentPanel (NodeGraphModel& graph, MixNodeID node_id,
         };
         addAndMakeVisible (_pick_button);
     }
+    else if (NodeType() == MixNodeType::kSf2 && _on_pick_preset != nullptr)
+    {
+        _pick_button.setButtonText (juce::String (u8"选择音色…"));
+        _pick_button.onClick = [this]
+        {
+            if (_on_pick_preset != nullptr)
+                _on_pick_preset();
+        };
+        _pick_button.setTooltip (juce::String (u8"选择音色库（.sf2）与预置；可试听后再载入"));
+        addAndMakeVisible (_pick_button);
+    }
 
-    // 第 167 轮：BitInvader 的「导入波表…」—— 选一个单周期 WAV/AIFF 直接当波表用。
+    // BitInvader 的「导入波表…」—— 选一个单周期 WAV/AIFF 直接当波表用。
     if (NodeType() == MixNodeType::kBitInvader && _on_import_wave != nullptr)
     {
         _import_button.onClick = [this]
@@ -181,7 +196,7 @@ void InstrumentPanel::resized()
     juce::ignoreUnused (display);
 
     // 采样器：右上角一个「选择采样…」按钮（叠在波形显示区内）。
-    if (_pick_button.isVisible() || NodeType() == MixNodeType::kSampler)
+    if (_pick_button.isVisible())
     {
         const auto band = DisplayBounds();
         _pick_button.setBounds (band.getRight() - 116, band.getBottom() - 30, 104, 22);
@@ -191,7 +206,7 @@ void InstrumentPanel::resized()
         _pick_button.setBounds ({});
     }
 
-    // 第 167 轮：BitInvader 的「导入波表…」放在右上角（不与画布左下角的
+    // BitInvader 的「导入波表…」放在右上角（不与画布左下角的
     // 振幅基准线打架，也让"画"和"导入"两个动作都在显示区边缘）。
     if (_import_button.isVisible())
     {
@@ -248,7 +263,7 @@ void InstrumentPanel::paint (juce::Graphics& g)
                                   (float) inner.getX(), (float) inner.getRight());
     }
 
-    // 第 154 轮（截图核对后修正）：顶部一行留给"三路怎么配的"文字，
+    // （截图核对后修正）：顶部一行留给"三路怎么配的"文字，
     // 曲线只在下面画 —— 之前文字是画在**已经画完曲线**的同一块区域上，两层叠在一起。
     auto wave_area = display.reduced (8);
     auto label_row = wave_area.removeFromTop (14);
@@ -317,8 +332,8 @@ void InstrumentPanel::PaintWaveform (juce::Graphics& g, juce::Rectangle<int> are
     {
         g.setColour (th.dim_text.withAlpha (0.8f));
         g.setFont (august::ui::UiFontOptions (12.0f));
-        g.drawText (NodeType() == MixNodeType::kSf2
-                        ? juce::String (u8"预置还没有载入（在节点上选音色库）")
+    g.drawText (NodeType() == MixNodeType::kSf2
+? juce::String (u8"还没有载入音色（点右上角「选择音色…」）")
                         : juce::String (u8"还没有载入采样文件（点右上角「选择采样…」）"),
                     area, juce::Justification::centred);
         return;
@@ -342,7 +357,7 @@ void InstrumentPanel::PaintOsc3 (juce::Graphics& g, juce::Rectangle<int> area)
     const auto& th = august::ui::Theme::Current();
     const float mid = (float) area.getCentreY();
     const float half = (float) area.getHeight() * 0.42f;
-    // 第 156 轮（用户："3xOSC 的线应该都是灰色的，ADSR 都是黄色的"）：
+    // （用户："3xOSC 的线应该都是灰色的，ADSR 都是黄色的"）：
     // 三条振荡器一律灰（只靠 alpha 分前后），包络另用黄色 —— 颜色不携带语义。
     const juce::Colour colours[3] { th.dim_text.withAlpha (0.92f),
                                     th.dim_text.withAlpha (0.64f),
@@ -377,7 +392,7 @@ void InstrumentPanel::PaintOsc3 (juce::Graphics& g, juce::Rectangle<int> area)
     }
 
     // 三路怎么配的 —— 光看曲线分不清是哪个振荡器；文字由 paint() 画在标签行上
-    // （这里再画一次就会和曲线叠在一起，第 154 轮截图核对时发现的那处）。
+    // （这里再画一次就会和曲线叠在一起，截图核对时发现的那处）。
 }
 
 void InstrumentPanel::PaintBitInvader (juce::Graphics& g, juce::Rectangle<int> area)
@@ -515,7 +530,7 @@ void InstrumentPanel::PaintEnvelope (juce::Graphics& g, juce::Rectangle<int> are
     }
     else if (type == MixNodeType::kSf2)
     {
-        // 第 166 轮（用户："SF2 采样器没有和其他有统一标准（ADSR）"）：
+        // （用户："SF2 采样器没有和其他有统一标准（ADSR）"）：
         // 参数 2..5 = 起音 / 衰减 / 持续 / 释音（与 3x Osc 同名同量纲），
         // 所以这里能像别的内置乐器一样把包络画出来 —— 不再"假装不知道"。
         // 音色库自带的包络在界面里看不到（它随预置变），这里画的是用户
@@ -579,10 +594,33 @@ void InstrumentPanel::PaintEnvelope (juce::Graphics& g, juce::Rectangle<int> are
 }
 
 //==============================================================================
+namespace
+{
+class InstrumentScrollViewport final : public juce::Viewport
+{
+public:
+    explicit InstrumentScrollViewport (InstrumentPanel& panel) : _panel (panel) {}
+    void resized() override
+    {
+        juce::Viewport::resized();
+        // 内容高度按自然需要撑开，窗口/停靠区域不够高时滚动；
+        // 宽度跟着可见区（窄于 520 时保留最小宽度，出现横向滚动条）。
+        const int w = juce::jmax (520, getMaximumVisibleWidth());
+        const int h = juce::jmax (getHeight(), _panel.PreferredHeight());
+        if (_panel.getWidth() != w || _panel.getHeight() != h)
+            _panel.setSize (w, h);
+    }
+private:
+    InstrumentPanel& _panel;
+};
+}
+
+//==============================================================================
 InstrumentWindow::InstrumentWindow (NodeGraphModel& graph, MixNodeID node_id,
                                     std::function<void (int, double)> on_param_changed,
                                     std::function<int (float*, int)> peaks_provider,
                                     std::function<void()> on_pick_sample,
+                                    std::function<void()> on_pick_preset,
                                     std::function<void()> on_closed,
                                     std::function<void (const std::vector<float>&)> on_wave_changed,
                                     std::function<void()> on_import_wave)
@@ -590,15 +628,20 @@ InstrumentWindow::InstrumentWindow (NodeGraphModel& graph, MixNodeID node_id,
                             august::ui::Theme::GetWindowBackground(),
                             juce::DocumentWindow::allButtons),
       _panel (graph, node_id, std::move (on_param_changed), std::move (peaks_provider),
-              std::move (on_pick_sample), std::move (on_wave_changed),
+              std::move (on_pick_sample), std::move (on_pick_preset),
+              std::move (on_wave_changed),
               std::move (on_import_wave)),
       _on_closed (std::move (on_closed))
 {
     setUsingNativeTitleBar (false);
-    setContentNonOwned (&_panel, juce::dontSendNotification);
+    _viewport = std::make_unique<InstrumentScrollViewport> (_panel);
+    _viewport->setViewedComponent (&_panel, false);
+    _viewport->setScrollBarsShown (true, true, true, true);
+    _viewport->setScrollBarThickness (10);
+    setContentNonOwned (_viewport.get(), juce::dontSendNotification);
     setResizable (true, false);
-    setResizeLimits (520, 420, 1600, 1200);
-    setSize (560, juce::jlimit (420, 1200, _panel.PreferredHeight()));
+    setResizeLimits (520, 300, 1600, 1200);
+    setSize (560, juce::jlimit (360, 900, _panel.PreferredHeight()));
     setOpaque (true);
 }
 

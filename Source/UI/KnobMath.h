@@ -1,15 +1,14 @@
 #pragma once
 
 //==============================================================================
-// 第 35 轮：旋钮手感的**纯数学**（不依赖 JUCE —— 便于单元测试直接断言）。
-//
+// 旋钮手感的**纯数学**（不依赖 JUCE —— 便于单元测试直接断言）。
 // 背景（实测 JUCE 8.0.12 的 Slider，见 juce_Slider.cpp）：
-//   · 拖动灵敏度固定 pixelsForFullDragExtent = 250，**没有精调**：
-//     Shift 在 slider 代码里只作用于 two-value 滑条的最小/最大端（
-//     mouseDrag 的 sliderBeingDragged==1/2 分支），对普通值拖动毫无影响；
-//   · 滚轮一格 = 全量程的 **15%**（getMouseWheelDelta: wheelAmount * 0.15）——
-//     对 20..20000 Hz 这种量程，一格就是 3000 Hz，几乎没法用；
-//   · 指针绕满 360°（默认 rotary 参数 0..2π），没有底部死区。
+// · 拖动灵敏度固定 pixelsForFullDragExtent = 250，**没有精调**：
+// Shift 在 slider 代码里只作用于 two-value 滑条的最小/最大端（
+// mouseDrag 的 sliderBeingDragged==1/2 分支），对普通值拖动毫无影响；
+// · 滚轮一格 = 全量程的 **15%**（getMouseWheelDelta: wheelAmount * 0.15）——
+// 对 20..20000 Hz 这种量程，一格就是 3000 Hz，几乎没法用；
+// · 指针绕满 360°（默认 rotary 参数 0..2π），没有底部死区。
 // 这里把"应该多少像素换多少值"抽成纯函数，供 AugustKnob 使用并被测试覆盖。
 namespace august::knob
 {
@@ -41,8 +40,8 @@ inline double PixelsToValueDelta (double delta_pixels, double value_range,
 }
 
 // 滚轮一格的步长。
-//   interval > 0（有步进的参数，如"延迟毫秒"步进 1）：细调也不低于一步；
-//   interval == 0（连续参数）：正常 1%、Shift 0.2%、Ctrl 5%。
+// interval > 0（有步进的参数，如"延迟毫秒"步进 1）：细调也不低于一步；
+// interval == 0（连续参数）：正常 1%、Shift 0.2%、Ctrl 5%。
 inline double WheelStep (double value_range, double interval,
                          bool fine, bool coarse) noexcept
 {

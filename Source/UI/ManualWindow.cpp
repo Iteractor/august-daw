@@ -29,20 +29,19 @@ juce::File FindManualFile (const juce::String& doc_file_name)
 {
     //==========================================================================
     // ① 从可执行文件所在目录**一路向上**找 docs/。
-    //
-    // 第 56 轮（用户报告"说明书没反应"）：窗口其实打开了，只是**读不到文档**，
+    // （用户报告"说明书没反应"）：窗口其实打开了，只是**读不到文档**，
     // 退回了内置摘要 —— 日志里 `manual: docs file not found` 就是铁证。
     // 真因：exe 在 `build/August_artefacts/Debug/`，docs 在项目根 `August/docs/`，
     // 中间隔 4 级，旧代码只向上找 3 级，永远找不到。
     //==========================================================================
     const juce::String kName = doc_file_name.isNotEmpty()
                                    ? doc_file_name
-                                   // ★ 第 66 轮（用户："使用说明还是无法打开"）：
-                                   //   这个字面量原先**少了 u8** —— `juce::String (const char*)`
-                                   //   按 Latin-1 解释，文件名变成乱码，existsAsFile() 永远 false，
-                                   //   于是"窗口开了、正文却退回内置摘要"（状态栏那句
-                                   //   "未找到 docs/ 下的说明书文件"就是证据）。
-                                   : juce::String (u8"使用说明书-各界面详解.md");
+                                   // ★ （用户："使用说明还是无法打开"）：
+                                   // 这个字面量原先**少了 u8** —— `juce::String (const char*)`
+                                   // 按 Latin-1 解释，文件名变成乱码，existsAsFile() 永远 false，
+                                   // 于是"窗口开了、正文却退回内置摘要"（状态栏那句
+                                   // "未找到 docs/ 下的说明书文件"就是证据）。
+                                   : juce::String (u8"使用说明书-按标签页.md");
     const auto exe = juce::File::getSpecialLocation (juce::File::currentExecutableFile);
     {
         juce::File dir = exe.getParentDirectory();
@@ -107,7 +106,7 @@ public:
 
         // 缩进体现层级（标题行自带 # 个数，这里用去掉 # 后的前导空格判断）。
         const int level = juce::jlimit (0, 3, section.title.indexOf ("#"));
-        // 第 176 轮：选中行文字按底色明暗自动取黑/白（旧实现深色主题下只有 1.9:1）。
+        // 选中行文字按底色明暗自动取黑/白（旧实现深色主题下只有 1.9:1）。
         g.setColour (row_is_selected ? august::ui::Theme::ReadableTextOn (th.selection)
                                      : th.dim_text);
         g.setFont (august::ui::UiFontOptions (13.0f, level == 0 ? juce::Font::bold : juce::Font::plain));
@@ -156,11 +155,11 @@ ManualWindow::Content::Content (juce::String doc_file_name, juce::String initial
     august::ui::Theme::BindColour (_outline, juce::ListBox::backgroundColourId, august::ui::ThemeSlot::panel_bg);
     addAndMakeVisible (_outline);
 
-    // 第 75 轮：正文 = 自绘富文本 + Viewport 滚动。
+    // 正文 = 自绘富文本 + Viewport 滚动。
     _body_view.setViewedComponent (&_body, false);
     _body_view.setScrollBarsShown (true, false);
     _body_view.setScrollBarThickness (10);
-    // 第 144 轮：说明书窗口以前整片写死深色 —— 浅色主题下"黑字压黑底"整页不可读。
+    // 说明书窗口以前整片写死深色 —— 浅色主题下"黑字压黑底"整页不可读。
     // 滚动条颜色不是单一槽位（要压暗一档），所以走 BindRefresh。
     august::ui::Theme::BindRefresh (*this, [this]
     {
@@ -198,7 +197,9 @@ void ManualWindow::Content::LoadDocumentNow()
 
 void ManualWindow::Content::LoadDocument()
 {
-    const auto file = FindManualFile (_doc_file_name);
+    auto file = FindManualFile (_doc_file_name);
+    if (file == juce::File() && _doc_file_name.isEmpty())
+        file = FindManualFile (juce::String (u8"使用说明书-各界面详解.md"));
     juce::String text;
     if (file != juce::File())
     {
@@ -236,7 +237,7 @@ void ManualWindow::Content::LoadDocument()
     _body_view.setViewPosition (0, 0);
     resized();
 
-    // 第 79 轮：带着"跳到某节"的请求打开的，读完立刻跳过去。
+    // 带着"跳到某节"的请求打开的，读完立刻跳过去。
     if (_pending_section.isNotEmpty())
     {
         const auto wanted = _pending_section;
@@ -300,8 +301,8 @@ void ManualWindow::Content::JumpToLine (int line_index)
     if (line_index < 0 || line_index >= (int) _lines.size())
         return;
     // 富文本：按"源行 -> 块 y"跳转，再让 Viewport 滚过去（上面留 12px 余量）。
-    // ★ 第 155 轮：排版是分片的，目标块可能还没排到（y 还是 0）——先排完再算，
-    //   否则点目录会跳到文档顶部。
+    // ★ 排版是分片的，目标块可能还没排到（y 还是 0）——先排完再算，
+    // 否则点目录会跳到文档顶部。
     _body.FinishLayoutNow();
     const int y = juce::jmax (0, _body.GetYForSourceLine (line_index) - 12);
     _body_view.setViewPosition (0, y);
@@ -348,7 +349,7 @@ void ManualWindow::Content::textEditorTextChanged (juce::TextEditor& editor)
 
 void ManualWindow::Content::timerCallback()
 {
-    // 第 75 轮：正文改成自绘后不再需要"把光标挪回开头"，这里只负责收尾。
+    // 正文改成自绘后不再需要"把光标挪回开头"，这里只负责收尾。
     stopTimer();
 }
 
@@ -356,7 +357,7 @@ void ManualWindow::Content::resized()
 {
     auto area = getLocalBounds().reduced (8);
 
-    // 第 171 轮（用户："把各个窗口的适配性改好一点"）：
+    // （用户："把各个窗口的适配性改好一点"）：
     // 说明书被停靠到窄标签页（如右侧栏）时，旧的"目录 200px + 正文"会把正文
     // 挤成十几像素的一条残列（只剩几个字和滚动条）。窄宽度下让正文占满，
     // 目录与提示收起；搜索框仍可过滤/定位章节，宽窗口（≥ 480px）恢复双栏。
@@ -411,15 +412,15 @@ ManualWindow::ManualWindow (juce::String doc_file_name, juce::String initial_sec
               ? juce::String (u8"MCP 使用说明 · August")
               : juce::String (u8"使用说明书 · August"),
           august::ui::Theme::GetWindowBackground(), juce::DocumentWindow::allButtons,
-          // ★ 第 66 轮（用户："使用说明还是无法打开"）：最后一个参数是
-          //   **addToDesktop**，原先写的是 false —— 窗口对象建出来了、
-          //   文档也读进来了（日志里 "manual: loaded / window opened" 全有），
-          //   但它**从未被添加到桌面**，所以用户永远看不见。
-          //   探针证据：isVisible()=1 而 isOnDesktop()=0。
+          // ★ （用户："使用说明还是无法打开"）：最后一个参数是
+          // **addToDesktop**，原先写的是 false —— 窗口对象建出来了、
+          // 文档也读进来了（日志里 "manual: loaded / window opened" 全有），
+          // 但它**从未被添加到桌面**，所以用户永远看不见。
+          // 探针证据：isVisible()=1 而 isOnDesktop()=0。
           true),
       _content (doc_file_name, initial_section)
 {
-    setUsingNativeTitleBar (false);   // 第 174 轮：与其他窗口统一深色自绘标题栏
+    setUsingNativeTitleBar (false);   // 与其他窗口统一深色自绘标题栏
     setContentNonOwned (&_content, false);
     setResizable (true, false);
     setResizeLimits (640, 420, 2400, 1600);
@@ -442,7 +443,7 @@ ManualWindow::~ManualWindow()
 
 void ManualWindow::closeButtonPressed()
 {
-    // 第 35 轮的老规矩：closeButtonPressed 里**绝不同步销毁自己**。
+    // 的老规矩：closeButtonPressed 里**绝不同步销毁自己**。
     juce::Component::SafePointer<ManualWindow> safe (this);
     juce::Timer::callAfterDelay (0, [safe]
     {

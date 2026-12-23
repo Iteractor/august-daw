@@ -7,7 +7,7 @@
 #include "Mcp/McpJson.h"
 #include "UI/ManualWindow.h"
 #include "UiAnim.h"
-#include "ManualButton.h"   // 第 79 轮：右上角「书」按钮
+#include "ManualButton.h"   // 右上角「书」按钮
 
 #include <atomic>
 #include <thread>
@@ -20,7 +20,6 @@ namespace
 
 //==============================================================================
 // 聊天记录（可滚动的富文本区域）。
-//
 // 为什么不用 TextEditor：JUCE 的 TextEditor **不支持自动换行**，中文长句会变成
 // 一条横向滚动的长线；而且它只能整篇一个颜色。这里用 AttributedString +
 // TextLayout 自己排版：按字符换行（中文没有空格，byWord 会溢出），每条消息
@@ -46,7 +45,7 @@ public:
         _entries.push_back (std::move (entry));
 
         // 聊天太长会拖慢排版：只留最近 200 条（工具返回的预览本来就有截断）。
-        constexpr size_t kMaxEntries = 60;   // 第 73 轮：200 条一次排版在 Debug 下要好几秒
+        constexpr size_t kMaxEntries = 60;   // 200 条一次排版在 Debug 下要好几秒
         if (_entries.size() > kMaxEntries)
             _entries.erase (_entries.begin(), _entries.begin() + (long) (_entries.size() - kMaxEntries));
 
@@ -95,7 +94,7 @@ private:
         int height = 0;
     };
 
-    // 第 144 轮：角色色改成主题语义色 —— 以前这里的红/橙/灰是另一套值，
+    // 角色色改成主题语义色 —— 以前这里的红/橙/灰是另一套值，
     // 和「错误用 danger、提示用 warning」的全局约定对不上。
     static juce::Colour ColourFor (Role role)
     {
@@ -127,7 +126,7 @@ private:
     void Rebuild()
     {
         // 窗口还没布局（viewport 宽 <= 0）时不要排版：否则会拿 40px 这种病态宽度
-        // 把 200 条历史竖排成长度十几万的文本，一次 Rebuild 就要几秒（第 73 轮崩溃真因）。
+        // 把 200 条历史竖排成长度十几万的文本，一次 Rebuild 就要几秒（崩溃真因）。
         if (! _layout_ready)
         {
             setSize (juce::jmax (40, _width), 1);
@@ -255,7 +254,7 @@ public:
         setup_button (_settings_button, u8"⚙ 设置",
                       u8"填写服务地址 / API Key / 模型；可打开「允许删除类操作」");
         setup_button (_clear_button, u8"清空", u8"清空当前对话（不影响工程）");
-        addAndMakeVisible (_manual_button);   // 第 79 轮：「书」→ 说明书「2A. AI 助手」
+        addAndMakeVisible (_manual_button);   // 「书」→ 说明书「2A. AI 助手」
         setup_button (_help_button, u8"MCP 说明",
                       u8"用外部 AI 客户端（Claude / DeepSeek / Cursor…）连接本机 MCP 服务");
 
@@ -266,9 +265,9 @@ public:
             _controller.ResetHistory();
             _transcript.Clear();
             _transcript.Add (TranscriptComponent::Role::kSystem, MakeWelcomeText());
-            // 第 160 轮：清空是**显式**动作 —— 直接把这段会话的消息清掉再存
+            // 清空是**显式**动作 —— 直接把这段会话的消息清掉再存
             //（SyncActiveSessionFromController 现在会拒绝"用空控制器覆盖非空记录"，
-            //  那条保护是给"还没装回来"用的，用户主动清空不能走它）。
+            // 那条保护是给"还没装回来"用的，用户主动清空不能走它）。
             const int index = ActiveIndex();
             if (index >= 0)
                 _sessions[(size_t) index].messages.clear();
@@ -280,7 +279,7 @@ public:
         _help_button.onClick = [this] { OpenMcpManual(); };
 
         //----------------------------------------------------------------------
-        // 第 68 轮（用户："让每个工程可以开很多对话，对话记录要保存下来"）：
+        // （用户："让每个工程可以开很多对话，对话记录要保存下来"）：
         // 左侧对话列表。一段对话 = 一个独立上下文（互不污染），
         // 全部跟着工程存盘（见 AiChatHistory 的 v2 格式）。
         //----------------------------------------------------------------------
@@ -433,8 +432,8 @@ public:
 
         LoadSettingsFromApp();
 
-        // 第 66 轮：每个工程一份对话历史 —— 打开时先装回来，没有历史才显示欢迎语。
-        // 第 160 轮：改成**延后**装（窗口先出来，下一轮消息循环再读文件/建组件）。
+        // 每个工程一份对话历史 —— 打开时先装回来，没有历史才显示欢迎语。
+        // 改成**延后**装（窗口先出来，下一轮消息循环再读文件/建组件）。
         ScheduleHistoryLoad();
 
         UpdateStatus();
@@ -476,9 +475,8 @@ public:
     }
 
     //==========================================================================
-    // 第 160 轮（用户："在有对话的情况下打开 AI 助手十分慢"）：
+    // （用户："在有对话的情况下打开 AI 助手十分慢"）：
     // 历史**延后到首帧之后**再读。
-    //
     // 旧实现在 Content 构造函数里同步 LoadChatSessions()：读整个 JSON（长对话
     // 里 tool 结果动辄几十 KB × 上百条）+ 建首屏消息组件，全在窗口显示之前做，
     // 于是"打开 AI 助手"要等一秒以上才出画面。
@@ -511,7 +509,7 @@ public:
         const bool title_changed = SyncActiveSessionFromController();
 
         //==========================================================================
-        // 第 160 轮：只有"用户真的把所有对话清空了"才删文件。
+        // 只有"用户真的把所有对话清空了"才删文件。
         // 载入还没跑完（_history_loaded == false）时一律不删 —— 那时 sessions
         // 本来就是空的，一删就等于开机即丢历史。
         //==========================================================================
@@ -555,7 +553,7 @@ public:
         if (_settings_open)
             LayoutSettingsPanel (area.removeFromTop (kSettingsHeight));
 
-        // 第 68 轮：左侧对话列表（占满设置面板以下的高度）
+        // 左侧对话列表（占满设置面板以下的高度）
         {
             auto sidebar = area.removeFromLeft (196);
             sidebar.removeFromRight (8);
@@ -605,7 +603,7 @@ public:
 
 private:
     //==========================================================================
-    // 第 68 轮（用户："让每个工程可以开很多对话，对话记录要保存下来"）
+    // （用户："让每个工程可以开很多对话，对话记录要保存下来"）
     //==========================================================================
     void LoadHistoryForProject()
     {
@@ -663,14 +661,12 @@ private:
         auto history = _controller.GetHistory();
 
         //==========================================================================
-        // 第 160 轮（用户："AI 旧对话全部消失了"）：**控制器为空不代表对话为空**。
-        //
+        // （用户："AI 旧对话全部消失了"）：**控制器为空不代表对话为空**。
         // 旧写法先 `session.messages = _controller.GetHistory();` 再判空 —— 判空的
         // 时候记录已经被清掉了。而"控制器暂时是空的"有很多正常时机：刚 ResetHistory、
         // 工程切换的中间态、LoadHistoryForProject 还没跑完…… 任何一次这样的存盘
         // （1.5 秒定时器就在跑）都会把当前这段的真实记录擦成空，随后保存时被当成
         // "空对话"丢弃 —— 用户看到的就是"旧对话全没了"。
-        //
         // 新规则：控制器空、而这段本来有内容 → 判定为"还没装回来"，不动它。
         //==========================================================================
         if (history.isEmpty() && ! session.messages.isEmpty())
@@ -682,7 +678,7 @@ private:
             return false;
 
         // ★ 只有「真的产生了新消息」才动 updatedAt：Sync 在每次存盘（1.5s 定时）都会跑，
-        //   若无条件刷新，"最近使用排序"会退化成"最近被保存过的排最前"，切换就乱跳。
+        // 若无条件刷新，"最近使用排序"会退化成"最近被保存过的排最前"，切换就乱跳。
         if (session.messages.size() != previous_count)
             session.updated_at = juce::Time::getCurrentTime().toISO8601 (true);
 
@@ -724,7 +720,7 @@ private:
             if (replay_into_transcript)
             {
                 //==========================================================================
-                // 第 103 轮 d（用户："打开 AI 助手会卡很久，不要一次性加载所有聊天记录"）：
+                // d（用户："打开 AI 助手会卡很久，不要一次性加载所有聊天记录"）：
                 // 整段重放很贵（每条消息 = 若干子组件 + 一次布局；长对话上百条就是
                 // 上百个组件，窗口还没布局时每次 setSize 都打到 Viewport 重排）。
                 // 首屏只重放**最近 kInitialReplayLimit 条**，完整记录仍然留在会话里
@@ -753,8 +749,8 @@ private:
         UpdateStatus();
     }
 
-    // ★ 第 69 轮：按「最近使用」排序必须是**延迟**的 —— 点击事件里同步重排，
-    //   ListBox 在 mouseUp 里还会按旧行号再 selectRow 一次 → 高亮落到别的对话上。
+    // ★ 按「最近使用」排序必须是**延迟**的 —— 点击事件里同步重排，
+    // ListBox 在 mouseUp 里还会按旧行号再 selectRow 一次 → 高亮落到别的对话上。
     void ScheduleSortByRecent()
     {
         if (_sort_pending)
@@ -797,7 +793,7 @@ private:
 
         const auto& session = _sessions[(size_t) row];
         const auto& th = august::ui::Theme::Current();
-        // 第 176 轮：选中行用 selection 实底 + 自动对比文字（旧实现选中/当前会话/底
+        // 选中行用 selection 实底 + 自动对比文字（旧实现选中/当前会话/底
         // 三者在浅色下几乎同色，完全看不出选中了哪一条）。
         if (selected)
         {
@@ -826,8 +822,8 @@ private:
         return ai::IsPlaceholderSessionTitle (title) ? juce::String (u8"新对话") : title;
     }
 
-    // ★ 第 69 轮补：右键菜单（重命名 / 删除 / 新开一段）。行号会因排序变化，
-    //   所以菜单回调里只记 **对话 id**，回来再查一次下标。
+    // ★ 补：右键菜单（重命名 / 删除 / 新开一段）。行号会因排序变化，
+    // 所以菜单回调里只记 **对话 id**，回来再查一次下标。
     void listBoxItemClicked (int row, const juce::MouseEvent& event) override
     {
         if (row < 0 || row >= (int) _sessions.size())
@@ -967,7 +963,7 @@ private:
         const auto title = DisplayTitle (index);
         const int message_count = target.messages.size();
         // ★ 只记 id：确认框期间可能发生异步排序 / 用户又点了别的对话，
-        //   index 早就不指向它了（那会删错一段）。
+        // index 早就不指向它了（那会删错一段）。
         const auto target_id = target.id;
 
         juce::Component::SafePointer<Content> safe (this);
@@ -1014,8 +1010,8 @@ private:
     {
 
         // ★ 批量灌：每次 Add 都会 Rebuild（重排全部条目 + setSize）。
-        //   129 条历史 = 129 次全量重排（O(N²)），而且窗口还没布局时每次 setSize
-        //   都会打到 Viewport 重排上 → 改成"先收集、最后只排一次"。
+        // 129 条历史 = 129 次全量重排（O(N²)），而且窗口还没布局时每次 setSize
+        // 都会打到 Viewport 重排上 → 改成"先收集、最后只排一次"。
         for (const auto& message : messages)
         {
             const auto role = mcp::GetString (message, "role");
@@ -1162,7 +1158,7 @@ private:
         ForEachSettingsControl ([open] (juce::Component& c) { c.setVisible (open); });
         resized();
 
-        // 第 74 轮：展开时原地淡入（面板里不做横向位移，否则会显得晃）。
+        // 展开时原地淡入（面板里不做横向位移，否则会显得晃）。
         if (open)
             ForEachSettingsControl ([] (juce::Component& c)
                                     { august::ui::FadeInChild (c, 160, 0); });
@@ -1424,22 +1420,22 @@ private:
 
     juce::OwnedArray<juce::TextButton> _quick_buttons;
 
-    // 第 68 轮：一个工程多段对话
+    // 一个工程多段对话
     juce::ListBox _session_list;
     juce::TextButton _new_chat_button, _delete_chat_button;
     std::vector<ai::ChatSession> _sessions;
     juce::String _active_session_id;
-    bool _sort_pending = false;   // 第 69 轮：延迟排序防重入
+    bool _sort_pending = false;   // 延迟排序防重入
     std::unique_ptr<juce::DocumentWindow> _doc_window;
 
     std::atomic<int> _worker_count { 0 };
     bool _testing = false;
     bool _settings_open = false;
     bool _closing = false;
-    // 第 66 轮：每个工程一份对话历史（文件在工程旁边，见 AiChatHistory）。
+    // 每个工程一份对话历史（文件在工程旁边，见 AiChatHistory）。
     juce::File _project_file;
     bool _history_dirty = false;
-    // 第 160 轮：历史是否已经装进来（延后到首帧之后加载，见 ScheduleHistoryLoad）。
+    // 历史是否已经装进来（延后到首帧之后加载，见 ScheduleHistoryLoad）。
     // 没装完之前 SaveHistoryNow 一律不删文件 —— 那时 sessions 天然是空的。
     bool _history_loaded = false;
     bool _history_load_pending = false;
@@ -1454,7 +1450,7 @@ AiChatWindow::AiChatWindow (ListToolsFn list_tools, CallToolFn call_tool,
                             ContextFn project_context, juce::File project_file)
     : juce::DocumentWindow (juce::String (u8"AI 助手 · August"),
                             august::ui::Theme::GetWindowBackground(),
-                            // 第 107 轮（用户："AI 助手界面没有最小化和最大化"）：
+                            // （用户："AI 助手界面没有最小化和最大化"）：
                             // 之前只给了 closeButton —— 标题栏上只有一颗叉，窗口既
                             // 不能收起也不能放大（对话面板一开就挡满工作区）。
                             juce::DocumentWindow::minimiseButton
@@ -1462,7 +1458,7 @@ AiChatWindow::AiChatWindow (ListToolsFn list_tools, CallToolFn call_tool,
                                 | juce::DocumentWindow::closeButton,
                             true)
 {
-    setUsingNativeTitleBar (false);   // 第 174 轮：与其他窗口统一深色自绘标题栏
+    setUsingNativeTitleBar (false);   // 与其他窗口统一深色自绘标题栏
     _content = std::make_unique<Content> (std::move (list_tools), std::move (call_tool),
                                           std::move (project_context), std::move (project_file));
     // Content 由本窗口的 unique_ptr 持有 —— 必须用 non-owned，否则 JUCE 也会 delete 一次。
@@ -1486,7 +1482,7 @@ void AiChatWindow::closeButtonPressed()
     if (_content != nullptr)
         _content->SaveHistoryNow();
 
-    // 工程规矩（第 35 轮）：closeButtonPressed 里**绝不同步销毁自己**。
+    // 工程规矩：closeButtonPressed 里**绝不同步销毁自己**。
     juce::Component::SafePointer<AiChatWindow> safe (this);
     juce::Timer::callAfterDelay (0, [safe]
     {

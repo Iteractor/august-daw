@@ -5,7 +5,7 @@
 #include <exception>
 #include <cstdlib>
 #include <ctime>
-// 第 27 轮：栈回溯用裸字符缓冲（见 FormatBacktrace 的说明），需要这几样。
+// 栈回溯用裸字符缓冲（见 FormatBacktrace 的说明），需要这几样。
 #include <cstdio>
 #include <cstring>
 
@@ -28,15 +28,13 @@ std::function<bool()> s_emergency_save;
 // 防重入：崩溃处理器自己再崩（常见于堆损坏）时不允许递归进来。
 volatile LONG s_crash_depth = 0;
 
-// 自己走一遍调用栈，每一帧都打印"模块 + 偏移"（第 27 轮）。
-//
+// 自己走一遍调用栈，每一帧都打印"模块 + 偏移"。
 // 为什么不直接用 juce::SystemStats::getStackBacktrace()：它依赖 DbgHelp
 // （SymInitialize / SymFromAddr），**找不到 PDB 时一帧都不打印**（返回空串），
 // 而崩溃现场恰恰最需要能用的线索。这里只用 RtlCaptureStackBackTrace +
 // GetModuleHandleExA，不依赖任何符号文件；输出的 "August.exe + 0xNNNNN"
 // 可以直接拿去对 link /MAP 生成的 .map 查出函数名
 // （工程里已备好 build/resolve.py，用法：python resolve.py August.map 10fc2b）。
-//
 // 为什么写成 char 缓冲区而不是返回 juce::String：调用它的地方要用 __try 兜住
 // （栈损坏时走栈本身也可能出错），而 MSVC 不允许在"需要对象展开"的函数里用
 // __try（error C2712）—— 只要函数里有 juce::String 这样的局部对象就过不了编译。
@@ -84,10 +82,8 @@ void FormatBacktrace (char* out, int out_size) noexcept
 }
 
 // 在崩溃处理器里尝试"最后保存一次工程"。
-//
 // 崩溃常常正是堆损坏引起的，序列化本身可能再踩一次 —— 所以用 SEH 兜住：
 // 保存失败只是少一层保险，绝不能让"兜底"再崩一次进程。
-//
 // 为什么拆成这个小函数：MSVC 不允许在"需要对象展开"的函数里用 __try
 // （error C2712）。所以真正的 __try 必须放在一个**不含任何带析构局部对象**的
 // 小函数里，调用方再拿返回值去做日志/字符串拼接。
@@ -146,7 +142,7 @@ juce::String GetExceptionText (EXCEPTION_POINTERS* info)
     juce::String text = "SEH exception: code=0x" + juce::String::toHexString ((int64) record->ExceptionCode)
                         + " at 0x" + juce::String::toHexString ((int64) record->ExceptionAddress);
 
-    // 第 25 轮：把"绝对地址"换算成"模块 + 偏移"。绝对地址每次运行都不同（ASLR），
+    // 把"绝对地址"换算成"模块 + 偏移"。绝对地址每次运行都不同（ASLR），
     // 而模块+偏移是稳定的 —— 拿它去对 `link /MAP` 生成的 .map 文件就能直接查出
     // 崩在哪个函数（不用调试器，也不用崩溃转储）。
     {
@@ -188,10 +184,10 @@ juce::String GetExceptionText (EXCEPTION_POINTERS* info)
     return text;
 }
 
-// 【第 31 轮·用户要求】崩溃转储：程序自己写 minidump，文件名 = "时间戳 + 进程号"，
+// 【·用户要求】崩溃转储：程序自己写 minidump，文件名 = "时间戳 + 进程号"，
 // **每次崩溃都是新文件，绝不覆盖之前的**。
 // （WER 系统默认的 %LOCALAPPDATA%\CrashDumps\August.exe.<pid>.dmp 在进程号复用
-//   或超出 DumpCount 时会悄悄覆盖旧转储 —— 排查历史崩溃时现场就没了。）
+// 或超出 DumpCount 时会悄悄覆盖旧转储 —— 排查历史崩溃时现场就没了。）
 // 只用 Win32 API + getenv + 栈缓冲，**不碰 CRT 堆 / JUCE 字符串** ——
 // 崩溃现场（尤其堆损坏）里任何分配都可能二次崩溃。
 static char s_last_dump_path[MAX_PATH] = {};   // 供崩溃弹窗展示（裸数组，无堆）
@@ -251,7 +247,7 @@ void WriteCrashInfo (const juce::String& details, EXCEPTION_POINTERS* info = nul
     juce::Logger::outputDebugString (details);
 
     // ② 调用栈（自己走栈，不依赖 PDB；每一帧都是 "模块 + 偏移"，
-    //    可直接用 build/resolve.py + August.map 翻成函数名）。
+    // 可直接用 build/resolve.py + August.map 翻成函数名）。
     {
         char buf[8192] = {};
         const bool ok = CaptureBacktraceNoUnwind (buf, (int) sizeof (buf)) == 1;
@@ -267,8 +263,8 @@ void WriteCrashInfo (const juce::String& details, EXCEPTION_POINTERS* info = nul
         }
     }
 
-    // ②b 【第 31 轮】minidump：文件名带时间戳+进程号，每次崩溃独立成档，
-    //     不覆盖之前的（路径同时写进日志与弹窗）。
+    // ②b 【】minidump：文件名带时间戳+进程号，每次崩溃独立成档，
+    // 不覆盖之前的（路径同时写进日志与弹窗）。
     WriteCrashMiniDump (info);
 
     // ③ 紧急保存：让用户即使崩了也不丢工程（最多丢几秒的编辑）。

@@ -41,9 +41,9 @@ void McpServer::RegisterBuiltinTools()
     RegisterRenderTools (_tools);
     RegisterAnalysisTools (_tools);
     RegisterWebTools (_tools);
-    RegisterPluginTools (_tools);   // 第 66 轮：插件库感知 + 加载插件
-    RegisterComposeTools (_tools);  // 第 66 轮：独立作曲（复制段落）
-    RegisterArrangementTools (_tools);   // 第 142 轮：速度标记 / 倍速 / 淡变 / 切开 / 循环 / 网格
+    RegisterPluginTools (_tools);   // 插件库感知 + 加载插件
+    RegisterComposeTools (_tools);  // 独立作曲（复制段落）
+    RegisterArrangementTools (_tools);   // 速度标记 / 倍速 / 淡变 / 切开 / 循环 / 网格
 }
 
 //==============================================================================
@@ -106,9 +106,9 @@ juce::var McpServer::HandleToolsCall (const juce::var& id, const juce::var& para
 juce::var McpServer::HandleRequest (const juce::var& request)
 {
     // ★ JUCE 的**数组也是一种 DynamicObject**（isObject() 对数组同样返回 true），
-    //   所以"是不是 JSON 对象"必须两个一起判：isObject() && ! isArray()。
-    //   （踩过：只判 isObject() 时，客户端发来一个顶层数组会被当成"没有 method 的
-    //     通知"静默吞掉，客户端就一直等不到回包。）
+    // 所以"是不是 JSON 对象"必须两个一起判：isObject() && ! isArray()。
+    // （踩过：只判 isObject() 时，客户端发来一个顶层数组会被当成"没有 method 的
+    // 通知"静默吞掉，客户端就一直等不到回包。）
     if (! request.isObject() || request.isArray())
         return ErrorResponse ({}, kInvalidRequest,
                               juce::String (u8"请求必须是一个 JSON 对象。"));
@@ -164,8 +164,7 @@ juce::var McpServer::HandleRequest (const juce::var& request)
         Set (result, "capabilities", capabilities);
         Set (result, "serverInfo", server_info);
         //======================================================================
-        // 第 166 轮（用户："让别的连上 1313 的 Agent 至少知道怎么使用"）。
-        //
+        // （用户："让别的连上 1313 的 Agent 至少知道怎么使用"）。
         // instructions 是外部 Agent 握手后**第一个**读到的东西，以前只有四句
         // 泛泛的约定，它照样不知道怎么发第一条调用。现在把"最小可运行流程"
         // 和自助工具 server_help 明确写进来 —— 哪怕客户端只把 instructions
@@ -180,8 +179,11 @@ juce::var McpServer::HandleRequest (const juce::var& request)
                            u8"端口在宿主「MCP」设置里配置（例如 1313）。"
                            u8"工具名用下划线（project_list_tracks），也接受点号写法。"
                            u8"所有 id 都要先用对应的 list 工具查出来再用；"
-                           u8"加第三方插件后优先 plugin_get_presets + plugin_load_preset 选它自带的预设音色，"
+                           u8"加第三方插件（VST3 / CLAP）后优先 plugin_get_presets + plugin_load_preset 选它自带的预设音色，"
                            u8"再用 plugin_set_param 微调（没有预设才逐个调参数）；"
+                           u8"每个工具都是同一套口径：下划线分组（project_ / clip_ / note_ / plugin_ / mix_ / automation_ / transport_ / export_ / analysis_ / web_）；"
+                           u8"成功返回 {ok:true,...}，失败返回 {ok:false,error,message}；"
+                           u8"参数固定用 track_id / clip_id / note_id / node_id / param_index / start_beat / length_beats / beat / value；"
                            u8"读取类工具不改工程，写入类工具每次调用都是一个可撤销事务；"
                            u8"TCP 活会话禁止 project_load（换工程要走界面）。"));
         return SuccessResponse (id, result);
@@ -222,8 +224,8 @@ juce::String McpServer::HandleLine (const juce::String& line)
         return {};   // 通知：不回包
 
     // ★ stdio 的帧格式是"一行一条 JSON-RPC"：这里必须**紧凑输出**
-    //   （缩进版会把一条消息拆成几十行，客户端按行读 → 解析失败）。
-    //   注意：`JSON::toString (v, allOnOneLine)` 的第二个参数是 **true = 单行**。
+    // （缩进版会把一条消息拆成几十行，客户端按行读 → 解析失败）。
+    // 注意：`JSON::toString (v, allOnOneLine)` 的第二个参数是 **true = 单行**。
     return juce::JSON::toString (response, true);
 }
 
@@ -265,12 +267,11 @@ juce::String McpServer::DispatchOnMessageThread (const juce::String& line)
     });
 
     // 超时保护：工具卡住时不能让客户端无限等待（也不要把消息线程等死）。
-    //
-    // ★ 第 67 轮（用户："经常未响应，卡"）：原来固定 30 秒，而 `export_audio` /
-    //   `analysis_*` / `file_import_audio` / `project_load` 是**离线渲染整个工程**
-    //   （长曲子轻松几十秒）。30 秒一到就回"超时"，可渲染其实还在跑 ——
-    //   客户端看到失败就重试，于是请求越堆越多，界面被一路堵死，表现就是"卡死"。
-    //   现在：普通工具 180 秒；重工具（导出/分析/导入/换工程）600 秒。
+    // ★ （用户："经常未响应，卡"）：原来固定 30 秒，而 `export_audio` /
+    // `analysis_*` / `file_import_audio` / `project_load` 是**离线渲染整个工程**
+    // （长曲子轻松几十秒）。30 秒一到就回"超时"，可渲染其实还在跑 ——
+    // 客户端看到失败就重试，于是请求越堆越多，界面被一路堵死，表现就是"卡死"。
+    // 现在：普通工具 180 秒；重工具（导出/分析/导入/换工程）600 秒。
     const bool heavy = line.contains ("export_") || line.contains ("analysis_")
                        || line.contains ("file_import_audio")
                        || line.contains ("project_load");

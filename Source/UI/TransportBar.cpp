@@ -1,7 +1,7 @@
 #include "TransportBar.h"
-#include "Theme.h"   // 第 107 轮：分组头/按钮配色细分
+#include "Theme.h"   // 分组头/按钮配色细分
 
-// 第 54 轮：控件宽度从 resized() 内部提升为文件级 —— 构造里注册可折叠组的
+// 控件宽度从 resized() 内部提升为文件级 —— 构造里注册可折叠组的
 // 子控件时也要用同一组数字（两处各写一遍必然对不上）。
 namespace {
 constexpr int kLabelWidth = 40;
@@ -11,33 +11,33 @@ constexpr int kSigNumWidth = 54;
 constexpr int kSigDenWidth = 54;
 constexpr int kGap = 6;
 constexpr int kPlayWidth = 84;
-constexpr int kRecordWidth = 60;          // 第 34 轮：录音按钮
-constexpr int kCaptureMidiWidth = 76;      // 第 103 轮 e：MIDI 捕获按钮
+constexpr int kRecordWidth = 60;          // 录音按钮
+constexpr int kCaptureMidiWidth = 76;      //  e：MIDI 捕获按钮
 constexpr int kSaveLoadWidth = 56;
 constexpr int kExportWidth = 60;
 constexpr int kWaveWidth = 56;
 constexpr int kGroupsWidth = 60;
-constexpr int kMixerOverviewWidth = 60;   // 第 104 轮：混音台
-constexpr int kMacrosWidth = 46;           // 第 112 轮：宏
+constexpr int kMixerOverviewWidth = 60;   // 混音台
+constexpr int kMacrosWidth = 46;           // 宏
 constexpr int kFilesWidth = 52;
-constexpr int kMidiInWidth = 74;          // 第 26 轮
-constexpr int kMetronomeWidth = 64;       // 第 26 轮
-constexpr int kSettingsWidth = 52;        // 第 33 轮
-constexpr int kKeyboardWidth = 96;        // 第 39 轮
-constexpr int kAutomationWriteWidth = 92; // 第 47 轮
-constexpr int kTapWidth = 46;             // 第 51 轮
-constexpr int kManualWidth = 88;          // 第 55/66 轮：使用说明（常驻）
-constexpr int kAiWidth = 88;              // 第 66 轮：AI 助手（常驻）
-constexpr int kMcpWidth = 64;             // 第 65 轮：MCP 服务入口（第 83 轮起归「文件」组）
-constexpr int kUndoWidth = 52;            // 第 83 轮 A3：撤销
-constexpr int kRedoWidth = 52;            // 第 83 轮 A3：重做
-constexpr int kCutWidth = 52;             // 第 93 轮：片段切割模式
-constexpr int kPositionWidth = 96;        // 第 83 轮 A16：播放头读数
+constexpr int kMidiInWidth = 74;
+constexpr int kMetronomeWidth = 64;
+constexpr int kSettingsWidth = 52;
+constexpr int kKeyboardWidth = 96;
+constexpr int kAutomationWriteWidth = 92;
+constexpr int kTapWidth = 46;
+constexpr int kManualWidth = 88;          // 使用说明（常驻）
+constexpr int kAiWidth = 88;              // AI 助手（常驻）
+constexpr int kMcpWidth = 64;             // MCP 服务入口（归「文件」组）
+constexpr int kUndoWidth = 52;            //  A3：撤销
+constexpr int kRedoWidth = 52;            //  A3：重做
+constexpr int kCutWidth = 52;             // 片段切割模式
+constexpr int kPositionWidth = 96;        //  A16：播放头读数
 } // namespace
 #include "AppLog.h"
 
 namespace {
-// 第 84 轮⑤：设置里的 MCP 区块已删除，「MCP」按钮不再是"打开设置里的那一块"，
+// ⑤：设置里的 MCP 区块已删除，「MCP」按钮不再是"打开设置里的那一块"，
 // 而是**直接打开** docs/MCP使用说明.md。定位规则与 ManualWindow 一致：
 // 先按 exe 所在目录一路向上找 docs/（exe 在 build/... 下，docs 在工程根），
 // 再退回"相对当前工作目录"的开发期写法。
@@ -74,7 +74,7 @@ namespace august {
 TransportBar::TransportBar(ProjectModel& model)
     : _model (model)
 {
-    // 第 15 轮（用户问题 4）：界面统一为中文标签、扁平配色；
+    // （用户问题 4）：界面统一为中文标签、扁平配色；
     // 播放键作为主操作单独强调。
     _bpm_label.setText (u8"速度", juce::dontSendNotification);
     _bpm_label.setJustificationType (juce::Justification::centredRight);
@@ -84,7 +84,7 @@ TransportBar::TransportBar(ProjectModel& model)
     _bpm_editor.setText (juce::String (_model.GetBpm()), juce::dontSendNotification);
     _bpm_editor.setInputFilter (new juce::TextEditor::LengthAndCharacterRestriction (5, "0123456789."), true);
     _bpm_editor.setJustification (juce::Justification::centred);
-    // 第 171 轮：BPM 输入框以前没绑定主题色，浅色主题下字/底都偏白（对比度极低）。
+    // BPM 输入框以前没绑定主题色，浅色主题下字/底都偏白（对比度极低）。
     august::ui::Theme::BindColour (_bpm_editor, juce::TextEditor::backgroundColourId,
                                    august::ui::ThemeSlot::control_bg);
     august::ui::Theme::BindColour (_bpm_editor, juce::TextEditor::textColourId,
@@ -97,10 +97,10 @@ TransportBar::TransportBar(ProjectModel& model)
     _bpm_editor.setTooltip (u8"Ctrl+拖到自动化片段上可绑定速度自动化");
     addAndMakeVisible (_bpm_editor);
 
-    // 第 9 轮 P2-6：Ctrl+按住 BPM / 拍号控件 = 开始自动化目标拖拽。
+    // P2-6：Ctrl+按住 BPM / 拍号控件 = 开始自动化目标拖拽。
     _bpm_editor.addMouseListener (this, true);
 
-    // 第 51 轮（Tap Tempo）：点一下记一次，间隔换算成 BPM 直接写进工程速度。
+    // （Tap Tempo）：点一下记一次，间隔换算成 BPM 直接写进工程速度。
     _tap_button.setButtonText ("TAP");
     _tap_button.setTooltip (u8"Tap Tempo"
                             u8"（隔 >3 秒重新开始数）");
@@ -125,7 +125,7 @@ TransportBar::TransportBar(ProjectModel& model)
     august::ui::Theme::BindColour (_time_sig_label, juce::Label::textColourId, august::ui::ThemeSlot::dim_text);
     addAndMakeVisible (_time_sig_label);
 
-    // 第 175 轮（用户："拍号分子要直接输入，最高要支持127"）：
+    // （用户："拍号分子要直接输入，最高要支持127"）：
     // 分子从 1..16 的下拉改成可直接输入的数字框，范围 1–127。
     _time_sig_num.setText (juce::String (_model.GetTimeSigNum()), false);
     _time_sig_num.setInputFilter (new juce::TextEditor::LengthAndCharacterRestriction (3, "0123456789"), true);
@@ -165,7 +165,7 @@ TransportBar::TransportBar(ProjectModel& model)
     _time_sig_den.addListener (this);
     addAndMakeVisible (_time_sig_den);
 
-    // 第 83 轮 A16：播放头读数。点击 Label 在「分:秒.毫秒」/「小节.拍」间切换。
+    // A16：播放头读数。点击 Label 在「分:秒.毫秒」/「小节.拍」间切换。
     _position_format_bars = august::GetPlayheadFormatBarsSetting();
     _position_label.setJustificationType (juce::Justification::centred);
     august::ui::Theme::BindColour (_position_label, juce::Label::textColourId, august::ui::ThemeSlot::text);
@@ -177,7 +177,7 @@ TransportBar::TransportBar(ProjectModel& model)
     _position_format_button.setTooltip (juce::String (u8"显示格式"));
     _position_format_button.onClick = [this] { TogglePositionFormat(); };
     addAndMakeVisible (_position_format_button);
-    // 第 107 轮：**不再** setEditable —— Label 的编辑器会 enterModalState，顶栏里
+    // **不再** setEditable —— Label 的编辑器会 enterModalState，顶栏里
     // 进了模态就出不来（读数永久冻结，用户看到的就是"时间不能改了"）。
     // 单击由 mouseDown 调 ShowPositionEditor() 自建输入框。
     addAndMakeVisible (_position_label);
@@ -191,11 +191,11 @@ TransportBar::TransportBar(ProjectModel& model)
     _play_button.addListener (this);
     addAndMakeVisible (_play_button);
 
-    // 第 34 轮：录音按钮。语义 = "armed 轨在走带运行时采集 MIDI 输入并落成片段"。
+    // 录音按钮。语义 = "armed 轨在走带运行时采集 MIDI 输入并落成片段"。
     // 红 = 正在录；关闭即停止并落片段（引擎侧延迟一次音频块排空后执行）。
     _record_button.setButtonText (u8"录音");
     _record_button.setClickingTogglesState (true);
-    // 第 103 轮 e：录音按钮同时是**拖动源** —— 拖到轨道头松开即指定录音目标。
+    // e：录音按钮同时是**拖动源** —— 拖到轨道头松开即指定录音目标。
     // addMouseListener(this,true) 让 TransportBar 收到按钮上的 down/drag/up。
     _record_button.addMouseListener (this, true);
     _record_button.setTooltip (juce::String (u8"录音：对**当前选中的**乐器轨录 MIDI、"
@@ -210,7 +210,7 @@ TransportBar::TransportBar(ProjectModel& model)
         if (! _record_target_ready)
         {
             _record_button.setToggleState (false, juce::dontSendNotification);
-            _record_button.setTooltip (u8"还没有录音目标 —— 先把这个按钮拖到某条轨道头上");
+            _record_button.setTooltip (juce::String (u8"还没有录音目标 —— 请先在轨道列表中选中一条音频轨或乐器轨"));
             return;
         }
         if (OnRecordToggled)
@@ -218,17 +218,17 @@ TransportBar::TransportBar(ProjectModel& model)
     };
     addAndMakeVisible (_record_button);
 
-    // 第 103 轮 e：MIDI 捕获 —— 不按录音键也在后台记最近演奏，事后一键回收。
+    // e：MIDI 捕获 —— 不按录音键也在后台记最近演奏，事后一键回收。
     _capture_midi_button.setButtonText (u8"捕获 MIDI");
     _capture_midi_button.setTooltip (juce::String (u8"捕获最近演奏的 MIDI"));
-    // 第 123 轮：与工具组里其它按钮同款主题色，不要专属蓝。
+    // 与工具组里其它按钮同款主题色，不要专属蓝。
     _capture_midi_button.setWantsKeyboardFocus (false);
     _capture_midi_button.onClick = [this]
     {
         if (OnCaptureMidi)
             OnCaptureMidi();
     };
-    // 第 103 轮 g：捕获 MIDI 按钮移进「工具」组（组内其它按钮同款：
+    // g：捕获 MIDI 按钮移进「工具」组（组内其它按钮同款：
     // 仍要 addAndMakeVisible —— ToolGroup::AddChild 只管可见性/布局）。
     addAndMakeVisible (_capture_midi_button);
 
@@ -257,29 +257,29 @@ TransportBar::TransportBar(ProjectModel& model)
     _groups_button.onClick = [this] { if (OnOpenGroupManager) OnOpenGroupManager(); };
     addAndMakeVisible (_groups_button);
 
-    // 第 104 轮（用户："做一个大的混音界面，在编辑里打开"）。
+    // （用户："做一个大的混音界面，在编辑里打开"）。
     _mixer_overview_button.setButtonText (u8"总览");
     _mixer_overview_button.setTooltip (u8"总览");
     _mixer_overview_button.onClick = [this] { if (OnOpenMixerOverview) OnOpenMixerOverview(); };
     addAndMakeVisible (_mixer_overview_button);
 
-    // 第 112 轮（用户："加一个功能界面：宏"）。
+    // （用户："加一个功能界面：宏"）。
     _macros_button.setButtonText (juce::String (u8"宏"));
     _macros_button.setTooltip (juce::String (u8"宏"));
     _macros_button.onClick = [this] { if (OnOpenMacros) OnOpenMacros(); };
     addAndMakeVisible (_macros_button);
 
-    // 第 161 轮：操作清单面板。
+    // 操作清单面板。
     _history_button.setButtonText (juce::String (u8"清单"));
     _history_button.setTooltip (juce::String (u8"操作清单（本工程做过哪些动作，可跨重启查看）"));
     _history_button.onClick = [this] { if (OnOpenHistory) OnOpenHistory(); };
     addAndMakeVisible (_history_button);
 
-    // 第 83 轮 A3：撤销 / 重做。
+    // A3：撤销 / 重做。
     // MainComponent 目前**没有** Ctrl+Z / Ctrl+Y 快捷键入口（见 keyPressed /
-    // HandleSaveShortcut，只处理 Ctrl+S 系），按本轮约定不另造一套撤销实现 ——
+    // HandleSaveShortcut，只处理 Ctrl+S 系），按约定不另造一套撤销实现 ——
     // 顶栏按钮先禁用，避免"点下去没反应"的假按钮；OnUndo / OnRedo 暂不注入。
-    // 第 93 轮（用户第 1 项）：MainComponent 已注入 OnUndo / OnRedo 与 Ctrl+Z / Ctrl+Y，
+    // （用户第 1 项）：MainComponent 已注入 OnUndo / OnRedo 与 Ctrl+Z / Ctrl+Y，
     // 按钮的启用状态由 SetUndoRedoState() 跟随 `ProjectModel::CanUndo/CanRedo`。
     _undo_button.setButtonText (juce::String (u8"撤销"));
     _undo_button.setTooltip (juce::String (u8"撤销上一步（Ctrl+Z）"));
@@ -295,8 +295,8 @@ TransportBar::TransportBar(ProjectModel& model)
     SetUndoRedoState (false, false);
 
     //==========================================================================
-    // 第 99 轮（用户："主界面的工具还是没有切开片段的工具"）：
-    // 第 93 轮的批量脚本把 resized 里的 setBounds 和 SetClipCutToggleState 都写了，
+    // （用户："主界面的工具还是没有切开片段的工具"）：
+    // 的批量脚本把 resized 里的 setBounds 和 SetClipCutToggleState 都写了，
     // 但**构造里的整块初始化丢失**（按钮从没 addAndMakeVisible、也没绑 onClick）——
     // 所以主界面上一直看不到切割。这里整块补回。
     //==========================================================================
@@ -304,7 +304,7 @@ TransportBar::TransportBar(ProjectModel& model)
     _cut_button.setTooltip (juce::String (u8"片段切割"));
     _cut_button.setWantsKeyboardFocus (false);
     _cut_button.setClickingTogglesState (true);
-    // 第 102 轮（用户"不要给切割的边框变橙"）：去掉 toggle 时的橙色高亮。
+    // （用户"不要给切割的边框变橙"）：去掉 toggle 时的橙色高亮。
     _cut_button.onClick = [this]
     {
         if (OnToggleClipCut)
@@ -312,17 +312,17 @@ TransportBar::TransportBar(ProjectModel& model)
     };
     addAndMakeVisible (_cut_button);
 
-    // 第 22 轮：文件管理器（拖音频文件到音轨 / 拖 .vst3 到节点图）。
+    // 文件管理器（拖音频文件到音轨 / 拖 .vst3 到节点图）。
     _files_button.setButtonText (u8"文件");
     _files_button.setTooltip (u8"文件管理器");
     _files_button.onClick = [this] { if (OnOpenFileBrowser) OnOpenFileBrowser(); };
     addAndMakeVisible (_files_button);
 
-    // 第 55 轮（用户要求"把说明书放到程序主界面"）：内嵌说明书窗口。
-    // 第 66 轮（用户："使用说明还是无法打开"）：**移到常驻区**。
-    //   真因：它原先属于可折叠的「工程」组，而组默认折叠 → ToolGroup 会把
-    //   子控件 setVisible(false)，用户根本点不到；F1 又被电脑键盘钢琴占用
-    //   （默认开启），于是"怎么都打不开"。
+    // （用户要求"把说明书放到程序主界面"）：内嵌说明书窗口。
+    // （用户："使用说明还是无法打开"）：**移到常驻区**。
+    // 真因：它原先属于可折叠的「工程」组，而组默认折叠 → ToolGroup 会把
+    // 子控件 setVisible(false)，用户根本点不到；F1 又被电脑键盘钢琴占用
+    // （默认开启），于是"怎么都打不开"。
     _manual_button.setButtonText (u8"使用说明");
     _manual_button.setTooltip (u8"说明书"
                                u8"快捷键 Ctrl+H（任何时候）；未开启电脑键盘钢琴时 F1 也可以");
@@ -330,7 +330,7 @@ TransportBar::TransportBar(ProjectModel& model)
     _manual_button.onClick = [this] { if (OnOpenManual) OnOpenManual(); };
     addAndMakeVisible (_manual_button);
 
-    // 第 66 轮：AI 助手入口；第 83 轮 A3 起挪进「工具」组（常驻区只留使用说明）。
+    // AI 助手入口； A3 起挪进「工具」组（常驻区只留使用说明）。
     _ai_button.setButtonText (u8"AI 助手");
     _ai_button.setTooltip (u8"和 AI 对话 / 指派任务：它可以直接改当前工程"
                            u8"（加轨道、写音符、调混音、导出），每一步都能 Ctrl+Z 撤回");
@@ -339,17 +339,17 @@ TransportBar::TransportBar(ProjectModel& model)
     _ai_button.onClick = [this] { if (OnOpenAiChat) OnOpenAiChat(); };
     addAndMakeVisible (_ai_button);
 
-    // 第 100 轮（用户）：「文件」组里的 MCP 按钮删除 —— MCP 使用说明归入
+    // （用户）：「文件」组里的 MCP 按钮删除 —— MCP 使用说明归入
     // 「工具 → 使用说明」与 docs/MCP使用说明.md，不再单独占一个入口。
 
-    // 第 33 轮：设置窗口（常规 / MIDI 设备两栏目）。
+    // 设置窗口（常规 / MIDI 设备两栏目）。
     _settings_button.setButtonText (u8"设置");
     _settings_button.setTooltip (u8"设置");
     _settings_button.setWantsKeyboardFocus (false);
     _settings_button.onClick = [this] { if (OnOpenSettings) OnOpenSettings(); };
     addAndMakeVisible (_settings_button);
 
-    // 第 26 轮：MIDI 输入 / 节拍器开关。
+    // MIDI 输入 / 节拍器开关。
     // 两个开关都 setWantsKeyboardFocus(false)：JUCE 的 Button 会用空格触发自己，
     // 抢了焦点之后空格就不再是"播放/停止"（与钢琴窗工具条同一类问题）。
     _midi_in_button.setButtonText (u8"MIDI输入");
@@ -374,7 +374,7 @@ TransportBar::TransportBar(ProjectModel& model)
     };
     addAndMakeVisible (_metronome_button);
 
-    // 第 39 轮（用户要求）：电脑键盘当钢琴键盘的开关。
+    // （用户要求）：电脑键盘当钢琴键盘的开关。
     // 开着的时候：字母键弹音、F1/F2 换八度、空格 = 延音踏板、箭头 = 调制/弯音；
     // 关掉就完全回到原来的快捷键（空格 = 播放/停止）。
     _keyboard_button.setButtonText (u8"⌨ 键盘 C4");
@@ -390,7 +390,7 @@ TransportBar::TransportBar(ProjectModel& model)
     };
     addAndMakeVisible (_keyboard_button);
 
-    // 第 47 轮（用户要求"录制自动化"）：写自动化开关。
+    // （用户要求"录制自动化"）：写自动化开关。
     // 操作：打开它 → 播放 → 动轨道头旋钮（已绑定到自动化目标）→ 曲线被写入。
     _automation_write_button.setButtonText (u8"● 写自动化");
     _automation_write_button.setTooltip (u8"打开后，播放时手动转动轨道头旋钮，"
@@ -413,7 +413,7 @@ TransportBar::TransportBar(ProjectModel& model)
     };
 
     //==========================================================================
-    // 第 54 轮：三个可折叠组。展开状态从 AppSettings 读（持久化），
+    // 三个可折叠组。展开状态从 AppSettings 读（持久化），
     // 点击头部 = 切换 + 写回设置。
     //==========================================================================
     auto init_group = [this] (august::ToolGroup& group, juce::TextButton& header,
@@ -440,42 +440,42 @@ TransportBar::TransportBar(ProjectModel& model)
         group.OnExpandedChanged = [this] (bool) { resized(); };
     };
 
-    // 第 83 轮 A2/A3：四组。key 变化 —— auto / view 丢弃，新增 tools / edit，files 保留。
+    // A2/A3：四组。key 变化 —— auto / view 丢弃，新增 tools / edit，files 保留。
     init_group (_group_input, _group_header_input, "input", u8"输入");
     init_group (_group_files, _group_header_files, "files", u8"文件");
     init_group (_group_tools, _group_header_tools, "tools", u8"工具");
     init_group (_group_edit,  _group_header_edit,  "edit",  u8"编辑");
 
-    // 第 83 轮 A2：写自动化并进「输入」组（原「录制」组删除，组名沿用「输入」）。
+    // A2：写自动化并进「输入」组（原「录制」组删除，组名沿用「输入」）。
     _group_input.AddChild (&_midi_in_button, kMidiInWidth);
-    // 第 106 轮（用户："把节拍器从输入挪到工具里"）：节拍器是"工具"属性，不是输入设备。
+    // （用户："把节拍器从输入挪到工具里"）：节拍器是"工具"属性，不是输入设备。
     _group_input.AddChild (&_keyboard_button, kKeyboardWidth);
     _group_input.AddChild (&_automation_write_button, kAutomationWriteWidth);
-    // 第 83 轮 A3：「文件」组 = 存 / 开 / 导出 / MCP
+    // A3：「文件」组 = 存 / 开 / 导出 / MCP
     //（编组、文件管理器分别移到「编辑」「工具」组）。
     _group_files.AddChild (&_save_button, kSaveLoadWidth);
     _group_files.AddChild (&_load_button, kSaveLoadWidth);
     _group_files.AddChild (&_export_button, kExportWidth);
-    // 第 83 轮 A3：「工具」组（原「视图」组删除）。
-    // 第 84 轮⑥（用户："把「文件」放到最前面"）：文件管理器 → 波形 → AI 助手。
+    // A3：「工具」组（原「视图」组删除）。
+    // ⑥（用户："把「文件」放到最前面"）：文件管理器 → 波形 → AI 助手。
     // GetContents()/溢出菜单都按 AddChild 顺序生成，所以只改这里的注册顺序即可。
     _group_tools.AddChild (&_files_button, kFilesWidth);
     _group_tools.AddChild (&_wave_button, kWaveWidth);
-    _group_tools.AddChild (&_metronome_button, kMetronomeWidth);   // 第 106 轮：从「输入」移来
-    // 第 105 轮（用户："放在 AI 助手左侧"）：找回 MIDI 在「工具」组内、AI 左侧。
+    _group_tools.AddChild (&_metronome_button, kMetronomeWidth);   // 从「输入」移来
+    // （用户："放在 AI 助手左侧"）：找回 MIDI 在「工具」组内、AI 左侧。
     _group_tools.AddChild (&_capture_midi_button, kCaptureMidiWidth);
     _group_tools.AddChild (&_ai_button, kAiWidth);
-    // 第 83 轮 A3：「编辑」组 = 撤销 / 重做 / 编组。
+    // A3：「编辑」组 = 撤销 / 重做 / 编组。
     _group_edit.AddChild (&_undo_button, kUndoWidth);
     _group_edit.AddChild (&_redo_button, kRedoWidth);
-    // 第 100 轮（用户"把切割按钮放到顶部编辑里，位于编组前面"）：
+    // （用户"把切割按钮放到顶部编辑里，位于编组前面"）：
     _group_edit.AddChild (&_cut_button, kCutWidth);
     _group_edit.AddChild (&_groups_button, kGroupsWidth);
     _group_edit.AddChild (&_mixer_overview_button, kMixerOverviewWidth);
     _group_edit.AddChild (&_macros_button, kMacrosWidth);
     _group_edit.AddChild (&_history_button, kMacrosWidth);
 
-    // 第 84 轮⑥：组头 tooltip 里的"组内：…"是按 AddChild 顺序生成的，
+    // ⑥：组头 tooltip 里的"组内：…"是按 AddChild 顺序生成的，
     // 必须等子控件注册完再写（init_group 跑在 AddChild 之前，那时列表还是空的，
     // 老实现生成的 tooltip 里"组内："后面什么都没有）。顺序变了这里自然跟着变。
     auto refresh_group_tooltip = [] (august::ToolGroup& group, juce::TextButton& header)
@@ -494,7 +494,7 @@ TransportBar::TransportBar(ProjectModel& model)
     refresh_group_tooltip (_group_edit,  _group_header_edit);
 
     //==========================================================================
-    // 第 139 轮（用户："让主界面顶部栏也用列表式"）：
+    // （用户："让主界面顶部栏也用列表式"）：
     // 四组折叠按钮 → 四个下拉列表。组头与组内按钮全部退出顶栏，但**成员与逻辑
     // 一个没删**：菜单项点下去等于点那颗按钮（`triggerClick()`），所以不存在
     // "菜单能做到、按钮做不到"的两套行为。
@@ -521,17 +521,17 @@ TransportBar::TransportBar(ProjectModel& model)
             };
             addAndMakeVisible (button);
         };
-        setup_menu (_menu_input, juce::String (u8"MIDI 输入 / 键盘弹奏 / 写入自动化"), 0);
+        setup_menu (_menu_input, juce::String (u8"走带：MIDI 输入 / 电脑键盘 / 节拍器 / 写入自动化 / 捕获 MIDI"), 0);
         setup_menu (_menu_files, juce::String (u8"新建 / 打开 / 保存 / 导出"), 1);
-        setup_menu (_menu_tools, juce::String (u8"工具：文件管理器 / 插件库 / 波形 / 总览 / 清单 / AI 助手"), 2);
-        setup_menu (_menu_edit,  juce::String (u8"撤销 / 重做 / 切割工具 / 编组 / 宏"), 3);
+        setup_menu (_menu_tools, juce::String (u8"视图：各类面板与布局"), 2);
+        setup_menu (_menu_edit,  juce::String (u8"编辑：撤销 / 重做 / 切割工具 / 快捷键"), 3);
 
     }
 
-    // 第 107 轮：按控件种类上一次色（分组头 vs 命令按钮 vs 走带）。
+    // 按控件种类上一次色（分组头 vs 命令按钮 vs 走带）。
     RefreshThemeColours();
 
-    // 第 12 轮：播放中 BPM 自动化实时反馈到输入框（音频线程原子量，UI 定时轮询）。
+    // 播放中 BPM 自动化实时反馈到输入框（音频线程原子量，UI 定时轮询）。
     startTimerHz (15);
     august::AppLog::CheckHeap ("04: TransportBar 构造完成");
 }
@@ -542,9 +542,9 @@ TransportBar::~TransportBar()
     _model.OnModelChanged = nullptr;
 }
 
-// 第 83 轮 A16：按当前格式把播放头拍数渲染成读数。数据由 OnGetPlayheadBeats
+// A16：按当前格式把播放头拍数渲染成读数。数据由 OnGetPlayheadBeats
 // 注入（MainComponent 给的是引擎读数），本类因此不依赖 AudioEngine。
-// 第 124 轮（用户："能从主界面上方跳转时间了但是没法切换显示模式"）：
+// （用户："能从主界面上方跳转时间了但是没法切换显示模式"）：
 // 原来只有位置读数上的右键能切格式，入口藏得太深。现在顶栏常驻一个
 // 「小节 / 时间」按钮；右键与按钮走同一条路径。
 void TransportBar::TogglePositionFormat()
@@ -558,7 +558,7 @@ void TransportBar::TogglePositionFormat()
 
 void TransportBar::RefreshPositionLabel()
 {
-    // 第 106/107 轮：读数正在被编辑时**不能**刷新文本 —— 15Hz 的 timer 会把用户
+    // 读数正在被编辑时**不能**刷新文本 —— 15Hz 的 timer 会把用户
     // 正在输的内容覆盖掉。判据只看自建编辑器（Label 的 isBeingEdited 已不再使用）。
     if (_position_editor != nullptr && _position_editor->isVisible())
         return;
@@ -587,7 +587,7 @@ void TransportBar::RefreshPositionLabel()
 }
 
 //==============================================================================
-// 第 106 轮：把输入文本换算成播放位置（拍）。
+// 把输入文本换算成播放位置（拍）。
 // 容错：只保留数字 / '.' / ':'，其余（中文、空格、"第"等）一律忽略。
 //==============================================================================
 void TransportBar::SeekFromPositionText (const juce::String& text)
@@ -638,7 +638,7 @@ void TransportBar::SeekFromPositionText (const juce::String& text)
 }
 
 //==============================================================================
-// 第 107 轮：时间读数的就地编辑器。
+// 时间读数的就地编辑器。
 // 为什么不用 Label::setEditable：见 TransportBar.h 的说明（enterModalState 把
 // 15Hz 刷新的顶栏卡死）。这里自建 TextEditor，结构与 _bpm_editor 完全同类。
 //==============================================================================
@@ -689,7 +689,7 @@ void TransportBar::CommitPositionEditor()
         return;
 
     // ★ 先收起编辑器再跳转：SeekFromPositionText 末尾会 RefreshPositionLabel，
-    //   而它在"编辑器可见"时是早退的 —— 顺序反了读数就不会更新。
+    // 而它在"编辑器可见"时是早退的 —— 顺序反了读数就不会更新。
     const juce::String text = _position_editor->getText();
     HidePositionEditor();
     SeekFromPositionText (text);
@@ -709,12 +709,12 @@ void TransportBar::HidePositionEditor()
 }
 
 //==============================================================================
-// 第 107 轮：按"控件种类"上色（用户："无法区分顶栏按钮是分类还是单个按钮"）。
-//   · 分组头（输入/文件/工具/编辑）：group_header 底色 + group_header_text 文字，
-//     比普通按钮暗一档 —— 一眼看出"这是一类，可折叠"；
-//   · 普通命令按钮：控件底色 + 主文字色；
-//   · 走带（播放/录音）保持绿/红语义色，不参与；
-//   · 落单的强调按钮（AI 助手 / 找回 MIDI）保留自己的蓝调。
+// 按"控件种类"上色（用户："无法区分顶栏按钮是分类还是单个按钮"）。
+// · 分组头（输入/文件/工具/编辑）：group_header 底色 + group_header_text 文字，
+// 比普通按钮暗一档 —— 一眼看出"这是一类，可折叠"；
+// · 普通命令按钮：控件底色 + 主文字色；
+// · 走带（播放/录音）保持绿/红语义色，不参与；
+// · 落单的强调按钮（AI 助手 / 找回 MIDI）保留自己的蓝调。
 //==============================================================================
 void TransportBar::RefreshThemeColours()
 {
@@ -752,7 +752,7 @@ void TransportBar::RefreshThemeColours()
 }
 
 //==============================================================================
-// 第 107 轮诊断（Round107Probe）：把"时间读数可编辑且不冻结"变成可断言事实。
+// 诊断（探针）：把"时间读数可编辑且不冻结"变成可断言事实。
 //==============================================================================
 void TransportBar::DebugCommitPositionText (const juce::String& text)
 {
@@ -785,33 +785,32 @@ juce::String TransportBar::DebugBpmSigState() const
 
 void TransportBar::timerCallback()
 {
-    // 第 103 轮 c：不可见时不刷新。
+    // c：不可见时不刷新。
     // ★ 判据是「有 peer 且不可见」——离屏探针/嵌入式（没有 peer）必须照常跑，
-    //   否则 isShowing() 恒为 false，所有 timer 逻辑都被跳过（第 103 轮 c 踩过）。
+    // 否则 isShowing() 恒为 false，所有 timer 逻辑都被跳过（ c 踩过）。
     if (getPeer() != nullptr && ! isShowing())
         return;
 
-    // 第 83 轮 A16：位置读数每 15Hz 刷新，不受「BPM 输入框正在编辑」影响。
+    // A16：位置读数每 15Hz 刷新，不受「BPM 输入框正在编辑」影响。
     RefreshPositionLabel();
     RefreshBpmSigReadings();
 }
 
-// 第 155 轮（用户："变拍标记调 BPM 不会改左上角显示的 BPM"）：
+// （用户："变拍标记调 BPM 不会改左上角显示的 BPM"）：
 // 旧实现在 `_bpm_editor.hasKeyboardFocus(true)` 时**整个函数 return** —— 一旦焦点
 // 落在 BPM 输入框里（在顶栏点过一次、或从模态对话框把焦点还回来），
 // 拍号下拉和 BPM 读数就都不再跟随模型了，看起来就是"改了没用"。
 // 现在只跳过**正在输入的那一格的回填**，其余读数照常跟随。
 void TransportBar::RefreshBpmSigReadings()
 {
-    // 第 84 轮⑭（第 83 轮的 timesig:num/den 自动化能改模型拍号）：
+    // ⑭（的 timesig:num/den 自动化能改模型拍号）：
     // 顶栏的两个下拉必须跟着模型走，否则自动化变了拍号、界面还停在旧值。
     // ★ 必须 dontSendNotification：一发 comboBoxChanged 就 SetTimeSig* 回写模型，
-    //   自动化再改一次 → 形成"互相覆盖"的环。
-    //
-    // 第 141 轮：读数改为"播放头所在那一段"的速度/拍号。
-    //   · 时间轴上有速度标记时，播放头走进 6/8 段，顶栏就该显示 6/8 ——
-    //     否则用户看到的永远是第 1 小节那个值，也没法判断自己改的是哪一段；
-    //   · 播放中且 BPM 自动化在跑时，BPM 仍跟随渲染值（自动化优先）。
+    // 自动化再改一次 → 形成"互相覆盖"的环。
+    // 读数改为"播放头所在那一段"的速度/拍号。
+    // · 时间轴上有速度标记时，播放头走进 6/8 段，顶栏就该显示 6/8 ——
+    // 否则用户看到的永远是第 1 小节那个值，也没法判断自己改的是哪一段；
+    // · 播放中且 BPM 自动化在跑时，BPM 仍跟随渲染值（自动化优先）。
     const auto& tempo_point = _model.GetTempoMap().At (_model.GetPlayheadBeats());
     const int sig_num = tempo_point.num;
     if (! _time_sig_num.hasKeyboardFocus (true)
@@ -836,7 +835,7 @@ void TransportBar::resized()
 {
     auto area = getLocalBounds().reduced (10, 6);
 
-    // 第 83 轮 A8：TAP 放到 BPM 左边（TAP → 速度标签 → BPM 输入框 → BPM 单位）。
+    // A8：TAP 放到 BPM 左边（TAP → 速度标签 → BPM 输入框 → BPM 单位）。
     _tap_button.setBounds (area.removeFromLeft (kTapWidth).reduced (2, 0));
     _bpm_label.setBounds (area.removeFromLeft (kLabelWidth));
     _bpm_editor.setBounds (area.removeFromLeft (kBpmWidth));
@@ -848,27 +847,27 @@ void TransportBar::resized()
     _time_sig_separator.setBounds (area.removeFromLeft (16));
     _time_sig_den.setBounds (area.removeFromLeft (kSigDenWidth));
     area.removeFromLeft (kGap * 2);
-    // 第 83 轮 A16：播放头读数摆在拍号之后。
+    // A16：播放头读数摆在拍号之后。
     _position_label.setBounds (area.removeFromLeft (kPositionWidth).reduced (2, 2));
     _position_format_button.setBounds (area.removeFromLeft (40).reduced (2, 2));
-    // 第 107 轮：编辑器可见时跟随读数条一起移动（窗口缩放不该留下输入框在原地）。
+    // 编辑器可见时跟随读数条一起移动（窗口缩放不该留下输入框在原地）。
     if (_position_editor != nullptr && _position_editor->isVisible())
         _position_editor->setBounds (_position_label.getBounds());
 
     // 右侧：先固定"走带 + 设置"（永远可见），再把四组从右往左排。
     _play_button.setBounds (area.removeFromRight (kPlayWidth).reduced (2, 0));
-    // 第 34 轮：录音键紧挨播放键左侧（走带一组）。
+    // 录音键紧挨播放键左侧（走带一组）。
     _record_button.setBounds (area.removeFromRight (kRecordWidth).reduced (2, 0));
-    // 第 103 轮 e：MIDI 捕获键紧挨录音键左侧（常驻，不进折叠组）。
-    // 第 103 轮 g：捕获 MIDI 已进「工具」组，布局由 ToolGroup::LayoutIn 负责。
+    // e：MIDI 捕获键紧挨录音键左侧（常驻，不进折叠组）。
+    // g：捕获 MIDI 已进「工具」组，布局由 ToolGroup::LayoutIn 负责。
     area.removeFromRight (kGap * 2);
-    // 第 33 轮：设置按钮（永远可见，放最右）。
+    // 设置按钮（永远可见，放最右）。
     _settings_button.setBounds (area.removeFromRight (kSettingsWidth).reduced (2, 0));
-    // 第 83 轮 A3：AI 助手挪进「工具」组；使用说明保持常驻。
+    // A3：AI 助手挪进「工具」组；使用说明保持常驻。
     _manual_button.setBounds (area.removeFromRight (kManualWidth).reduced (2, 0));
-    // 第 100 轮：切割按钮已移入「编辑」组（编组之前），不再常驻右侧。
+    // 切割按钮已移入「编辑」组（编组之前），不再常驻右侧。
 
-    // 第 139 轮：四组折叠按钮改成四个下拉列表（用户要求「列表式」）。
+    // 四组折叠按钮改成四个下拉列表（用户要求「列表式」）。
     // 从右往左排（输入 工具 编辑 文件），屏幕上从左到右就是
     // 「文件 编辑 工具 输入」—— 与常见桌面软件的菜单顺序一致。
     constexpr int kMenuWidth = 84;
@@ -883,7 +882,7 @@ void TransportBar::resized()
 }
 
 //==============================================================================
-// 第 139 轮：顶栏四个下拉列表。每一项都转成"点那颗（已隐藏的）按钮"，
+// 顶栏四个下拉列表。每一项都转成"点那颗（已隐藏的）按钮"，
 // 所以菜单与旧按钮行为严格一致；开关类用 ✓ 表示当前状态。
 //==============================================================================
 void TransportBar::ShowTopMenu (int which)
@@ -895,10 +894,13 @@ void TransportBar::ShowTopMenu (int which)
         menu.addItem (id, text, enabled, ticked);
     };
 
-    if (which == 0)          // 输入
+    if (which == 0)          // 走带
     {
         add (1, juce::String (u8"MIDI 输入"), true, _midi_in_button.getToggleState());
         add (2, juce::String (u8"电脑键盘弹奏"), true, _keyboard_button.getToggleState());
+        add (22, juce::String (u8"节拍器"), true, _metronome_button.getToggleState());
+        menu.addSeparator();
+        add (23, juce::String (u8"捕获 MIDI"));
         add (3, juce::String (u8"写入自动化"), true, _automation_write_button.getToggleState());
     }
     else if (which == 1)     // 文件
@@ -911,29 +913,30 @@ void TransportBar::ShowTopMenu (int which)
         add (13, juce::String (u8"导出音频…"));
         add (17, juce::String (u8"导出分轨…"));
         add (18, juce::String (u8"导出 MIDI…"));
-        add (19, juce::String (u8"渲染到新轨"));
-        add (43, juce::String (u8"渲染循环片段到新轨"));
         menu.addSeparator();
-        // 第 140 轮：启动面板随时可以再打开（关掉之后不用重启程序）。
+        // 启动面板随时可以再打开（关掉之后不用重启程序）。
         add (14, juce::String (u8"最近打开…"));
         menu.addSeparator();
-        // 第 167 轮：崩溃恢复快照目录（不是工程文件，是崩溃兜底）。
+        // 崩溃恢复快照目录（不是工程文件，是崩溃兜底）。
         add (15, juce::String (u8"打开崩溃恢复目录…"));
     }
-    else if (which == 2)     // 工具（第 170 轮：从「查看」改回来）
+    else if (which == 2)     // 视图
     {
-        // 第 170 轮（用户）：「查看」改回「工具」；MCP 两项已经挪到「设置」里。
+        // （用户："顶部栏分类太混乱，你重排"）：菜单按"文件 / 编辑 /
+        // 视图 / 走带"四类重新归位 —— 所有面板、查看与布局收进「视图」，
+        // 与"编辑动作"和"走带/输入"分开。
         add (20, juce::String (u8"文件管理器"));
         add (28, juce::String (u8"插件库"));
         add (21, juce::String (u8"波形"));
         add (24, juce::String (u8"总览"));
         add (38, juce::String (u8"操作清单"));
         menu.addSeparator();
-        add (27, juce::String (u8"全局概览条（~）"));
-        add (22, juce::String (u8"节拍器"), true, _metronome_button.getToggleState());
-        add (23, juce::String (u8"捕获 MIDI"), true, _capture_midi_button.getToggleState());
-        menu.addSeparator();
+        add (33, juce::String (u8"编组…"));
+        add (34, juce::String (u8"宏…"));
         add (25, juce::String (u8"AI 助手"));
+        menu.addSeparator();
+        add (27, juce::String (u8"全局概览条（~）"));
+        menu.addSeparator();
         add (41, juce::String (u8"恢复默认布局"));
         add (42, juce::String (u8"清除记住的布局"));
     }
@@ -943,10 +946,11 @@ void TransportBar::ShowTopMenu (int which)
         add (31, juce::String (u8"重做"), _redo_button.isEnabled());
         menu.addSeparator();
         add (32, juce::String (u8"切割工具"), true, _cut_button.getToggleState());
-        // 第 162 轮：从原「工具」搬过来的**编辑类**入口，单独一段。
         menu.addSeparator();
-        add (33, juce::String (u8"编组…"));
-        add (34, juce::String (u8"宏…"));
+        // “渲染→新轨”属于编辑/出版动作，移出「文件」菜单。
+        add (19, juce::String (u8"渲染选中片段到新轨"));
+        add (43, juce::String (u8"渲染循环选区到新轨"));
+        menu.addSeparator();
         add (35, juce::String (u8"快捷键设置…"));
     }
 
@@ -995,7 +999,7 @@ void TransportBar::ShowTopMenu (int which)
                         });
 }
 
-// 第 33 轮：从引擎同步两个开关的外观（启动套用持久设置后调用；不触发回调）。
+// 从引擎同步两个开关的外观（启动套用持久设置后调用；不触发回调）。
 void TransportBar::SetMidiInputToggleState (bool enabled)
 {
     _midi_in_button.setToggleState (enabled, juce::dontSendNotification);
@@ -1006,7 +1010,7 @@ void TransportBar::SetMetronomeToggleState (bool enabled)
     _metronome_button.setToggleState (enabled, juce::dontSendNotification);
 }
 
-// 第 39 轮：键盘弹奏开关的外观 + 当前八度（按钮文字里带八度，例如"⌨ 键盘 C4"）。
+// 键盘弹奏开关的外观 + 当前八度（按钮文字里带八度，例如"⌨ 键盘 C4"）。
 void TransportBar::SetAutomationWriteToggleState (bool on)
 {
     _automation_write_button.setToggleState (on, juce::dontSendNotification);
@@ -1019,7 +1023,7 @@ void TransportBar::SetKeyboardPianoInfo (bool enabled, const juce::String& base_
 }
 
 //==============================================================================
-// 第 93 轮（用户第 1 项）：撤销/重做按钮的可用状态。
+// （用户第 1 项）：撤销/重做按钮的可用状态。
 // 只有真的能撤销时才点亮 —— 用户点下去必须有效果，不能是假按钮。
 //==============================================================================
 void TransportBar::SetClipCutToggleState (bool on)
@@ -1037,9 +1041,9 @@ void TransportBar::SetUndoRedoState (bool can_undo, bool can_redo)
 
 void TransportBar::RefreshFromModel()
 {
-    // 第 110 轮：刷新读数用**工程 BPM**（GetBpm），不是渲染 BPM —— 后者是播放时
+    // 刷新读数用**工程 BPM**（GetBpm），不是渲染 BPM —— 后者是播放时
     // 自动化使用的运行时值，加载完第二个工程时它可能还留着上一份工程的残值。
-    // 第 141 轮：有速度标记时显示播放头所在那一段（否则永远看见 0 拍那个值）。
+    // 有速度标记时显示播放头所在那一段（否则永远看见 0 拍那个值）。
     const auto& point = _model.GetTempoMap().At (_model.GetPlayheadBeats());
     _last_bpm = point.bpm;
     _bpm_editor.setText (juce::String (point.bpm, 1), juce::dontSendNotification);
@@ -1069,7 +1073,7 @@ void TransportBar::ApplyTimeSigNumFromEditor()
     const int num = juce::jlimit (1, 127, typed);
     if (num != point.num)
     {
-        // 第 141 轮：改播放头所在那一段的拍号（有标记时改的是那个标记）。
+        // 改播放头所在那一段的拍号（有标记时改的是那个标记）。
         _model.SetTimeSigAtPlayhead (num, point.den);
         RecentAutomationTargets::Record ("Time Signature (numerator)", "timesig:num");
     }
@@ -1093,10 +1097,10 @@ void TransportBar::ApplyBpmFromEditor()
         return;
     }
 
-    // 第 141 轮：改的是**播放头所在那一段**的速度（时间轴上有标记时就是那个标记），
+    // 改的是**播放头所在那一段**的速度（时间轴上有标记时就是那个标记），
     // 没有标记时等价于改工程 BPM（与旧行为一致）。
     _model.SetBpmAtPlayhead (value);
-    // 第 10 轮：BPM 进入"最近控件"（自动化片段右键菜单快捷绑定）。
+    // BPM 进入"最近控件"（自动化片段右键菜单快捷绑定）。
     RecentAutomationTargets::Record ("BPM (tempo)", "bpm");
     const double shown = _model.GetBpmAtBeat (_model.GetPlayheadBeats());
     _last_bpm = shown;
@@ -1140,7 +1144,7 @@ void TransportBar::comboBoxChanged (juce::ComboBox* comboBoxThatHasChanged)
 
 void TransportBar::mouseDown (const juce::MouseEvent& event)
 {
-    // 第 103 轮 e：录音按钮按下 -> 记录起点（拖动到轨道头才真正指定目标）。
+    // e：录音按钮按下 -> 记录起点（拖动到轨道头才真正指定目标）。
     if (event.eventComponent == &_record_button)
     {
         _record_press_screen = juce::Desktop::getMousePosition();
@@ -1148,8 +1152,8 @@ void TransportBar::mouseDown (const juce::MouseEvent& event)
         _suppress_record_click = false;
     }
 
-    // 第 106/107 轮：左键 = 在读数上就地输入跳转；右键 = 在「小节.拍」/
-    // 「分:秒.毫秒」两种读数格式间切换（保留第 83 轮的功能）。
+    // 左键 = 在读数上就地输入跳转；右键 = 在「小节.拍」/
+    // 「分:秒.毫秒」两种读数格式间切换（保留的功能）。
     if (event.eventComponent == &_position_label)
     {
         if (event.mods.isRightButtonDown())
@@ -1183,7 +1187,7 @@ void TransportBar::mouseDown (const juce::MouseEvent& event)
 
 void TransportBar::mouseUp (const juce::MouseEvent&)
 {
-    // 第 105 轮：录音按钮拖动手势已移除（录制目标 = 当前选中的轨道）。
+    // 录音按钮拖动手势已移除（录制目标 = 当前选中的轨道）。
 }
 
 void TransportBar::buttonClicked (juce::Button* button)
@@ -1199,7 +1203,7 @@ void TransportBar::buttonClicked (juce::Button* button)
 
 void TransportBar::UpdatePlayButtonText()
 {
-    // 第 18 轮：按钮文字与按下状态都以模型为准——Song 模式自然播完时，
+    // 按钮文字与按下状态都以模型为准——Song 模式自然播完时，
     // 引擎在消息线程把模型 playing 置 false，这里同步把按钮弹回"播放"
     // （否则按钮停留在"停止"外观，再点一下反而会先"停止"再"播放"）。
     const bool playing = _model.IsPlaying();
@@ -1208,7 +1212,7 @@ void TransportBar::UpdatePlayButtonText()
     _play_button.setButtonText (playing ? juce::String (u8"停止") : juce::String (u8"播放"));
 }
 
-// 第 34 轮：录音按钮状态跟随引擎（MainComponent 的同步定时器调用）。
+// 录音按钮状态跟随引擎（MainComponent 的同步定时器调用）。
 // 停止（可能来自"播放自然结束"或代码路径）时按钮必须弹回，否则下次点击语义反了。
 void TransportBar::RefreshRecordState (bool recording)
 {
@@ -1218,7 +1222,7 @@ void TransportBar::RefreshRecordState (bool recording)
 }
 
 //==============================================================================
-// 第 56 轮（用户："让录制按钮打开特定按钮才能开始"）：
+// （用户："让录制按钮打开特定按钮才能开始"）：
 // 录音前必须先点亮某一轨的「●」录音预备。**没有 armed 轨时把录音按钮置灰**，
 // 并把原因写进 tooltip —— 用户不用"点了才知道不行"（也就省掉一个弹窗）。
 //==============================================================================
@@ -1229,10 +1233,9 @@ void TransportBar::SetRecordAvailable (bool available)
     // "不可用"只体现在视觉（变暗）+ tooltip，点击在 onClick 里被挡住。
     _record_button.setAlpha (available ? 1.0f : 0.55f);
     _record_button.setTooltip (
-        available ? juce::String (u8"录音：录到已标记的那一轨"
+        available ? juce::String (u8"录音：录到当前选中的轨道"
                                   u8"（音频轨 = 音频输入；乐器轨 = MIDI 演奏 / 电脑键盘）")
-                  : juce::String (u8"把「录音」按钮拖到某条轨道头上来创建录音目标；"
-                                  u8"点轨道头上的 ● 可删除该标记"));
+                  : juce::String (u8"先在轨道列表中选中一条音频轨（录音频）或乐器轨（录 MIDI）；可多选"));
 }
 
 } // namespace august

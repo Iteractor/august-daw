@@ -8,11 +8,10 @@
 
 #include <cmath>
 //==============================================================================
-// MixEngine 的**私有引擎节点工具**（第 20 轮从 MixEngine.cpp 拆出）。
-//
+// MixEngine 的**私有引擎节点工具**（从 MixEngine.cpp 拆出）。
 // 内容：私有引擎节点工具（创建/删除/引脚签名/引脚连线解析/按 id 取图节点/
 // 图拓扑 dump）。全部在**消息线程**（持有 _graph_lock）下调用——
-// 音频线程绝不碰这些函数（第 18/19 轮崩溃修复的核心约束）。
+// 音频线程绝不碰这些函数（先前崩溃修复的核心约束）。
 // 公开 API 在 MixNodes.cpp。
 //==============================================================================
 
@@ -146,7 +145,7 @@ const TrackSourceState* MixEngine::GetSourceState (MixNodeID node_id) const noex
 }
 
 //==============================================================================
-// 第 98 轮：track_id -> AudioIn 源状态。
+// track_id -> AudioIn 源状态。
 // _engine_nodes 的键是模型节点 id、值里带 track_id；_source_states 的键也是
 // 模型节点 id。必须经由前者做一次映射，不能拿 track_id 直接查后者。
 //==============================================================================
@@ -181,7 +180,7 @@ juce::AudioProcessor* MixEngine::GetPluginProcessor (MixNodeID node_id) const no
     return GetNodeProcessorLocked (node_id);
 }
 
-// 第 12 轮：任意节点处理器（含内置 DSP 节点；非拥有指针）。
+// 任意节点处理器（含内置 DSP 节点；非拥有指针）。
 juce::AudioProcessor* MixEngine::GetNodeProcessor (MixNodeID node_id) const noexcept
 {
     const juce::ScopedLock lock (_graph_lock);
@@ -197,7 +196,7 @@ juce::AudioProcessor* MixEngine::GetNodeProcessorLocked (MixNodeID node_id) cons
     return graph_node != nullptr ? graph_node->getProcessor() : nullptr;
 }
 
-// 第 12 轮：内置 DSP 节点参数（物理值）写入（图锁内；音频线程安全）。
+// 内置 DSP 节点参数（物理值）写入（图锁内；音频线程安全）。
 void MixEngine::SetNodeParam (MixNodeID node_id, int param_index, double physical_value)
 {
     const juce::ScopedLock lock (_graph_lock);
@@ -207,7 +206,7 @@ void MixEngine::SetNodeParam (MixNodeID node_id, int param_index, double physica
         utility->SetParamPhysical (param_index, physical_value);
 }
 
-// 第 35 轮：旋钮拖动用的**无锁**路径（详见 MixEngine.h 的说明）。
+// 旋钮拖动用的**无锁**路径（详见 MixEngine.h 的说明）。
 // 参数值本身是原子量，因此拿到处理器指针后直接写即可 —— 不必去抢音频线程
 // 在整个图渲染期间一直持有的 _graph_lock（那正是"旋钮发黏"的根源）。
 void MixEngine::SetNodeParamFast (MixNodeID node_id, int param_index, double physical_value) noexcept
@@ -228,7 +227,7 @@ UtilityNodeProcessor* MixEngine::GetCachedUtilityProcessor (MixNodeID node_id) c
 }
 
 //==============================================================================
-// 第 148 轮（批次 4）：为 kSampler 节点载入采样（**消息线程**调用）。
+// （批次 4）：为 kSampler 节点载入采样（**消息线程**调用）。
 // 解码在 _graph_lock **之外**（大采样可能几百毫秒，不能卡住音频线程取锁）；
 // 发布在锁内（短锁换一次 shared_ptr）。解码期间节点被删/重建时，
 // 发布直接落空或发给重建后的处理器，均无害。
@@ -263,10 +262,10 @@ juce::String MixEngine::LoadSamplerSample (MixNodeID node_id, const juce::String
 }
 
 //==============================================================================
-// 第 153 轮：为 kSf2 节点载入预置（**消息线程**）。
-//   音色库头部按路径缓存（132 个预置的 pdta 只有 460 KB，但 1.8 GB 的文件
-//   每次重读头部也要几十毫秒 —— 一轨一次就上百毫秒，打开工程会明显变慢）。
-//   样本区间读取在 _graph_lock 之外，发布在锁内（与采样器同款）。
+// 为 kSf2 节点载入预置（**消息线程**）。
+// 音色库头部按路径缓存（132 个预置的 pdta 只有 460 KB，但 1.8 GB 的文件
+// 每次重读头部也要几十毫秒 —— 一轨一次就上百毫秒，打开工程会明显变慢）。
+// 样本区间读取在 _graph_lock 之外，发布在锁内（与采样器同款）。
 //==============================================================================
 std::shared_ptr<Sf2Bank> MixEngine::GetSf2Bank (const juce::String& path)
 {
@@ -297,7 +296,7 @@ juce::String MixEngine::LoadSf2Preset (MixNodeID node_id, const juce::String& pa
     }
 
     auto bank = GetSf2Bank (path);
-    // 第 158 轮：内置音色没有磁盘库 → 不走 GetSf2Bank，直接取缓存/生成。
+    // 内置音色没有磁盘库 → 不走 GetSf2Bank，直接取缓存/生成。
     if (bank == nullptr && ! path.startsWith ("builtin:"))
         return juce::String (u8"无法读取 SF2 音色库：") + juce::File (path).getFileName();
 
@@ -321,7 +320,7 @@ juce::String MixEngine::LoadSf2Preset (MixNodeID node_id, const juce::String& pa
 std::shared_ptr<const Sf2PresetData> MixEngine::GetSf2PresetCached (const juce::String& path,
                                                                    int bank_index, int program)
 {
-    // 第 158 轮：内置基础音色（"builtin:<序号>"）—— 不碰磁盘，直接内存生成。
+    // 内置基础音色（"builtin:<序号>"）—— 不碰磁盘，直接内存生成。
     if (path.startsWith ("builtin:"))
     {
         const juce::String key = path + "|" + juce::String (bank_index) + "|" + juce::String (program);
@@ -359,7 +358,7 @@ std::shared_ptr<const Sf2PresetData> MixEngine::GetSf2PresetCached (const juce::
     return preset;
 }
 
-// 第 12 轮：meter 节点电平数据（UI 读取）。
+// meter 节点电平数据（UI 读取）。
 bool MixEngine::GetNodeMeterData (MixNodeID node_id, float& peak_l, float& peak_r,
                                   float& rms_l, float& rms_r) const noexcept
 {
@@ -372,8 +371,8 @@ bool MixEngine::GetNodeMeterData (MixNodeID node_id, float& peak_l, float& peak_
     return true;
 }
 
-// 第 13 轮：env 触发状态（不存在时创建）。
-// 第 18 轮（崩溃修复）：返回 shared_ptr；map 访问全程持 _env_trigger_lock
+// env 触发状态（不存在时创建）。
+// （崩溃修复）：返回 shared_ptr；map 访问全程持 _env_trigger_lock
 // （UI 线程并发 RemoveTrack / ResetAll 会 erase 同一条目）。
 std::shared_ptr<EnvTriggerState> MixEngine::GetEnvTriggerState (int track_id) noexcept
 {
@@ -419,7 +418,7 @@ int MixEngine::GetLatencySamples() const noexcept
 {
     const juce::ScopedLock lock (_graph_lock);
     const int graph_latency = _graph != nullptr ? _graph->getLatencySamples() : 0;
-    // 第 146 轮（PDC）：补偿之后整个混音被**统一**推到"项目最大链路延迟"上，
+    // （PDC）：补偿之后整个混音被**统一**推到"项目最大链路延迟"上，
     // 导出端必须多冲刷这么多采样，否则最晚那条轨的尾巴会被切掉。
     // ★ 没有任何插件延迟时 _pdc_project_max 恒为 0 → 返回值与引入 PDC 之前逐样本一致。
     return juce::jmax (graph_latency, _pdc_project_max.load (std::memory_order_relaxed));
@@ -451,7 +450,7 @@ int MixEngine::GetGraphNodeCount() const noexcept
     return _graph->getNumNodes();
 }
 
-// 第 19 轮诊断：某轨道在引擎里的指定类型节点数。
+// 诊断：某轨道在引擎里的指定类型节点数。
 // 用途："轨道片段源(AudioIn)节点必须真的在
 // 图里"，否则片段快照再正确也没有任何东西去混音（一次全局文本替换把
 // CreateEngineNode 的 kAudioIn 分支误改成 kAudioInput，症状就是"整轨静音、
@@ -554,7 +553,7 @@ MixError MixEngine::CreateEngineNode (int track_id, const MixNode& model_node)
         {
             auto processor = std::make_unique<TrackOutProcessor>();
 
-            // 第 64 轮（MCP 单轨电平）：为这条轨道挂一个峰值槽。
+            // （MCP 单轨电平）：为这条轨道挂一个峰值槽。
             // 槽用 shared_ptr 存进 map，处理器只持有裸指针 → 处理器先死也不会悬垂
             //（音频线程只是往一个仍然存活的 atomic 里写）。
             if (track_id > 0)
@@ -564,7 +563,7 @@ MixError MixEngine::CreateEngineNode (int track_id, const MixNode& model_node)
                     slot = std::make_shared<std::atomic<float>> (0.0f);
                 processor->SetPeakSink (slot.get());
 
-                // 第 94 轮（频谱按轨着色）：同时挂一个波形抽头。
+                // （频谱按轨着色）：同时挂一个波形抽头。
                 // 与上面同样的道理：shared_ptr 存进 map，处理器只持裸指针。
                 auto& tap = _track_taps[track_id];
                 if (tap == nullptr)
@@ -589,7 +588,7 @@ MixError MixEngine::CreateEngineNode (int track_id, const MixNode& model_node)
 
         case MixNodeType::kGroupAudioIn:
         {
-            // 组输入：直通节点，接收子级轨道求和信号（第 5 轮））
+            // 组输入：直通节点，接收子级轨道求和信号）
             auto processor = std::make_unique<GroupInProcessor>();
             auto node_ptr = _graph->addNode (std::move (processor));
             if (node_ptr == nullptr)
@@ -608,12 +607,12 @@ MixError MixEngine::CreateEngineNode (int track_id, const MixNode& model_node)
         }
 
         //======================================================================
-        // 第 112 轮：MIDI 收发节点。
-        // ★ 完全复用第 4 轮的广播双缓冲（BroadcastBusState 里已经有
-        //   midi_write/midi_read 和 SwapBroadcastBuses 交换），不新建线程模型。
-        //   Sender: acceptsMidi=true / producesMidi=true -> 可接 MIDI 上游；
-        //   Receiver: producesMidi=true -> 可把总线里的事件推给 MIDI 下游。
-        //   引脚是 PinDataType::kMidi，连接走 midiChannelIndex（见下方 ConnectPinsLocked）。
+        // MIDI 收发节点。
+        // ★ 完全复用的广播双缓冲（BroadcastBusState 里已经有
+        // midi_write/midi_read 和 SwapBroadcastBuses 交换），不新建线程模型。
+        // Sender: acceptsMidi=true / producesMidi=true -> 可接 MIDI 上游；
+        // Receiver: producesMidi=true -> 可把总线里的事件推给 MIDI 下游。
+        // 引脚是 PinDataType::kMidi，连接走 midiChannelIndex（见下方 ConnectPinsLocked）。
         //======================================================================
         case MixNodeType::kMidiSender:
         case MixNodeType::kMidiReceiver:
@@ -621,7 +620,7 @@ MixError MixEngine::CreateEngineNode (int track_id, const MixNode& model_node)
         {
             const bool is_receiver = model_node.type == MixNodeType::kMidiReceiver
                                   || model_node.type == MixNodeType::kBroadcastReceiver;
-            // 广播发送器：输入信号写入标签总线（第 4 轮））
+            // 广播发送器：输入信号写入标签总线）
             std::unique_ptr<juce::AudioProcessor> processor;
             if (is_receiver)
                 processor = std::make_unique<BroadcastReceiverProcessor> (nullptr);
@@ -645,8 +644,7 @@ MixError MixEngine::CreateEngineNode (int track_id, const MixNode& model_node)
 
         case MixNodeType::kBroadcastReceiver:
         {
-            // 广播接收器：从标签总线读取上一块数据输出（）
-// 4 轮））
+            // 广播接收器：从标签总线读取上一块数据输出
             auto processor = std::make_unique<BroadcastReceiverProcessor> (nullptr);
             auto node_ptr = _graph->addNode (std::move (processor));
             if (node_ptr == nullptr)
@@ -678,10 +676,7 @@ MixError MixEngine::CreateEngineNode (int track_id, const MixNode& model_node)
             if (node_ptr == nullptr)
  return MixError::LayoutError ("无法创建插件节点");
 
-            // ）
-// 11 轮：注册参数监听（VST3 原生界面/宿主改参 ）
-// "最近控）
-// 列表））
+            // 注册参数监听（VST3 原生界面 / 宿主改参）
             if (node_ptr->getProcessor() != nullptr)
             {
                 auto listener = std::make_unique<PluginParamListener>();
@@ -691,7 +686,7 @@ MixError MixEngine::CreateEngineNode (int track_id, const MixNode& model_node)
                     if (_on_plugin_param_changed)
                         _on_plugin_param_changed (changed_node, param_index);
                 };
-                // 第 52 轮：插件原生界面的参数手势 → "手动遮挡"（只有人手才会发）。
+                // 插件原生界面的参数手势 → "手动遮挡"（只有人手才会发）。
                 listener->on_gesture = [this] (MixNodeID gesture_node, int param_index, bool begin)
                 {
                     if (_on_plugin_param_gesture)
@@ -718,7 +713,7 @@ MixError MixEngine::CreateEngineNode (int track_id, const MixNode& model_node)
     }
 }
 
-// 内置 DSP 节点（第 12 轮）的引擎节点创建。
+// 内置 DSP 节点的引擎节点创建。
 MixError MixEngine::CreateUtilityEngineNode (int track_id, const MixNode& model_node)
 {
     const UtilityKind kind = UtilityKindForType (model_node.type);
@@ -762,7 +757,7 @@ MixError MixEngine::CreateUtilityEngineNode (int track_id, const MixNode& model_
             break;
     }
     _engine_nodes[model_node.id] = info;
-    // 第 35 轮：填充"无锁参数写入"用的处理器指针缓存（与 _engine_nodes 同生命周期）。
+    // 填充"无锁参数写入"用的处理器指针缓存（与 _engine_nodes 同生命周期）。
     _utility_processors[model_node.id] = proc_ptr;
 
     // 同步模型参数（物理值）到处理器。
@@ -771,7 +766,7 @@ MixError MixEngine::CreateUtilityEngineNode (int track_id, const MixNode& model_
     for (int i = 0; i < (int) values.size() && i < (int) defs.size(); ++i)
         proc_ptr->SetParamPhysical (i, values[(size_t) i]);
 
-    // 第 13 轮：env 节点注入触发状态 + 包络数据（点/模式）。
+    // env 节点注入触发状态 + 包络数据（点/模式）。
     if (kind == UtilityKind::kEnv)
     {
         proc_ptr->SetEnvTriggerState (GetEnvTriggerState (track_id));
@@ -779,13 +774,13 @@ MixError MixEngine::CreateUtilityEngineNode (int track_id, const MixNode& model_
     }
 
     //==========================================================================
-    // 第 148 轮（批次 4）：sampler 节点创建时按模型里保存的路径载入采样。
+    // （批次 4）：sampler 节点创建时按模型里保存的路径载入采样。
     // ★ 这里在 SyncTrackFromModel 的 _graph_lock 内，解码是**同步**的 ——
-    //   大采样会让加载工程的耗时变长（音频回调短暂停顿）。
-    //   第一版接受该代价（换实现简单、无生命周期风险）；交互路径（用户选文件）
-    //   走 MixEngine::LoadSamplerSample，解码在锁外，不受此影响。
-    //   找不到文件时只记日志：节点保持"无采样"（静音），缺样状态由 UI
-    //   按文件存在性显示警示（照 MissingPluginDialog 的简化模式）。
+    // 大采样会让加载工程的耗时变长（音频回调短暂停顿）。
+    // 第一版接受该代价（换实现简单、无生命周期风险）；交互路径（用户选文件）
+    // 走 MixEngine::LoadSamplerSample，解码在锁外，不受此影响。
+    // 找不到文件时只记日志：节点保持"无采样"（静音），缺样状态由 UI
+    // 按文件存在性显示警示（照 MissingPluginDialog 的简化模式）。
     //==========================================================================
     if (kind == UtilityKind::kSampler && model_node.plugin.IsSet()
         && model_node.plugin.identifier.isNotEmpty())
@@ -815,9 +810,9 @@ MixError MixEngine::CreateUtilityEngineNode (int track_id, const MixNode& model_
     }
 
     //==========================================================================
-    // 第 153 轮：SF2 节点创建时按模型里保存的 "路径|bank|program" 载入预置。
-    //   与采样器同理：这里是同步读盘（工程加载期间，音频已停），交互路径走
-    //   MixEngine::LoadSf2Preset。
+    // SF2 节点创建时按模型里保存的 "路径|bank|program" 载入预置。
+    // 与采样器同理：这里是同步读盘（工程加载期间，音频已停），交互路径走
+    // MixEngine::LoadSf2Preset。
     //==========================================================================
     if (kind == UtilityKind::kSf2 && model_node.plugin.IsSet()
         && model_node.plugin.identifier.isNotEmpty())
@@ -840,9 +835,9 @@ MixError MixEngine::CreateUtilityEngineNode (int track_id, const MixNode& model_
     }
 
     //==========================================================================
-    // 第 156 轮：Bit Invader —— 模型里保存的波表在创建时推给处理器。
-    //   波表不落在参数里（它是一张曲线，不是标量），见 MixNode::wavetable。
-    //   没有表时处理器用解析锯齿兜底，所以这里不推也不会静音。
+    // Bit Invader —— 模型里保存的波表在创建时推给处理器。
+    // 波表不落在参数里（它是一张曲线，不是标量），见 MixNode::wavetable。
+    // 没有表时处理器用解析锯齿兜底，所以这里不推也不会静音。
     //==========================================================================
     if (kind == UtilityKind::kBitInvader && model_node.wavetable.size() >= 2)
         proc_ptr->SetBitInvaderWave (model_node.wavetable);
@@ -870,7 +865,7 @@ void MixEngine::EraseEngineNode (MixNodeID node_id)
         && it->second.broadcast_label.isNotEmpty())
         _broadcast_registry.Unregister (it->second.broadcast_label, node_id);
 
-    // 第 13 轮修复：删除监听中的 probe 节点后，探针叠加仍持续往设备输出
+    // 修复：删除监听中的 probe 节点后，探针叠加仍持续往设备输出
     // 写入旧缓冲（listening/samples 残留）——播放时删除 probe = 持续噪音。
     if (it->second.type == MixNodeType::kProbe)
     {
@@ -880,8 +875,7 @@ void MixEngine::EraseEngineNode (MixNodeID node_id)
     }
 
     //==========================================================================
-    // 第 53 轮（用户报告"关闭程序时会崩溃"）：**拆节点 = 销毁它持有的插件实例**。
-    //
+    // （用户报告"关闭程序时会崩溃"）：**拆节点 = 销毁它持有的插件实例**。
     // 第三方插件在析构里崩（实测 Shortcircuit XT：`VST3ComponentHolder::terminate()`
     // 读空指针，rcx=0x0），旧写法 `_graph->removeNode(...)` 无保护 → **整个宿主被带走**。
     // 现在走带 SEH 的 `RemoveGraphNodeSafely`：崩了就兜住（内存泄漏），进程活着，
@@ -891,13 +885,12 @@ void MixEngine::EraseEngineNode (MixNodeID node_id)
     if (auto* proc = GetNodeProcessorLocked (node_id))
         plugin_name = proc->getName();
 
-    // ★ 第 65 轮（用户截图：退出后弹「插件「Track Audio Out」崩溃了，请升级或移除」）：
-    //   `Track Audio Out` 是**我们自己的**内置节点，不是插件 —— 让用户"升级/移除插件"
-    //   完全无从下手，而且内置节点本来就不该走"插件崩溃"这条用户提示。
-    //
-    //   规则：只有**第三方插件节点**（FX / 乐器，且不是内置 August Instrument）才上报给
-    //   用户（写设置、下次启动弹窗）；内置节点即使销毁失败也只写日志 ——
-    //   用户无法对它做任何动作，弹窗只会制造噪音。
+    // ★ （用户截图：退出后弹「插件「Track Audio Out」崩溃了，请升级或移除」）：
+    // `Track Audio Out` 是**我们自己的**内置节点，不是插件 —— 让用户"升级/移除插件"
+    // 完全无从下手，而且内置节点本来就不该走"插件崩溃"这条用户提示。
+    // 规则：只有**第三方插件节点**（FX / 乐器，且不是内置 August Instrument）才上报给
+    // 用户（写设置、下次启动弹窗）；内置节点即使销毁失败也只写日志 ——
+    // 用户无法对它做任何动作，弹窗只会制造噪音。
     const bool is_third_party_node =
         (it->second.type == MixNodeType::kPluginFX
          || it->second.type == MixNodeType::kPluginInstrument)
@@ -929,7 +922,7 @@ void MixEngine::EraseEngineNode (MixNodeID node_id)
     // 插件参数监听器随节点销毁（处理器已由图销毁，监听器指针不再被引用））
     _plugin_param_listeners.erase (node_id);
     _source_states.erase (node_id);
-    // 第 35 轮：处理器已被图销毁，缓存指针必须先失效（否则 SetNodeParamFast 会踩悬垂指针）。
+    // 处理器已被图销毁，缓存指针必须先失效（否则 SetNodeParamFast 会踩悬垂指针）。
     _utility_processors.erase (node_id);
     _engine_nodes.erase (it);
 }
@@ -991,10 +984,10 @@ MixError MixEngine::ConnectPinsLocked (const MixPinID& source, const MixPinID& d
     // （主输入 L/R = 0/1，侧链输入 L/R = 2/3；输出引脚恒为 0/1）。
     // 越界通道（如单声道插件无侧链）跳过；全部失败才报错。
     // 已存在的连接视为成功（幂等重同步）。
-    // 第 13 轮修复：单声道源（sep/mono 的单声道引脚，num_channels=1）连到
+    // 修复：单声道源（sep/mono 的单声道引脚，num_channels=1）连到
     // 立体声目标时复制到目标两通道——旧逻辑只映射目标通道 0（mono 输出只
     // 有左声道；sep.R 单声道引脚被接到目标左通道 = 声道错位）。
-    // 第 14 轮修复：sep（kSplit）的两个单声道输出连到同一立体声目标时，
+    // 修复：sep（kSplit）的两个单声道输出连到同一立体声目标时，
     // 复制到两通道会把 L+R 叠加到两个通道（左右声道完全相同 = "sep 完全无效"）。
     // sep 引脚携带声道身份（physical_channel 0=L、1=R），按身份映射：L->左、
     // R->右，不做复制；其余单声道源仍复制（居中）。
@@ -1089,7 +1082,7 @@ juce::AudioProcessorGraph::NodeID MixEngine::ResolveGraphNode (const EngineNodeI
         case MixNodeType::kTrackAudioOut:
         case MixNodeType::kGroupAudioOut:
             // 轨道输出节点的输出端 = 目标）
-// GroupAudioIn（第 5 轮））
+// GroupAudioIn）
 // Master Limiter）
             // 音量/声像固定在其内部处理。扇出时取第一个目标（防御性：TrackAudioOut
             // 无输出引脚，正常不会作为连线源））
@@ -1128,14 +1121,14 @@ std::vector<juce::AudioProcessorGraph::NodeID> MixEngine::ResolveTrackOutTarget 
     if (targets.empty())
     {
         //==========================================================================
-        // 第 154 轮（用户："给 Master 加上混音图（把 Master 视为一个组，终点直接
+        // （用户："给 Master 加上混音图（把 Master 视为一个组，终点直接
         // 输出到音频设备上）"）：
         // 无目标组的输出 = 送往 Master。以前直接接 MasterGain，现在先接
         // **组 0 的 GroupAudioIn**（Master 组图），由它的 GroupAudioOut 再进设备。
-        //   · owner == 0 的是 Master 组自己的输出 —— 它不能再回到自己的输入
-        //     （否则自环静音），必须直连 MasterGain；
-        //   · 组 0 的输入节点还不存在（引擎还没同步到它）时退回旧行为：
-        //     宁可"少了 Master 组图上的效果"，也不能整轨没声。
+        // · owner == 0 的是 Master 组自己的输出 —— 它不能再回到自己的输入
+        // （否则自环静音），必须直连 MasterGain；
+        // · 组 0 的输入节点还不存在（引擎还没同步到它）时退回旧行为：
+        // 宁可"少了 Master 组图上的效果"，也不能整轨没声。
         //==========================================================================
         if (out_node.track_id != 0)
         {
@@ -1151,23 +1144,23 @@ std::vector<juce::AudioProcessorGraph::NodeID> MixEngine::ResolveTrackOutTarget 
             }
         }
 
-        // 无组目标：是否接主总线（第 16 轮规则，见 SyncTrackFromModel 3.5 节注释）。
+        // 无组目标：是否接主总线（规则，见 SyncTrackFromModel 3.5 节注释）。
         // 图声明了输出节点时，只有声明者与"无音频输入的空输出节点"接 Master；
         // 有输入连线的非声明输出节点是被修掉的重复路径，不接。
-        // 第 33 轮：Master 路由先进 **MasterGain**（主推子）再进限幅器——这样
+        // Master 路由先进 **MasterGain**（主推子）再进限幅器——这样
         // 主推子才能决定"送进限幅器多大电平"，避免全局压限听成轨道间侧链。
         bool wire_to_master = out_node.is_declared_output || ! out_node.has_audio_input;
 
         if (! wire_to_master)
         {
-            // ★ 第 139 轮（用户："载入工程后，连接到 Master Bus 的 Track Out 视觉上
-            //   连接正常，但实际上没有声音；删除后重新连接才有反应"）：
-            //   旧规则只看"本节点是不是声明输出"，而**声明输出可能只是个空壳**
-            //   （没有任何音频输入 —— 真正接在链路末端的是另一个输出节点）。
-            //   那种工程里两边都不接 Master：声明者没信号、末端被当重复路径砍掉，
-            //   于是整轨静音，而节点图的副标题照样写"→ Master Bus"。
-            //   兜底：只要本轨**没有任何**输出节点会接 Master，就必须有一个接上，
-            //   否则这条轨在工程里等于不存在。
+            // ★ （用户："载入工程后，连接到 Master Bus 的 Track Out 视觉上
+            // 连接正常，但实际上没有声音；删除后重新连接才有反应"）：
+            // 旧规则只看"本节点是不是声明输出"，而**声明输出可能只是个空壳**
+            // （没有任何音频输入 —— 真正接在链路末端的是另一个输出节点）。
+            // 那种工程里两边都不接 Master：声明者没信号、末端被当重复路径砍掉，
+            // 于是整轨静音，而节点图的副标题照样写"→ Master Bus"。
+            // 兜底：只要本轨**没有任何**输出节点会接 Master，就必须有一个接上，
+            // 否则这条轨在工程里等于不存在。
             bool sibling_wires_master = false;
             for (const auto& entry : _engine_nodes)
             {
@@ -1223,18 +1216,17 @@ void MixEngine::RefreshPluginChannelCounts()
         entry.second.num_outputs = total_outputs;
 
         //==========================================================================
-        // 侧链判定（第 7 轮起按总线布局，不再只看总通道数）。
-        //
-        // ★ 第 81 轮（用户："侧链信号发送/接收器完全没有问题，但有时候会有莫名其妙的
-        //   报错，以及莫名其妙的把我的图拆乱"）：**真因就在下面几行**。
-        //   旧判定是 `second_input_bus->getNumberOfChannels() > 0`，而侧链总线在
-        //   **还没有连线**时会被图/插件置成"禁用 = 0 通道"。于是：
-        //     插件刚加载 / 图刚重建 → 侧链总线 0 通道 → 判成"不支持侧链"
-        //     → 引擎里的侧链引脚被抹掉 → AudioEngineRouteSync 再照着删**模型**里的引脚
-        //     → NodeGraphModel::RemovePin 顺手把连到它的线一起删 → 用户的图被拆乱，
-        //       而且回不来（模型里的引脚已经没了）。
-        //   现在只认"**有没有第二个输入总线**"（插件自己的总线布局不会骗人），
-        //   通道数不再参与判定 —— 侧链引脚不会被误删。
+        // 侧链判定（按总线布局，不再只看总通道数）。
+        // ★ （用户："侧链信号发送/接收器完全没有问题，但有时候会有莫名其妙的
+        // 报错，以及莫名其妙的把我的图拆乱"）：**真因就在下面几行**。
+        // 旧判定是 `second_input_bus->getNumberOfChannels() > 0`，而侧链总线在
+        // **还没有连线**时会被图/插件置成"禁用 = 0 通道"。于是：
+        // 插件刚加载 / 图刚重建 → 侧链总线 0 通道 → 判成"不支持侧链"
+        // → 引擎里的侧链引脚被抹掉 → AudioEngineRouteSync 再照着删**模型**里的引脚
+        // → NodeGraphModel::RemovePin 顺手把连到它的线一起删 → 用户的图被拆乱，
+        // 而且回不来（模型里的引脚已经没了）。
+        // 现在只认"**有没有第二个输入总线**"（插件自己的总线布局不会骗人），
+        // 通道数不再参与判定 —— 侧链引脚不会被误删。
         //==========================================================================
         bool sidechain_supported = false;
         if (processor->getBusCount (true) > 1)
@@ -1273,7 +1265,7 @@ bool MixEngine::PluginSupportsSidechain (MixNodeID node_id) const noexcept
 
 
 //==============================================================================
-// 拓扑同步入口：把一条轨道的节点图模型同步进全局引擎图（第 20 轮从 MixEngine.cpp
+// 拓扑同步入口：把一条轨道的节点图模型同步进全局引擎图（从 MixEngine.cpp
 // 拆出）。调用方：AudioEngine::SyncTrackToMixGraphRecursive（消息线程）。
 //==============================================================================
 MixError MixEngine::SyncTrackFromModel (int track_id, const NodeGraphModel& graph_model)
@@ -1291,7 +1283,7 @@ MixError MixEngine::SyncTrackFromModel (int track_id, const NodeGraphModel& grap
         const auto existing = _engine_nodes.find (entry.first);
         if (existing != _engine_nodes.end())
         {
-            // 第 12 轮：com/spl 引脚数变化 -> 引擎节点必须重建（总线布局变化，
+            // com/spl 引脚数变化 -> 引擎节点必须重建（总线布局变化，
             // 否则旧处理器通道数与新引脚不匹配）。重建后连线在步骤 3 重新建立。
             if (existing->second.pin_signature != ComputePinSignature (entry.second))
             {
@@ -1309,7 +1301,7 @@ MixError MixEngine::SyncTrackFromModel (int track_id, const NodeGraphModel& grap
                     const auto defs = GetNodeParamDefs (entry.second.type);
                     for (int i = 0; i < (int) entry.second.param_values.size() && i < (int) defs.size(); ++i)
                         proc->SetParamPhysical (i, entry.second.param_values[(size_t) i]);
-                    // 第 13 轮：env 包络数据同步（编辑器改动后）。
+                    // env 包络数据同步（编辑器改动后）。
                     if (entry.second.type == MixNodeType::kEnv)
                     {
                         proc->SetEnvTriggerState (GetEnvTriggerState (track_id));
@@ -1332,7 +1324,7 @@ MixError MixEngine::SyncTrackFromModel (int track_id, const NodeGraphModel& grap
             created_plugin_node = true;
     }
 
-    // 1.5 广播发送器标签注册 + 接收器绑定（第 4 轮）
+    // 1.5 广播发送器标签注册 + 接收器绑定
     RegisterBroadcastSenders (track_id, graph_model, first_error);
     BindBroadcastReceivers (track_id, graph_model);
 
@@ -1357,23 +1349,22 @@ MixError MixEngine::SyncTrackFromModel (int track_id, const NodeGraphModel& grap
             first_error = connect_error;
     }
 
-    // 3.5 轨道输出路由（第 5 轮起；第 7 轮扇出；第 8 轮 Pre-FX 抽头）：
-    //   输出节点（TrackAudioOut/GroupAudioOut）按各自的 route_targets 接线到
-    //   目标组 GroupAudioIn（P1-5：每个实例独立目标，互不污染）；
-    //   无目标时 -> Master Limiter（P4-10，主总线最后一级）
-    //   每个输出节点持有自己的目标列表拷贝（反序列化时逐节点独立）
-    //
-    //   第 16 轮 bug 修复（用户问题 13"导出整段金属摩擦声"的根因）：
-    //   旧实现让**每个**输出节点在无组目标时都接到 Master。用户工程里每个
-    //   乐器轨图都有两个 TrackAudioOut（节点 3、4，都由 Vital 扇出），
-    //   于是同一路信号进主总线两次 —— 整轨电平 +6dB，5 轨叠加后主限幅器
-    //   全程压限 = 刺耳的金属摩擦声。
-    //   现在的规则：
-    //     · 图**声明**了输出节点 -> 只有它接 Master；其余输出节点里
-    //       「没有任何音频输入连线的空节点」接 Master（保留"多 Audio Out
-    //       靠内部路由线汇流"的旧用法）；「有输入连线的死胡同分支」不接
-    //       Master（就是被修掉的重复路径）。
-    //     · 图未声明输出节点（异常的旧数据）-> 保持旧行为（只有一个就照旧）。
+    // 3.5 轨道输出路由（；扇出； Pre-FX 抽头）：
+    // 输出节点（TrackAudioOut/GroupAudioOut）按各自的 route_targets 接线到
+    // 目标组 GroupAudioIn（P1-5：每个实例独立目标，互不污染）；
+    // 无目标时 -> Master Limiter（P4-10，主总线最后一级）
+    // 每个输出节点持有自己的目标列表拷贝（反序列化时逐节点独立）
+    // bug 修复（用户问题 13"导出整段金属摩擦声"的根因）：
+    // 旧实现让**每个**输出节点在无组目标时都接到 Master。用户工程里每个
+    // 乐器轨图都有两个 TrackAudioOut（节点 3、4，都由 Vital 扇出），
+    // 于是同一路信号进主总线两次 —— 整轨电平 +6dB，5 轨叠加后主限幅器
+    // 全程压限 = 刺耳的金属摩擦声。
+    // 现在的规则：
+    // · 图**声明**了输出节点 -> 只有它接 Master；其余输出节点里
+    // 「没有任何音频输入连线的空节点」接 Master（保留"多 Audio Out
+    // 靠内部路由线汇流"的旧用法）；「有输入连线的死胡同分支」不接
+    // Master（就是被修掉的重复路径）。
+    // · 图未声明输出节点（异常的旧数据）-> 保持旧行为（只有一个就照旧）。
     {
         const MixNodeID declared_output = graph_model.GetOutputNode();
         bool declared_present = false;
@@ -1445,19 +1436,17 @@ MixError MixEngine::SyncTrackFromModel (int track_id, const NodeGraphModel& grap
         }
 
         //--------------------------------------------------------------------------
-        // ★ 第 139 轮（用户："载入工程后，连接到 Master Bus 的 Track Out 视觉上
-        //   连接正常，但实际上没有声音；删除后重新连接才有反应"）：
-        //
-        //   真因：工程里声明的输出节点可能是个**空壳**（没有任何音频输入），
-        //   真正的链路末端是同一个图里另一个输出节点。旧规则下：
-        //     · 空壳是声明者 → 它接 Master，但它没有信号；
-        //     · 真末端有输入、又不是声明者 → 被当成"重复路径"砍掉。
-        //   两边都不出声，而节点图副标题照样写"→ Master Bus"。
-        //   （用户工程的轨 1 就是这样：output=26 无输入，节点 3 才是 Vital 的终点。）
-        //
-        //   修法：声明者是空壳、而另一个输出节点有输入时，把"声明"改指到那个
-        //   节点（多个有输入时取 id 最大的，确定性约定）。之后所有下游逻辑
-        //   ——接 Master、副标题、静音门——都自动对齐，不再各判一套。
+        // ★ （用户："载入工程后，连接到 Master Bus 的 Track Out 视觉上
+        // 连接正常，但实际上没有声音；删除后重新连接才有反应"）：
+        // 真因：工程里声明的输出节点可能是个**空壳**（没有任何音频输入），
+        // 真正的链路末端是同一个图里另一个输出节点。旧规则下：
+        // · 空壳是声明者 → 它接 Master，但它没有信号；
+        // · 真末端有输入、又不是声明者 → 被当成"重复路径"砍掉。
+        // 两边都不出声，而节点图副标题照样写"→ Master Bus"。
+        // （用户工程的轨 1 就是这样：output=26 无输入，节点 3 才是 Vital 的终点。）
+        // 修法：声明者是空壳、而另一个输出节点有输入时，把"声明"改指到那个
+        // 节点（多个有输入时取 id 最大的，确定性约定）。之后所有下游逻辑
+        // ——接 Master、副标题、静音门——都自动对齐，不再各判一套。
         //--------------------------------------------------------------------------
         if (declared_present)
         {
@@ -1617,10 +1606,10 @@ MixError MixEngine::SyncTrackFromModel (int track_id, const NodeGraphModel& grap
             _group_audio_in_nodes[track_id] = input_node->id;
     }
 
-    // 6. 第 146 轮：插件加载/卸载/路由变化都会改变链路延迟 → 重算 PDC。
-    //    放在**最后**：此时节点都建好了、图也已 prepareToPlay（插件才报得准延迟）。
-    //    每次同步都会重算（消息线程、几十个节点的图，代价可忽略），这样"改一条轨
-    //    的插件"就能让**所有**轨的补偿一起更新，不需要逐轨触发。
+    // 6. 插件加载/卸载/路由变化都会改变链路延迟 → 重算 PDC。
+    // 放在**最后**：此时节点都建好了、图也已 prepareToPlay（插件才报得准延迟）。
+    // 每次同步都会重算（消息线程、几十个节点的图，代价可忽略），这样"改一条轨
+    // 的插件"就能让**所有**轨的补偿一起更新，不需要逐轨触发。
     RefreshLatencyCompensationLocked();
 
     return first_error;

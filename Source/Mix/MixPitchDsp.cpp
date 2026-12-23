@@ -27,7 +27,7 @@ void PitchShifter::Prepare (double sample_rate, int samples_per_block)
     // 采样率非法时退化为 48kHz，避免跨度算出 0/负值。
     const double rate = (std::isfinite (sample_rate) && sample_rate > 0.0) ? sample_rate : 48000.0;
     _sample_rate = rate;
-    // 第 40 轮：缓冲按**最大跨度**一次性分配（音频线程禁止分配内存）。
+    // 缓冲按**最大跨度**一次性分配（音频线程禁止分配内存）。
     // 实际跨度在 ApplySpan() 里于 [kMinSpanSamples, _max_span] 内变化，不再重建缓冲。
     _max_span = juce::jmax (kMinSpanSamples, (int) (rate * kMaxSpanSeconds));
     _span = juce::jlimit (kMinSpanSamples, _max_span,
@@ -52,7 +52,7 @@ void PitchShifter::Reset() noexcept
     _phase = 0;
 }
 
-// 第 40 轮：把跨度（采样）夹进合法区间并同步相位。
+// 把跨度（采样）夹进合法区间并同步相位。
 // 只改整数、不触碰缓冲 —— 可以在音频线程调用（SetCents 每块都会走这里）。
 void PitchShifter::ApplySpan (int span_samples) noexcept
 {
@@ -75,7 +75,7 @@ void PitchShifter::SetCents (double cents) noexcept
     _ratio = CentsToRatio (cents);
 
     //==========================================================================
-    // 第 40 轮：0 音分（以及小到听不出的偏移）→ **真旁通**。
+    // 0 音分（以及小到听不出的偏移）→ **真旁通**。
     // 旧实现即使 ratio=1 也要走一遍延迟线（固有延迟 span/2）。旁通后：
     // 不挂 pitch 节点听感 = 不挂，也不再白吃 15ms 延迟。
     //==========================================================================
@@ -88,7 +88,7 @@ void PitchShifter::SetCents (double cents) noexcept
     }
 
     // 跨度**保持固定**（不随移调量自适应）：
-    // 第 40 轮实测过自适应（span = grain × |1-ratio|）——跨度一短，延迟斜坡就扫不满
+    // 实测过自适应（span = grain × |1-ratio|）——跨度一短，延迟斜坡就扫不满
     // 一个输入周期，低频**根本不被移调**（+100 音分 / 80Hz 实测输出仍是 80Hz），
     // 而换来的是"最坏调制 86% -> 66%"这点远不划算的收益。故维持固定跨度，
     // 只是把 100ms 收到 30ms：实测音质指标完全相同（最坏调制 86.3% / 音高误差 8.8%），
@@ -138,7 +138,7 @@ float PitchShifter::ReadAt (int channel, int index) const noexcept
 
 void PitchShifter::Process (juce::AudioBuffer<float>& buffer, int num_samples) noexcept
 {
-    // 第 40 轮：0 音分真旁通（见 SetCents）——直通，零延迟、零伪影。
+    // 0 音分真旁通（见 SetCents）——直通，零延迟、零伪影。
     if (_bypass)
         return;
     if (! _prepared || num_samples <= 0)

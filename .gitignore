@@ -61,14 +61,8 @@ Thumbs.db
 desktop.ini
 *提案*
 
-# ==== 公开仓库只保留精选文档与源码（开发过程文档/截图/草稿留在本机）====
-/docs/*
-!/docs/使用说明书-各界面详解.md
-!/docs/AI-内置插件手册.md
-!/docs/MCP使用说明.md
-!/docs/images/
-/docs/images/*
-!/docs/images/screenshot-main.png
+# ==== 文档留在本机（docs/ 整个目录不进仓库；开发过程文档/截图/草稿也不进）====
+/docs/
 /AGENTS.md
 /工程规范.txt
 /August.jucer

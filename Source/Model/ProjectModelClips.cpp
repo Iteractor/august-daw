@@ -1,9 +1,8 @@
 //==============================================================================
-// ProjectModel · 片段与音符（第 23 轮从 ProjectModel.cpp 拆出）
-//
+// ProjectModel · 片段与音符（从 ProjectModel.cpp 拆出）
 // 职责：音频片段 / MIDI 片段 / pattern 片段的增删与属性（起点拍、长度、音量增益），
-//       以及音符节点的增删改（音高、起点、时值、力度、声像）。
-//       这是"编辑操作"落到 ValueTree 上的唯一入口——所有编辑都要能撤销。
+// 以及音符节点的增删改（音高、起点、时值、力度、声像）。
+// 这是"编辑操作"落到 ValueTree 上的唯一入口——所有编辑都要能撤销。
 //==============================================================================
 
 #include "ProjectModelInternal.h"
@@ -14,7 +13,7 @@ namespace august {
 //==============================================================================
 juce::ValueTree ProjectModel::GetClipsTree (int track_id) const noexcept
 {
-    // 第 164 轮：主树 → pattern 内嵌轨道（FindTrackTree 会两级都找）。
+    // 主树 → pattern 内嵌轨道（FindTrackTree 会两级都找）。
     // 旧实现只认主树，于是 pattern 内轨道调 GetNumClips/GetClipsTree 永远得到 0 ——
     // "内外一视同仁"在查询这一层也得成立。
     const auto track = FindTrackTree (track_id);
@@ -87,7 +86,7 @@ juce::ValueTree ProjectModel::GetClip (int clip_id) const noexcept
 }
 
 //==============================================================================
-// 第 164 轮：主树与 pattern 内共用的"建片段"实现（见 ProjectModel.h 注释）。
+// 主树与 pattern 内共用的"建片段"实现（见 ProjectModel.h 注释）。
 //==============================================================================
 int ProjectModel::AddClipToTrackTree (juce::ValueTree track, double start_beat,
                                       double length_beats, const juce::File& file_path,
@@ -107,7 +106,7 @@ int ProjectModel::AddClipToTrackTree (juce::ValueTree track, double start_beat,
     if (midi)
     {
         new_clip.setProperty (kPropClipFileName, "MIDI", nullptr);
-        // 第 8 轮：pattern 内钢琴窗/主钢琴窗都依赖 Notes 子树存在（不判空）。
+        // pattern 内钢琴窗/主钢琴窗都依赖 Notes 子树存在（不判空）。
         new_clip.appendChild (juce::ValueTree (kNodeNotes), nullptr);
     }
     else
@@ -121,7 +120,7 @@ int ProjectModel::AddClipToTrackTree (juce::ValueTree track, double start_beat,
 }
 
 //==============================================================================
-// 第 164 轮：按 id 找轨道树（主树 → pattern 内嵌轨道）。
+// 按 id 找轨道树（主树 → pattern 内嵌轨道）。
 //==============================================================================
 namespace
 {
@@ -196,7 +195,7 @@ void ProjectModel::SetClipLengthBeats (int clip_id, double length_beats, bool re
 }
 
 //==============================================================================
-// 片段音量（第 18 轮，用户问题 2）。
+// 片段音量（，用户问题 2）。
 void ProjectModel::SetClipGain (int clip_id, double gain, bool record_undo)
 {
     auto clip = GetClip (clip_id);
@@ -220,7 +219,7 @@ double ProjectModel::GetClipGain (int clip_id) const noexcept
 }
 
 //==============================================================================
-// 第 149 轮：多 take 录音（循环录制）。
+// 多 take 录音（循环录制）。
 // takes 存成单字符串属性（"path1|path2|…"，'|' 分隔 —— Windows 文件名不允许
 // 出现 '|'）；缺属性 = 没有 take（老工程读取容错，行为与单 take 时代一致）。
 //==============================================================================
@@ -306,7 +305,7 @@ juce::String ProjectModel::CommitTake (int clip_id, int take_index)
 }
 
 //==============================================================================
-// 【第 31 轮】音频片段基础编辑（切开 / 相位反转 / 淡入淡出 / 源内偏移）。
+// 【】音频片段基础编辑（切开 / 相位反转 / 淡入淡出 / 源内偏移）。
 bool ProjectModel::IsAudioClip (int clip_id) const noexcept
 {
     const auto clip = GetClip (clip_id);
@@ -371,7 +370,7 @@ double ProjectModel::GetClipFadeInBeats (int clip_id) const noexcept
 }
 
 //==============================================================================
-// 第 94 轮（用户 4：让音频编辑可以改变倍速）。
+// （用户 4：让音频编辑可以改变倍速）。
 // 只存一个倍率，播放时作用于读指针步长 —— 非破坏式，随时可改回 1.0。
 // 范围 0.25~4：再极端就没法听了（而且会让片段明显"对不上拍"）。
 //==============================================================================
@@ -389,15 +388,14 @@ void ProjectModel::SetClipStretchRatio (int clip_id, double ratio)
         (double) clip.getProperty (kPropClipStretchRatio, 1.0));
 
     //==========================================================================
-    // 第 165 轮（用户："更改速度…外面片段的长度也不会改"）：
+    // （用户："更改速度…外面片段的长度也不会改"）：
     // 倍率与长度联动 —— 内容量不变，播放越快片段越短。
-    //
     // 旧实现只改倍率、不动长度：wsola 预伸缩把 buffer 变成 源/ratio，
     // 片段却还占原来的拍数 -> 后面全是静音，画面上也完全看不出变化
     //（用户的原话是"长度不会改"）。
     // 现在 length_new = length_old × ratio_old / ratio_new：
-    //   · 改回原速能精确还原（往返只差浮点噪声）；
-    //   · 0.25 拍的下限夹取，避免极端倍率把片段压成一条线。
+    // · 改回原速能精确还原（往返只差浮点噪声）；
+    // · 0.25 拍的下限夹取，避免极端倍率把片段压成一条线。
     //==========================================================================
     if (std::abs (clamped - old_ratio) > 1.0e-9)
     {
@@ -419,12 +417,12 @@ double ProjectModel::GetClipStretchRatio (int clip_id) const noexcept
 }
 
 //==============================================================================
-// 第 150 轮（用户定稿）：音频片段三模式。
-//   wsola = 变速不变调（WSOLA，占拍数恒定）
-//   tape  = 变速变调（重采样，音调跟着 BPM 走）
-//   none  = 不变速（一个采样不扭，长度按秒 -> s = v x t）
-// 读顺序：audioMode 属性 -> 第 148 轮 followTempo 迁移 -> 默认 none。
-// 148 轮之前的老工程两个属性都没有 = "改 BPM 不跟"，迁移成 none 不会改变听感。
+// （用户定稿）：音频片段三模式。
+// wsola = 变速不变调（WSOLA，占拍数恒定）
+// tape  = 变速变调（重采样，音调跟着 BPM 走）
+// none  = 不变速（一个采样不扭，长度按秒 -> s = v x t）
+// 读顺序：audioMode 属性 ->  followTempo 迁移 -> 默认 none。
+// 旧版工程两个属性都没有 = "改 BPM 不跟"，迁移成 none 不会改变听感。
 //==============================================================================
 juce::String ProjectModel::GetClipAudioMode (int clip_id) const noexcept
 {
@@ -450,7 +448,7 @@ void ProjectModel::SetClipAudioMode (int clip_id, const juce::String& mode)
 
     const juce::String m = (mode == "tape" || mode == "none") ? mode : juce::String ("wsola");
     clip.setProperty (kPropClipAudioMode, m, &_undo_manager);
-    // 兼容层：第 148 轮的布尔语义（true = 跟速）。none 之外都算"跟速"，
+    // 兼容层：的布尔语义（true = 跟速）。none 之外都算"跟速"，
     // 引擎/序列化里仍读 followTempo 的旧路径因此不会读到过期值。
     clip.setProperty (kPropClipFollowTempo, m != "none", &_undo_manager);
 }
@@ -511,7 +509,7 @@ int ProjectModel::SplitAudioClip (int clip_id, double cut_beat)
     if (new_id <= 0)
     {
         //==========================================================================
-        // 第 106 轮（用户："让我能切割 pattern 里的片段"）：pattern 内的嵌套音频
+        // （用户："让我能切割 pattern 里的片段"）：pattern 内的嵌套音频
         // 片段不在主树里，AddAudioClip(track_id) 找不到轨道 -> 返回 -1（切开"没反应"）。
         // 这里往上找它所属的 **pattern 片段**，改走 AddAudioClipToPattern。
         //==========================================================================
@@ -568,7 +566,7 @@ float ProjectModel::GainToOpacity (double gain)
 //==============================================================================
 int ProjectModel::AddMIDIClip (int track_id, double start_beat, double length_beats)
 {
-    // 第 164 轮：主树与 pattern 内嵌轨道同一判据（都要乐器轨）。
+    // 主树与 pattern 内嵌轨道同一判据（都要乐器轨）。
     auto track = FindTrackTree (track_id);
     if (! track.isValid() || (TrackType) (int) track.getProperty (kPropTrackType) != TrackType::kInstrument)
         return -1;
@@ -577,7 +575,7 @@ int ProjectModel::AddMIDIClip (int track_id, double start_beat, double length_be
 }
 
 //==============================================================================
-// 第 125 轮修正：音频片段原地转鼓机。
+// 修正：音频片段原地转鼓机。
 //==============================================================================
 void ProjectModel::ConvertAudioClipToDrumClip (int clip_id, double length_beats)
 {
@@ -586,7 +584,7 @@ void ProjectModel::ConvertAudioClipToDrumClip (int clip_id, double length_beats)
         return;
 
     clip.setProperty (kPropClipLengthBeats, juce::jmax (0.25, length_beats), &_undo_manager);
-    // 第 125 轮修正：**保留音频数据**（filePath / sourceOffset 等）——
+    // 修正：**保留音频数据**（filePath / sourceOffset 等）——
     // 音频鼓机的格子要发的是"转化源的声音"，清掉音频就彻底没声了。
     // 这里只加 Notes 子树当触发点，长度改成 4 小节。
     clip.setProperty (kPropClipDrum, true, &_undo_manager);
@@ -620,7 +618,7 @@ juce::ValueTree ProjectModel::GetNote (int note_id) const noexcept
     if (! tracks.isValid())
         return {};
 
-    // 第 12 轮：必须递归 pattern 嵌套子树（pattern 钢琴窗内移动/拉长/删除音符
+    // 必须递归 pattern 嵌套子树（pattern 钢琴窗内移动/拉长/删除音符
     // 都经 GetNote -> GetNoteInClip 定位；此前只搜主树导致这些操作全部无效）。
     for (const auto& track : tracks)
     {
@@ -687,8 +685,7 @@ juce::ValueTree ProjectModel::GetNoteInClip (int clip_id, int note_id) const noe
 }
 
 //==============================================================================
-// 第 93 轮（用户第 2 项）：在整曲拍位处把片段切成两半。
-//
+// （用户第 2 项）：在整曲拍位处把片段切成两半。
 // 为什么必须"复制整棵子树再改坐标"，而不是"建两个新片段各自搬内容"：
 // 片段下面可能挂着 Notes / Points / PatternData 三种子树，逐个搬等于把
 // 序列化结构再实现一遍，漏一种就是"切完音频/自动化丢了"。
@@ -803,7 +800,7 @@ int ProjectModel::SplitClipAt (int clip_id, double at_song_beat)
 }
 
 int ProjectModel::AddNote (int clip_id, int pitch, double start_beat, double length_beats,
-                           double velocity, bool one_shot)
+                           double velocity, bool one_shot, int channel)
 {
     auto clip = GetClip (clip_id);
     if (! clip.isValid())
@@ -815,20 +812,40 @@ int ProjectModel::AddNote (int clip_id, int pitch, double start_beat, double len
     new_note.setProperty (kPropNoteId, _next_note_id, nullptr);
     new_note.setProperty (kPropNotePitch, juce::jlimit (0, 127, pitch), nullptr);
     new_note.setProperty (kPropNoteStartBeat, juce::jmax (0.0, start_beat), nullptr);
-    // 第 17 轮（用户问题 9）：长度下限由 0.25 拍（十六分音符）放宽到 1/64 拍。
+    // （用户问题 9）：长度下限由 0.25 拍（十六分音符）放宽到 1/64 拍。
     // 旧下限会让"1/32、1/64 网格下拖出的短音符"在写入模型时被抬高到 0.25 拍，
     // 用户看到的就是"放置后长度自己变了"（时值被真正改写）。
     // 真正的合理性下限由 UI 侧按当前网格单元决定（见 PianoRollComponent）。
     new_note.setProperty (kPropNoteLengthBeats, juce::jmax (0.015625, length_beats), nullptr);
     new_note.setProperty (kPropNoteVelocity, juce::jlimit (0.0, 1.0, velocity), nullptr);
-    new_note.setProperty (kPropNotePan, 0.0, nullptr);   // 第 14 轮：音符声像 -1..1
-    // 第 90 轮：表情显式写 1.0 —— 缺省属性在保存时会写成 null，读回来变 0 就把音符压成静音了。
+    new_note.setProperty (kPropNotePan, 0.0, nullptr);   // 音符声像 -1..1
+    // 表情显式写 1.0 —— 缺省属性在保存时会写成 null，读回来变 0 就把音符压成静音了。
     new_note.setProperty (kPropNoteExpression, 1.0, nullptr);
-    // 第 115 轮：显式写默认值（可空属性保存/读取都要容错，见工程规范）。
+    // 显式写默认值（可空属性保存/读取都要容错，见工程规范）。
     new_note.setProperty (kPropNoteOneShot, one_shot, nullptr);
+    // 音符通道（普通音符 1；MPE 导入保留成员通道）。
+    new_note.setProperty (kPropNoteChannel, juce::jlimit (1, 16, channel), nullptr);
 
     notes.appendChild (new_note, &_undo_manager);
     return _next_note_id++;
+}
+
+void ProjectModel::SetClipMpeData (int clip_id, const juce::String& data)
+{
+    auto clip = GetClip (clip_id);
+    if (! clip.isValid())
+        return;
+    if (data.isEmpty())
+        clip.removeProperty (kPropClipMpeEvents, &_undo_manager);
+    else
+        clip.setProperty (kPropClipMpeEvents, data, &_undo_manager);
+}
+
+juce::String ProjectModel::GetClipMpeData (int clip_id) const
+{
+    const auto clip = GetClip (clip_id);
+    return clip.isValid() ? clip.getProperty (kPropClipMpeEvents, juce::String()).toString()
+                          : juce::String();
 }
 
 void ProjectModel::RemoveNote (int clip_id, int note_id)
@@ -870,7 +887,7 @@ void ProjectModel::SetNoteVelocity (int clip_id, int note_id, double velocity)
         note.setProperty (kPropNoteVelocity, juce::jlimit (0.0, 1.0, velocity), &_undo_manager);
 }
 
-// 第 14 轮：音符声像 -1（左）.. +1（右）。
+// 音符声像 -1（左）.. +1（右）。
 void ProjectModel::SetNotePan (int clip_id, int note_id, double pan)
 {
     auto note = GetNoteInClip (clip_id, note_id);
@@ -879,7 +896,7 @@ void ProjectModel::SetNotePan (int clip_id, int note_id, double pan)
 }
 
 //==============================================================================
-// 第 54 轮（表现力层）：音符表情（0..1）+ 片段级表情 CC 号（默认 11）。
+// （表现力层）：音符表情（0..1）+ 片段级表情 CC 号（默认 11）。
 //==============================================================================
 void ProjectModel::SetNoteExpression (int clip_id, int note_id, double value)
 {
@@ -910,7 +927,7 @@ int ProjectModel::GetClipExpressionCc (int clip_id) const noexcept
 }
 
 //==============================================================================
-// Pattern 片段（第 6 轮）
+// Pattern 片段
 int ProjectModel::AddPatternClip (int track_id, double start_beat, double length_beats)
 {
     auto track = GetTrack (track_id);
@@ -925,7 +942,7 @@ int ProjectModel::AddPatternClip (int track_id, double start_beat, double length
     new_clip.setProperty (kPropClipStartBeat, juce::jmax (0.0, start_beat), nullptr);
     new_clip.setProperty (kPropClipLengthBeats, juce::jmax (0.25, length_beats), nullptr);
     new_clip.setProperty (kPropClipFileName, "Pattern", nullptr);
-    // 第 8 轮起 pattern 单循环长度独立于片段长度（片段可拉长成多个循环）。
+    // pattern 单循环长度独立于片段长度（片段可拉长成多个循环）。
     new_clip.setProperty (kKeyPatternLength, juce::jmax (4.0, length_beats), nullptr);
     juce::ValueTree pattern_data (juce::Identifier ("PatternData"));
     pattern_data.appendChild (juce::ValueTree (kNodeTracks), nullptr);
@@ -941,7 +958,7 @@ int ProjectModel::GetPatternGroupId (int clip_id) const noexcept
     if (! clip.isValid())
         return 0;
 
-    // 第 103 轮 c：组粒度改为**pattern 轨道**（一个轨道一个组）。
+    // c：组粒度改为**pattern 轨道**（一个轨道一个组）。
     // 读取顺序：轨道上的关联组优先（新语义），片段上的属性作为旧工程兼容。
     if (const int from_track = GetPatternGroupIdOfTrack (GetTrackOfClip (clip_id)); from_track > 0)
         return from_track;
@@ -956,7 +973,7 @@ void ProjectModel::SetPatternGroupId (int clip_id, int group_id)
 }
 
 //==============================================================================
-// 第 103 轮 c：pattern 轨道 <-> 组 的关联（组由 pattern 轨道拥有）。
+// c：pattern 轨道 <-> 组 的关联（组由 pattern 轨道拥有）。
 //==============================================================================
 int ProjectModel::GetPatternGroupIdOfTrack (int track_id) const noexcept
 {
@@ -1035,10 +1052,10 @@ void ProjectModel::RoutePatternTrackToGroup (int clip_id, int pattern_track_id)
 }
 
 //==============================================================================
-// 第 100 轮：给 pattern 建同名组（重复调用返回原组，不重复建）。
+// 给 pattern 建同名组（重复调用返回原组，不重复建）。
 // 名字取 pattern 所在容器轨的名字；组是混音实体（GroupAudioIn/Out），
 // pattern 内轨道默认出口指向它 —— "pattern 是方便混音和循环的集合"。
-// 第 103 轮 c：组粒度改为 pattern **轨道**（轨道创建时就已建好，这里只兜底
+// c：组粒度改为 pattern **轨道**（轨道创建时就已建好，这里只兜底
 // 旧工程 / 手工删组后的重建），并且组里必须有 Fader（旋钮落点）。
 //==============================================================================
 int ProjectModel::CreateGroupForPattern (int clip_id)
@@ -1094,7 +1111,7 @@ int ProjectModel::CreateGroupForPattern (int clip_id)
 }
 
 //==============================================================================
-// 第 103 轮 d：旧工程补全 pattern 混音结构（幂等；不写撤销步骤）。
+// d：旧工程补全 pattern 混音结构（幂等；不写撤销步骤）。
 //==============================================================================
 void ProjectModel::MigrateLegacyPatterns()
 {
@@ -1179,7 +1196,7 @@ bool ProjectModel::IsPatternClip (int clip_id) const noexcept
 }
 
 //==============================================================================
-// 第 126 轮：片段级 CC 曲线（单字符串属性，旧工程读成"没有曲线"）。
+// 片段级 CC 曲线（单字符串属性，旧工程读成"没有曲线"）。
 //==============================================================================
 CcLaneMap ProjectModel::GetClipCcLanes (int clip_id) const
 {
@@ -1248,7 +1265,7 @@ void ProjectModel::RemoveCcCurvePoint (int clip_id, int cc, double beat)
 }
 
 //==============================================================================
-// 第 127 轮：把"写在音符上"的 pan / expression 搬成片段级 CC 曲线。
+// 把"写在音符上"的 pan / expression 搬成片段级 CC 曲线。
 //==============================================================================
 void ProjectModel::MigrateNoteParamsToCcCurves (int clip_id)
 {
@@ -1282,7 +1299,7 @@ void ProjectModel::MigrateNoteParamsToCcCurves (int clip_id)
             CcPoint point;
             point.beat = (double) entry.first / 1000.0;
             point.value = entry.second;
-            point.ease = kCcEaseHold;   // 第 128 轮：旧工程的逐音符参数是离散值 → 阶梯
+            point.ease = kCcEaseHold;   // 旧工程的逐音符参数是离散值 → 阶梯
             pan_points.push_back (point);
         }
         if (! pan_points.empty())
@@ -1312,7 +1329,7 @@ void ProjectModel::MigrateNoteParamsToCcCurves (int clip_id)
             CcPoint point;
             point.beat = (double) entry.first / 1000.0;
             point.value = entry.second;
-            point.ease = kCcEaseHold;   // 第 128 轮：旧工程的逐音符参数是离散值 → 阶梯
+            point.ease = kCcEaseHold;   // 旧工程的逐音符参数是离散值 → 阶梯
             expr_points.push_back (point);
         }
         if (! expr_points.empty())
@@ -1344,7 +1361,7 @@ void ProjectModel::MigrateNoteParamsToCcCurves()
 }
 
 //==============================================================================
-// 第 128 轮：CC 曲线的插值模式（阶梯 / 线性）。
+// CC 曲线的插值模式（阶梯 / 线性）。
 //==============================================================================
 int ProjectModel::GetCcCurveMode (int clip_id, int cc) const
 {

@@ -56,7 +56,7 @@ QuantizeResult QuantizeNote (double start_beat, double length_beats, double unit
 }
 
 //==============================================================================
-// 第 83 轮 B22：钢琴窗「切割」按钮直接复用本函数把跨网格线的音符切开
+// B22：钢琴窗「切割」按钮直接复用本函数把跨网格线的音符切开
 //（纯函数本身不动，只被新按钮多调用一次）。
 std::vector<NoteSegment> SplitNoteAtGrid (double start_beat, double length_beats, double unit)
 {
@@ -135,12 +135,11 @@ HumanizeResult HumanizeNote (int note_id, double start_beat, double length_beats
     const double vel = DeterministicNoise (note_id, 1) * safe_velocity * 0.5 * clamped_strength;
 
     //==========================================================================
-    // 【第 20 轮·用户问题 2】时间抖动必须被同音高邻居夹住——人性化不允许
+    // 【·用户问题 2】时间抖动必须被同音高邻居夹住——人性化不允许
     // 制造重叠（重叠的同音高音符在合成器里只有一个能发声，听起来就是丢音）。
-    //
     // 允许的起点区间：
-    //   下界 = 前一个同音高音符的结束拍（不能提前压到它上面）
-    //   上界 = 后一个同音高音符的开始拍 - 本音符长度（不能延后压到它上面）
+    // 下界 = 前一个同音高音符的结束拍（不能提前压到它上面）
+    // 上界 = 后一个同音高音符的开始拍 - 本音符长度（不能延后压到它上面）
     // 区间为空（相邻音符已经首尾相接且没有空隙）时放弃时间抖动，
     // 只保留力度抖动——并置 timing_clamped 让 UI 能如实说明。
     //==========================================================================
@@ -168,7 +167,7 @@ HumanizeResult HumanizeNote (int note_id, double start_beat, double length_beats
 }
 
 //==============================================================================
-// 第 84 轮（用户 9）：结构化人性化。只借鉴公开研究结论，代码自写。
+// （用户 9）：结构化人性化。只借鉴公开研究结论，代码自写。
 //==============================================================================
 HumanizeResult HumanizeNoteExpressive (int note_id, double start_beat, double length_beats,
                                        double velocity, int pitch,

@@ -5,14 +5,12 @@ namespace august {
 //==============================================================================
 // 键位表（用户给定方案；key_code 大小写都接受，因为不同平台/输入法的
 // KeyPress::getKeyCode() 可能给出大写或小写）。
-//
-//   中排白键（基准八度）   上排黑键（基准八度）
-//   A S D F G H J K L ; '   W E T Y U O P [ ]
-//   0 2 4 5 7 9 11 12 14 16 17   1 3 6 8 10 13 15 18 20
-//
-//   下排低八度（比基准低一个八度）
-//   Z X C V B N M
-//   -12 -10 -8 -7 -5 -3 -1
+// 中排白键（基准八度）   上排黑键（基准八度）
+// A S D F G H J K L ; '   W E T Y U O P [ ]
+// 0 2 4 5 7 9 11 12 14 16 17   1 3 6 8 10 13 15 18 20
+// 下排低八度（比基准低一个八度）
+// Z X C V B N M
+// -12 -10 -8 -7 -5 -3 -1
 //==============================================================================
 int KeyboardPiano::SemitoneOffsetForKey (int key_code) noexcept
 {
@@ -62,7 +60,7 @@ bool KeyboardPiano::IsHandledKey (int key_code) noexcept
         return true;
     return key_code == juce::KeyPress::F1Key
            || key_code == juce::KeyPress::F2Key
-           || key_code == juce::KeyPress::returnKey   // 第 46 轮：延音踏板 = 回车
+           || key_code == juce::KeyPress::returnKey   // 延音踏板 = 回车
            // 注意：**空格不在列表里** —— 它要留给主界面的播放/停止。
            || key_code == juce::KeyPress::upKey
            || key_code == juce::KeyPress::downKey

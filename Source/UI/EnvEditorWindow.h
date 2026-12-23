@@ -11,11 +11,11 @@ namespace august {
 class AudioEngine;
 
 //==============================================================================
-// 第 13 轮：env 节点包络编辑器（等价于打开一个自动化曲线编辑器）。
+// env 节点包络编辑器（等价于打开一个自动化曲线编辑器）。
 // - X 轴：时间（拍，相对触发时刻），网格细分跟随钢琴窗设置；
 // - Y 轴：归一化包络值 0..1（包络作为增益施加到经过节点的音频）；
 // - 关键点：左键按下并滑动——跨过节拍线逐格生成；拖拽移动；右键删除；
-//   双击 = 输入精确数值；Step/Linear 插值切换；
+// 双击 = 输入精确数值；Step/Linear 插值切换；
 // - 每次编辑写模型（NodeGraphModel env API）并同步引擎（音频线程安全）。
 class EnvEditorWindow final : public juce::DocumentWindow
 {
@@ -51,7 +51,7 @@ private:
         // 命中关键点（16px 容差；返回 point id，未命中返回 -1）。
         int HitTestPoint (juce::Point<float> pos) const;
         void RefreshContentSizes();
-        // 第 135 轮：按"内容总宽 vs 可视宽"更新横向滚动条（不改变窗口尺寸）。
+        // 按"内容总宽 vs 可视宽"更新横向滚动条（不改变窗口尺寸）。
         void UpdateScrollBarRange();
         void SyncToEngine();
         // 双击输入精确包络值（0..1）。
@@ -62,7 +62,7 @@ private:
         void valueTreePropertyChanged (juce::ValueTree& tree,
                                        const juce::Identifier& property) override;
 
-        // juce::ScrollBar::Listener：横向滚动（第 135 轮）。
+        // juce::ScrollBar::Listener：横向滚动。
         void scrollBarMoved (juce::ScrollBar* scroll_bar, double new_range_start) override;
 
         ProjectModel& _model;
@@ -81,7 +81,7 @@ private:
 
         double _pixels_per_beat = 48.0;
         double _grid_unit_beats = 0.25;
-        // 第 135 轮：横向滚动偏移（像素，与 BeatToX 共用同一个真相源）。
+        // 横向滚动偏移（像素，与 BeatToX 共用同一个真相源）。
         double _scroll_x = 0.0;
         juce::ScrollBar _h_scroll { false };
         static constexpr double kMinPixelsPerBeat = 16.0;

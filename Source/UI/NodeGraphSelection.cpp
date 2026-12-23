@@ -73,8 +73,7 @@ void NodeGraphEditorComponent::UpdateNodeSelectionVisuals()
 }
 
 //==============================================================================
-// 第 80 轮：开始框选（mouseDown 与测试入口共用）
-//
+// 开始框选（mouseDown 与测试入口共用）
 // 覆盖层是用 `addChildComponent` 加进来的 —— 它**默认不可见**，所以旧代码
 // 只 setBounds + repaint 等于"画了但没人看得见"（用户："节点图框选没有框选框提示"）。
 // 另外节点是之后才 addAndMakeVisible 的子组件，z 序在覆盖层之上，
@@ -363,7 +362,7 @@ std::vector<MixNodeID> NodeGraphEditorComponent::InstantiateSnapshot (const juce
     return created;
 }
 
-// 第 136 轮：跨窗口共用一份节点剪贴板（见头文件说明）。
+// 跨窗口共用一份节点剪贴板（见头文件说明）。
 juce::var NodeGraphEditorComponent::_clipboard;
 
 void NodeGraphEditorComponent::CopySelectedNodes()
@@ -512,7 +511,7 @@ void NodeGraphEditorComponent::ShowInsertPresetMenu (juce::Point<float> world_po
         menu.addItem (i + 1, files[i].getFileNameWithoutExtension());
 
     juce::Component::SafePointer<NodeGraphEditorComponent> safe (this);
-    menu.showMenuAsync (juce::PopupMenu::Options(),
+    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this),
                         [safe, files, world_pos] (int result)
                         {
                             if (result <= 0 || result > files.size())

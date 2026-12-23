@@ -332,7 +332,7 @@ KeyResult DetectKey (const juce::AudioBuffer<float>& buffer, double sample_rate)
         {
             const double av = a[(size_t) i] - mean_a;
             // ★ 旋转方向：根音为 root 时，音级 i 对应剖面里的 (i - root)。
-            //   写成 (i + root) 会匹配到"下方五度"的调（踩过：440Hz 被判成 D# minor）。
+            // 写成 (i + root) 会匹配到"下方五度"的调（踩过：440Hz 被判成 D# minor）。
             const double bv = profile[((i - rotate) % 12 + 12) % 12] - mean_b;
             num += av * bv;
             den_a += av * av;

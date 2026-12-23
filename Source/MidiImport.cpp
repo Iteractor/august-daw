@@ -32,7 +32,47 @@ bool ReadMIDIFile (const juce::File& file, double bpm, ImportedMidiData& out_dat
         {
             const auto& message = event->message;
             if (! message.isNoteOn() || message.getVelocity() <= 0)
+            {
+                // MPE 表情数据先原样收下，随后按片段起点转成相对拍保存。
+                // 这里不尝试"理解/编辑"它们；只确保导入 → 播放 → 导出不丢。
+                if (message.isMetaEvent() || message.isSysEx())
+                    continue;
+                MpeEvent ev;
+                ev.beat = message.getTimeStamp() * beats_per_second;
+                ev.channel = juce::jlimit (1, 16, message.getChannel());
+                if (message.isPitchWheel())
+                {
+                    ev.type = MpeEventType::pitch_bend;
+                    ev.value = message.getPitchWheelValue();
+                }
+                else if (message.isChannelPressure())
+                {
+                    ev.type = MpeEventType::channel_pressure;
+                    ev.value = message.getChannelPressureValue();
+                }
+                else if (message.isAftertouch())
+                {
+                    ev.type = MpeEventType::poly_aftertouch;
+                    ev.data = message.getNoteNumber();
+                    ev.value = message.getAfterTouchValue();
+                }
+                else if (message.isController())
+                {
+                    ev.type = MpeEventType::controller;
+                    ev.data = message.getControllerNumber();
+                    ev.value = message.getControllerValue();
+                }
+                else
+                {
+                    continue;
+                }
+                if (ev.beat >= 0.0)
+                {
+                    out_data.mpe_events.push_back (ev);
+                    out_data.length_beats = juce::jmax (out_data.length_beats, ev.beat);
+                }
                 continue;
+            }
 
             const auto* note_off = event->noteOffObject;
             if (note_off == nullptr)
@@ -48,6 +88,7 @@ bool ReadMIDIFile (const juce::File& file, double bpm, ImportedMidiData& out_dat
             note.start_beat = start_beat;
             note.length_beats = juce::jmax (0.25, end_beat - start_beat);
             note.velocity = message.getFloatVelocity();
+            note.channel = juce::jlimit (1, 16, message.getChannel());
             out_data.notes.push_back (note);
             out_data.length_beats = juce::jmax (out_data.length_beats, end_beat);
         }

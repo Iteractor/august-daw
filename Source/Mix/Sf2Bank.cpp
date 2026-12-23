@@ -1,6 +1,5 @@
 //==============================================================================
-// 第 153 轮：SF2 音色库读取实现（详见 Sf2Bank.h 的说明）。
-//
+// SF2 音色库读取实现（详见 Sf2Bank.h 的说明）。
 // 只用到 JUCE 的 File / FileInputStream；不依赖 juce_dsp，也不碰模型/UI。
 // 所有索引都做上界裁剪 —— 音色库是外部文件，坏数据绝不能把宿主带崩。
 //==============================================================================
@@ -439,13 +438,11 @@ std::shared_ptr<const Sf2PresetData> Sf2Bank::BuildPreset (int bank, int program
     }
 
     //==========================================================================
-    // 第 153 轮：generator 编号基准。
-    //
+    // generator 编号基准。
     // SF2 规范把 keyRange 定为 42、velRange 43、sampleID 52…… 但真实音色库里
     // 有一批（本工程的 095.7 就是）**整表后移一格**：keyRange 43、velRange 44、
     // sampleID 53、overridingRootKey 58。按规范硬读会得到"zone 都没有 sampleID"
     // （只有 1685/7281 个 zone 恰好命中），整条轨静音。
-    //
     // 判据：igen 里出现过 42 → 规范；否则 43 → 后移一格。后面的字段全部按
     // 相对偏移取（keyRange+1 = velRange … +15 = overridingRootKey）。
     //==========================================================================
@@ -505,8 +502,8 @@ std::shared_ptr<const Sf2PresetData> Sf2Bank::BuildPreset (int bank, int program
     // 全局 zone：每一层的第一个 bag 如果不带 instrument（预置层）/ sampleID
     // （乐器层），它就是"全局 zone" —— 其中所有 generator 对该层**全部** zone
     // 生效。095.7 库两处都用到，漏读后果很直观：
-    //   · 预置全局 initialAttenuation = 325（+32.5 dB）→ 漏读整体响 40 倍、削顶；
-    //   · 乐器全局 sampleModes = 1 → 漏读长音不循环，半秒就断。
+    // · 预置全局 initialAttenuation = 325（+32.5 dB）→ 漏读整体响 40 倍、削顶；
+    // · 乐器全局 sampleModes = 1 → 漏读长音不循环，半秒就断。
     //==========================================================================
     auto is_global_bag = [&] (bool preset_level, int bag, int zone_marker_oper) -> bool
     {
@@ -545,9 +542,9 @@ std::shared_ptr<const Sf2PresetData> Sf2Bank::BuildPreset (int bank, int program
         {
             //------------------------------------------------------------------
             // 生效值 = 预置全局 + 预置 zone + 乐器全局 + 乐器 zone
-            //   加性 generator（衰减 / 调音 / pan / 包络时间 / 采样地址）叠加；
-            //   离散 generator（采样模式 / 根音 / 缩放）取最具体的一级；
-            //   区间 generator（键位 / 力度）取交集，缺省算全范围。
+            // 加性 generator（衰减 / 调音 / pan / 包络时间 / 采样地址）叠加；
+            // 离散 generator（采样模式 / 根音 / 缩放）取最具体的一级；
+            // 区间 generator（键位 / 力度）取交集，缺省算全范围。
             //------------------------------------------------------------------
             auto sum_oper = [&] (int oper, int fallback) -> int
             {
@@ -705,7 +702,7 @@ std::shared_ptr<const Sf2PresetData> Sf2Bank::BuildPreset (int bank, int program
 
             // 包络：SF2 的 volEnv 编号是 33..38（delay/attack/hold/decay/sustain/release），
             // 与 keyRange(43) 那一组不是同一套基准 —— 这里必须用绝对编号。
-            // 第 174 轮（测评报告 P1：Rubber Bass 载入成功却全程静音）：
+            // （测评报告 P1：Rubber Bass 载入成功却全程静音）：
             // SF2 规范里**预置层的包络时间 generator 是相对偏移**，乐器层才是绝对值
             //（乐器没写时用默认 -12000）。旧实现把四层一起当绝对值相加：
             // Rubber Bass 的乐器层没写 delayVolEnv、预置层写 -3986（≈0.1s 偏移），
@@ -804,7 +801,7 @@ std::shared_ptr<const Sf2PresetData> Sf2Bank::BuildPreset (int bank, int program
 }
 
 //==============================================================================
-// 第 158 轮：内置基础音色（内存生成，无外部文件）
+// 内置基础音色（内存生成，无外部文件）
 //==============================================================================
 
 namespace

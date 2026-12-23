@@ -1,15 +1,13 @@
 #pragma once
 
 //==============================================================================
-// 第 66 轮（用户要求"做一个界面让用户可以和 AI 工具对话和指派任务"）：
+// （用户要求"做一个界面让用户可以和 AI 工具对话和指派任务"）：
 // **OpenAI 兼容聊天接口**的最小客户端。
-//
 // 只做三件事：
-//   ① 把 base url 归一成 /chat/completions 的完整地址；
-//   ② 在**工作线程**上发一次阻塞 POST（绝不碰 UI / 模型）；
-//   ③ 把返回的 JSON 解析成"一条助手消息 + 若干 tool_calls"。
-//
-// 为什么不引第三方 HTTP 库：工程从第 1 轮起就只有 JUCE 一个依赖，
+// ① 把 base url 归一成 /chat/completions 的完整地址；
+// ② 在**工作线程**上发一次阻塞 POST（绝不碰 UI / 模型）；
+// ③ 把返回的 JSON 解析成"一条助手消息 + 若干 tool_calls"。
+// 为什么不引第三方 HTTP 库：工程从就只有 JUCE 一个依赖，
 // juce::URL 已经能发 HTTPS（Windows 上走 WinInet），够用。
 // 为什么不流式（SSE）：流式只影响"字一个个蹦出来"的观感，却要自己实现
 // chunked 读取 + 逐行 SSE 解析；本功能的主体是**工具调用**，一次等 5~30 秒
@@ -57,10 +55,10 @@ struct ChatReply
 
 //==============================================================================
 // base url → 完整端点。规则：
-//   https://api.deepseek.com            → https://api.deepseek.com/v1/chat/completions
-//   https://api.deepseek.com/v1         → https://api.deepseek.com/v1/chat/completions
-//   http://127.0.0.1:11434/v1           → http://127.0.0.1:11434/v1/chat/completions
-//   .../v1/chat/completions             → 原样返回
+// https://api.deepseek.com            → https://api.deepseek.com/v1/chat/completions
+// https://api.deepseek.com/v1         → https://api.deepseek.com/v1/chat/completions
+// http://127.0.0.1:11434/v1           → http://127.0.0.1:11434/v1/chat/completions
+// .../v1/chat/completions             → 原样返回
 juce::String BuildChatEndpoint (const juce::String& base_url);
 
 //==============================================================================

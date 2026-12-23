@@ -1,10 +1,9 @@
 //==============================================================================
-// AudioEngine · 播放头 / 焦点模式 / 循环区间（第 23 轮从 AudioEngine.cpp 拆出）
-//
+// AudioEngine · 播放头 / 焦点模式 / 循环区间（从 AudioEngine.cpp 拆出）
 // 职责：AdvancePlayhead（实时路径**累加**推进播放头，导出路径必须与之一致）、
-//       插件宿主播放头心跳（UpdateHostPlayHead，Vital 等依赖 Tempo/PPQ）、
-//       焦点模式（PlayPattern / PlaySegment / PlaySong / SetFocusClip）、
-//       循环区间（SetLoopRegion / ClearLoopRegion）与默认小节长度推断。
+// 插件宿主播放头心跳（UpdateHostPlayHead，Vital 等依赖 Tempo/PPQ）、
+// 焦点模式（PlayPattern / PlaySegment / PlaySong / SetFocusClip）、
+// 循环区间（SetLoopRegion / ClearLoopRegion）与默认小节长度推断。
 //==============================================================================
 
 #include "AudioEngineInternal.h"
@@ -12,7 +11,7 @@
 namespace august {
 
 //==============================================================================
-// 第 141 轮：发布速度/拍号地图（消息线程）。
+// 发布速度/拍号地图（消息线程）。
 // 与音符/片段快照同一套纪律：整份换掉，音频线程只读指针，不做部分更新。
 //==============================================================================
 void AudioEngine::PublishTempoMap()
@@ -31,7 +30,7 @@ double AudioEngine::AdvanceBeatBySamples (double start_beat, int num_samples,
     if (! (sample_rate > 0.0) || num_samples <= 0)
         return start_beat;
 
-    // 第 150 轮（用户定稿）：BPM 只有两个来源 —— 本块自动化值（已写进
+    // （用户定稿）：BPM 只有两个来源 —— 本块自动化值（已写进
     // _render_bpm），否则根 BPM（ApplyAutomationForBlock 每块复位时写入）。
     // 速度标记不再参与，所以播放头按本块 BPM 线性推进即可，导出同一条公式。
     return start_beat + (double) num_samples * (render_bpm / 60.0 / sample_rate);
@@ -40,7 +39,7 @@ double AudioEngine::AdvanceBeatBySamples (double start_beat, int num_samples,
 void AudioEngine::AdvancePlayhead(int num_samples) noexcept
 {
     // beatsPerSecond = bpm / 60；每秒采样数 = sample_rate。
-    // 第 15 轮：采样率取本地快照并做零值保护（防重开设备瞬间读到 0 → 播放头 NaN）。
+    // 采样率取本地快照并做零值保护（防重开设备瞬间读到 0 → 播放头 NaN）。
     const double sample_rate = _sample_rate.load (std::memory_order_relaxed);
     if (sample_rate <= 0.0)
         return;
@@ -48,11 +47,11 @@ void AudioEngine::AdvancePlayhead(int num_samples) noexcept
     const double start_beat = _playhead_beats.load (std::memory_order_relaxed);
 
     //--------------------------------------------------------------------------
-    // 第 141 轮：本块的速度由"速度地图 + 自动化"决定。
-    //   · 有 BPM 自动化 → _render_bpm 保持自动化值（标记让位）；
-    //   · 没有自动化 → 取地图在当前拍的速度，并写回 _render_bpm，
-    //     这样本块下游（MIDI 偏移、片段读指针、宿主播放头、节拍器）读到的
-    //     都是**本块真正生效**的速度，而不是 0 拍那个值。
+    // 本块的速度由"速度地图 + 自动化"决定。
+    // · 有 BPM 自动化 → _render_bpm 保持自动化值（标记让位）；
+    // · 没有自动化 → 取地图在当前拍的速度，并写回 _render_bpm，
+    // 这样本块下游（MIDI 偏移、片段读指针、宿主播放头、节拍器）读到的
+    // 都是**本块真正生效**的速度，而不是 0 拍那个值。
     // 地图只在这里取一次（每块只进一次快照锁），不再额外调 AdvanceBeatBySamples
     // 里的第二把锁 —— 音频线程每块两把 CriticalSection 是白白的热点。
     //--------------------------------------------------------------------------
@@ -62,7 +61,7 @@ void AudioEngine::AdvancePlayhead(int num_samples) noexcept
         map = _tempo_map_snapshot;
     }
 
-    // 第 150 轮（用户定稿）：BPM 由自动化/根值决定（已在本块写进 _render_bpm）；
+    // （用户定稿）：BPM 由自动化/根值决定（已在本块写进 _render_bpm）；
     // 地图只提供拍号。播放头按本块 BPM 线性推进。
     const double render_bpm = juce::jmax (1.0, _render_bpm.load (std::memory_order_relaxed));
     double new_pos = start_beat + (double) num_samples * (render_bpm / 60.0 / sample_rate);
@@ -79,7 +78,7 @@ void AudioEngine::AdvancePlayhead(int num_samples) noexcept
     }
 
     // 用户循环区（Pattern/Segment 播放）：在 [start, start+length) 内回绕。
-    // 第 19 轮：常驻循环区间（时间线标尺拖出的两个标记）优先于 Song 的"播完停止"，
+    // 常驻循环区间（时间线标尺拖出的两个标记）优先于 Song 的"播完停止"，
     // 在 [loop_start, loop_end) 内回绕，且不触发停止。
     if (_user_loop_enabled.load (std::memory_order_relaxed))
     {
@@ -109,7 +108,7 @@ void AudioEngine::AdvancePlayhead(int num_samples) noexcept
     else
     {
         // 循环长度 = 最大片段结束位置（至少 16 拍），便于演示连续播放。
-        // 第 15 轮：加 1.0 拍下限——空工程/极短工程时 loop_length 为 0 会让
+        // 加 1.0 拍下限——空工程/极短工程时 loop_length 为 0 会让
         // fmod(x, 0) 产生 NaN，播放头变 NaN 后连按播放也永远没有声音。
         const double loop_length = juce::jmax (1.0, _loop_length_beats.load (std::memory_order_relaxed));
         if (_stop_at_end.load (std::memory_order_relaxed))
@@ -119,7 +118,7 @@ void AudioEngine::AdvancePlayhead(int num_samples) noexcept
             {
                 new_pos = loop_length;
                 StoreRenderPlayhead (new_pos);
-                // 第 18 轮（崩溃修复）：**音频线程绝不写模型**。
+                // （崩溃修复）：**音频线程绝不写模型**。
                 // 旧实现在这里调用 _model.SetPlaying(false)——那是 ValueTree 写入，
                 // 会在音频线程上同步触发全部 ValueTree 监听器（TransportBar 的
                 // Label/TextEditor 更新、AudioEngine::valueTreePropertyChanged 里的
@@ -144,14 +143,12 @@ void AudioEngine::AdvancePlayhead(int num_samples) noexcept
 }
 
 //==============================================================================
-// 第 81 轮：片段播放的回绕长度。
-//
+// 片段播放的回绕长度。
 // 用户两次提同一件事（"试听到最后一音符所在小节"→"仍旧没等到小节结尾再循环"）：
-// 第 79/80 轮只改了**试听**（StartAudition）那条路，而钢琴窗上的 ▶ 走的是
+// 之前只改了**试听**（StartAudition）那条路，而钢琴窗上的 ▶ 走的是
 // `PlaySegment` → `SetFocusClip`，回绕长度直接取 `clip.lengthBeats` ——
 // 而片段长度是"最后一个音符的结束位置"（钢琴窗的 UpdateClipLengthFromNotes），
 // 通常落在小节中间（例如 4.5 拍）。于是 ▶ 播到 4.5 就回绕，听感就是"没等到小节结尾"。
-//
 // 这里把两者统一：回绕点 = max(片段长度, 最后一个音符所在小节的末尾)。
 // pattern 片段仍按 pattern 循环长度（那是它的语义）。
 //==============================================================================
@@ -186,7 +183,7 @@ double AudioEngine::GetClipLoopLengthBeats (int clip_id) const
 }
 
 //==============================================================================
-// 焦点模式（第 8 轮）：Pattern/Segment 播放只播目标片段的内容。
+// 焦点模式：Pattern/Segment 播放只播目标片段的内容。
 // loop_start/loop_length：循环区间（播放头在区内回绕）。
 void AudioEngine::SetFocusClip (int clip_id, double loop_start, double loop_length,
                                 double playhead_beat)
@@ -196,9 +193,9 @@ void AudioEngine::SetFocusClip (int clip_id, double loop_start, double loop_leng
     _user_loop_start.store (loop_start);
     _user_loop_length.store (juce::jmax (0.25, loop_length));
     _focus_clip_id.store (clip_id);
-    _clip_loop_clip_id.store (0, std::memory_order_relaxed);   // 第 97 轮：切到单片段试听
+    _clip_loop_clip_id.store (0, std::memory_order_relaxed);   // 切到单片段试听
     _stop_at_end.store (false);
-    // 第 135 轮：默认仍从循环起点；调用方指定起播点时用它（见 PlaySegment）。
+    // 默认仍从循环起点；调用方指定起播点时用它（见 PlaySegment）。
     SetPlayheadBeats (playhead_beat >= 0.0 ? playhead_beat : loop_start);
     _model.SetPlaying (true);
 }
@@ -214,7 +211,7 @@ void AudioEngine::RefreshFocusLoopBounds (const juce::ValueTree& clip_tree)
         return;
 
     //==========================================================================
-    // 第 97 轮（用户第 6 项）：听全部 = kSong + 片段区间循环，此时 _focus_clip_id = 0，
+    // （用户第 6 项）：听全部 = kSong + 片段区间循环，此时 _focus_clip_id = 0，
     // 旧的 `changed_clip_id != _focus_clip_id` 会直接 return，于是"边播边改片段长度"
     // 循环点不会跟着走。这里单独认 _clip_loop_clip_id。
     //==========================================================================
@@ -233,7 +230,7 @@ void AudioEngine::RefreshFocusLoopBounds (const juce::ValueTree& clip_tree)
         return;
 
     const double start = (double) clip_tree.getProperty (kPropClipStartBeat, 0.0);
-    // 第 81 轮：Segment 用与 PlaySegment 同一个函数，避免"开始播时对、编辑一下又变回旧规则"。
+    // Segment 用与 PlaySegment 同一个函数，避免"开始播时对、编辑一下又变回旧规则"。
     // Pattern 模式仍然按 pattern 单位循环（那是它的语义，不能被小节扩展带跑）。
     const bool pattern_mode = (PlayMode) _play_mode.load (std::memory_order_relaxed)
                                   == PlayMode::kPattern
@@ -251,7 +248,7 @@ void AudioEngine::UpdateHostPlayHead (double block_start_beat) noexcept
 {
     const double bpm = _render_bpm.load (std::memory_order_relaxed);
     const bool playing = _render_playing.load (std::memory_order_relaxed);
-    // 第 19 轮：插件看到的循环信息也要包含常驻循环区间（标尺上的两个标记），
+    // 插件看到的循环信息也要包含常驻循环区间（标尺上的两个标记），
     // 否则"按小节同步 LFO/琶音"的插件在循环区间播放时会与宿主脱节。
     const bool user_loop = _user_loop_enabled.load (std::memory_order_relaxed);
     const bool region_loop = _loop_region_enabled.load (std::memory_order_acquire);
@@ -263,7 +260,7 @@ void AudioEngine::UpdateHostPlayHead (double block_start_beat) noexcept
                                 : _loop_region_end.load (std::memory_order_relaxed);
 
     //--------------------------------------------------------------------------
-    // 第 141 轮：时间戳 / 小节线 / 拍号都必须来自**同一份**速度地图。
+    // 时间戳 / 小节线 / 拍号都必须来自**同一份**速度地图。
     // 旧实现用 `block_start_beat / bpm * 60` 和 `floor(beat / beats_per_bar)`：
     // 有标记之后前者会把"前面所有按旧速度走过的时间"按当前速度重算（时间戳跳变），
     // 后者在拍号变化后把小节线算到错误位置（插件里的 LFO/琶音会错拍）。
@@ -298,7 +295,7 @@ void AudioEngine::UpdateHostPlayHead (double block_start_beat) noexcept
     const int64 time_in_samples = (int64) (time_in_seconds
                                            * _sample_rate.load (std::memory_order_relaxed));
 
-    // 第 16 轮 bug 修复：拍号必须一起写进播放头。此前 getPosition() 硬编码 4/4，
+    // bug 修复：拍号必须一起写进播放头。此前 getPosition() 硬编码 4/4，
     // 与这里按工程拍号算出的 last_bar_start 自相矛盾——非 4/4 工程里插件
     // （Vital 等按小节同步 LFO/琶音）拿到的小节线位置是错的。
     _mix_engine.SetTimeSignature (time_sig_num, time_sig_den);
@@ -333,18 +330,18 @@ void AudioEngine::PlaySegment (int track_id, int clip_id)
         return;
 
     const double start = (double) clip.getProperty (kPropClipStartBeat);
-    // 第 81 轮：回绕到"最后一个音符所在小节的末尾"（与试听同一套规则）。
+    // 回绕到"最后一个音符所在小节的末尾"（与试听同一套规则）。
     // 旧实现直接用 `lengthBeats`，而那个长度正好是"最后一个音符的结束位置"，
     // 于是 ▶ 播到 4.5 拍就回绕 —— 用户说的"仍旧没等到小节结尾"。
     const double length_beats = juce::jmax (0.25, GetClipLoopLengthBeats (clip_id));
     _play_mode.store ((int) PlayMode::kSegment, std::memory_order_relaxed);
 
     //==========================================================================
-    // 第 135 轮（用户："钢琴窗试听从窗内播放头的位置开始，而不是每次都从头开始"）：
+    // （用户："钢琴窗试听从窗内播放头的位置开始，而不是每次都从头开始"）：
     // SetFocusClip 原来无条件把播放头拉到片段起点，于是钢琴窗里把播放头拖到第 9 拍
     // 再按 ▶ 也是从 0 开始。现在：
-    //   · 播放头**已经在片段区间内** → 原地起播（用户看到的位置 = 听到的位置）；
-    //   · 不在区间内（刚打开窗、时间线停在别处）→ 仍从片段起点开始，不乱放。
+    // · 播放头**已经在片段区间内** → 原地起播（用户看到的位置 = 听到的位置）；
+    // · 不在区间内（刚打开窗、时间线停在别处）→ 仍从片段起点开始，不乱放。
     // 循环区间不变（仍是整段），只是起播点不同。
     //==========================================================================
     double from = start;
@@ -356,11 +353,9 @@ void AudioEngine::PlaySegment (int track_id, int clip_id)
 }
 
 //==============================================================================
-// 第 97 轮（用户第 6 项："钢琴窗开启听全部模式应该也遵循这个片段的循环"）
-//
+// （用户第 6 项："钢琴窗开启听全部模式应该也遵循这个片段的循环"）
 // 旧行为：听全部 -> PlaySong(true) -> _user_loop_enabled=false、focus=0，
 // 回绕按整曲 _loop_length_beats，于是编辑一个 4 拍片段时会把整首歌都放一遍。
-//
 // 新行为：**所有轨道都出声**（focus=0，MIDI/音频调度不过滤 clip_id），
 // 但回绕范围用当前片段的 [start, start+length)（_user_loop_* 仍开启）。
 // _stop_at_end=false 保证持续循环；_play_mode 保持 kSong 让时间线/UI 语义一致。
@@ -389,7 +384,7 @@ void AudioEngine::PlaySongWithClipLoop (int clip_id)
     _play_mode.store ((int) PlayMode::kSong, std::memory_order_relaxed);
 
     // 播放头仍在片段内就原地继续（第 7 项：关闭/开启听全部都不该跳回开头）；
-    // 已经跑出去了才回到片段起点，否则这一轮什么都听不到。
+    // 已经跑出去了才回到片段起点，否则这一次什么都听不到。
     const double ph = GetPlayheadBeats();
     SetPlayheadBeats ((ph >= start && ph < start + length) ? ph : start);
     _model.SetPlaying (true);
@@ -399,9 +394,9 @@ void AudioEngine::PlaySong (bool loop_whole_song)
 {
     _model.SetPlaying (false);
     _focus_clip_id.store (0);
-    _clip_loop_clip_id.store (0, std::memory_order_relaxed);   // 第 97 轮
+    _clip_loop_clip_id.store (0, std::memory_order_relaxed);
     _user_loop_enabled.store (false);
-    // 第 92 轮（用户："听全部应该还是保持循环"）：钢琴窗听全部 = 整曲循环。
+    // （用户："听全部应该还是保持循环"）：钢琴窗听全部 = 整曲循环。
     // 只清掉 focus/user_loop，保留常驻循环区间（用户自己框的区间优先）。
     if (loop_whole_song)
     {
@@ -414,7 +409,7 @@ void AudioEngine::PlaySong (bool loop_whole_song)
         _model.SetPlaying (true);
         return;
     }
-    // 第 19 轮（用户问题 9）：常驻循环区间存在时，"播完停在末尾"要关掉，
+    // （用户问题 9）：常驻循环区间存在时，"播完停在末尾"要关掉，
     // 否则循环区间的回绕与 Song 的停止语义互相打架。
     _stop_at_end.store (! _loop_region_enabled.load (std::memory_order_acquire));
     _play_mode.store ((int) PlayMode::kSong, std::memory_order_relaxed);
@@ -430,11 +425,11 @@ void AudioEngine::PlaySong (bool loop_whole_song)
     else
     {
         //==========================================================================
-        // 第 81 轮（用户："让音频片段也可以在中间开始播放"）：
+        // （用户："让音频片段也可以在中间开始播放"）：
         // 旧实现无条件 `SetPlayheadBeats(0)` —— 于是"在片段中间点一下 → 按空格"，
         // 播放头会跳回 0，永远只能从工程开头听。现在**从当前播放头开始播**：
-        //   · 播放头在内容范围内（0 <= pos < 内容末尾）→ 原地开始；
-        //   · 已经播完（停在末尾）或位置非法 → 回到 0（"再播一遍"）。
+        // · 播放头在内容范围内（0 <= pos < 内容末尾）→ 原地开始；
+        // · 已经播完（停在末尾）或位置非法 → 回到 0（"再播一遍"）。
         // 内容末尾用 `_loop_length_beats`（= 最大片段结束位置，至少 16 拍）。
         //==========================================================================
         const double content_end = juce::jmax (1.0, _loop_length_beats.load (std::memory_order_relaxed));
@@ -455,7 +450,7 @@ void AudioEngine::ClearFocusMode() noexcept
 }
 
 //==============================================================================
-// 循环区间（第 19 轮，用户问题 9）。
+// 循环区间（，用户问题 9）。
 void AudioEngine::SetLoopRegion (double start_beat, double end_beat) noexcept
 {
     double start = juce::jmax (0.0, juce::jmin (start_beat, end_beat));

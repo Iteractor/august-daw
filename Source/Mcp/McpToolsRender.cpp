@@ -177,10 +177,12 @@ void RegisterRenderTools (McpToolRegistry& registry)
                             const auto file = PrepareOutputFile (GetString (args, "path"), { ".mid" });
 
                             const auto notes = CollectProjectMidiNotes (model);
+                            const auto mpe_events = CollectProjectMpeEvents (model);
 
                             const auto error = WriteMidiFile (file, model.GetBpm(),
                                                               model.GetTimeSigNum(),
-                                                              model.GetTimeSigDen(), notes);
+                                                              model.GetTimeSigDen(), notes,
+                                                              mpe_events);
                             if (error.isNotEmpty())
                                 Fail ("export_failed", juce::String (u8"写 MIDI 失败：") + error);
 

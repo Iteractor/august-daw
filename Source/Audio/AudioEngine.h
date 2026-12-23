@@ -2,6 +2,7 @@
 
 #include <JuceHeader.h>
 #include "Model/ProjectModel.h"
+#include "Model/MpeData.h"
 #include "Mix/MixEngine.h"
 #include "AudioFilePreview.h"
 #include "AudioEngineLoudness.h"
@@ -11,12 +12,11 @@
 namespace august {
 
 //==============================================================================
-// 自动化曲线的"身份键"：`(节点 ID << 32) | 参数下标`（第 50 轮引入，第 52 轮改为
+// 自动化曲线的"身份键"：`(节点 ID << 32) | 参数下标`（引入，改为
 // 头文件内共享）。音频线程拿它跟"用户正在拖哪个参数"只比一个 int64 ——
 // 不加锁、不解析字符串、不访问模型，符合音频线程硬约束。
-//
 // ⚠️ 解包时必须 `(int) (key >> 32)`：写成 `(int) (juce::uint64) key >> 32`
-// 会因运算符优先级让 node 恒为 0（第 47 轮踩过同款）。
+// 会因运算符优先级让 node 恒为 0（踩过同款）。
 //==============================================================================
 inline juce::int64 PackNodeParamKey (MixNodeID node, int param_index) noexcept
 {
@@ -25,16 +25,16 @@ inline juce::int64 PackNodeParamKey (MixNodeID node, int param_index) noexcept
 
 //==============================================================================
 // 音频引擎：管理 AudioDeviceManager 与音频回调。
-// 第 3 轮起：全局混音图（MixEngine）是唯一播放路径——
-//   AudioIn 节点 = 轨道片段源（TrackSourceProcessor，播放头/快照注入），
-//   MidiIn 节点 = 轨道 MIDI 源（音符调度投递），
-//   PluginFX/PluginInstrument = VST3 或内置乐器，TrackAudioOut 内部 gain/pan。
+// 全局混音图（MixEngine）是唯一播放路径——
+// AudioIn 节点 = 轨道片段源（TrackSourceProcessor，播放头/快照注入），
+// MidiIn 节点 = 轨道 MIDI 源（音符调度投递），
+// PluginFX/PluginInstrument = VST3 或内置乐器，TrackAudioOut 内部 gain/pan。
 // 设备跟随系统：系统默认设备变化时自动切换。
 class AudioEngine final : private juce::AudioIODeviceCallback,
                           private juce::ValueTree::Listener,
                           private juce::ChangeListener,
                           private juce::MidiInputCallback,
-                          private juce::Timer    // 第 148 轮：BPM 跟随重伸缩的防抖定时器（消息线程）
+                          private juce::Timer    // BPM 跟随重伸缩的防抖定时器（消息线程）
 {
 public:
     AudioEngine(ProjectModel& model);
@@ -50,8 +50,7 @@ public:
     bool IsPlaying() const noexcept { return _playing; }
 
     // UI 线程调用：跳转播放头到指定拍（时间标尺点击）。
-    //
-    // 第 51 轮（用户报告"播放时跳转时间会导致 MIDI 音符没有正确的结束"）：
+    // （用户报告"播放时跳转时间会导致 MIDI 音符没有正确的结束"）：
     // 跳转必须顺带**请求一次"在响音符清场"**。原因：一个音符的 NoteOff 只在播放头
     // 走到它的结束拍时才发出；一旦跳到"结束点之前"（典型是往回跳），那个音就会一直
     // 挂到它**原来的**结束拍才收 —— 听感就是长鸣，而且跳过去那段该响的音符因为
@@ -67,7 +66,7 @@ public:
     // 供 TransportBar / UI 读取播放头（拍）。
     double GetPlayheadBeats() const noexcept { return _playhead_beats.load(); }
 
-    // 第 47 轮（用户要求"在插件里动一下推子就进最近队列"）：
+    // （用户要求"在插件里动一下推子就进最近队列"）：
     // 插件参数被改动（可能来自**音频线程**）时只往原子量里塞一个"最近被改的参数"，
     // 消息线程定时取走并登记进"最近更改"——回调里绝不碰模型/UI。
     void NotifyPluginParamEdited (MixNodeID node, int param_index) noexcept;
@@ -79,18 +78,18 @@ public:
     // 最近一次回调混音输出峰值（0 = 静音），供诊断测试使用。
     float GetLastMixPeak() const noexcept { return _last_mix_peak.load(); }
 
-    // 第 110 轮：加载工程后把引擎的渲染 BPM 对齐到模型（加载期属性监听早退，
+    // 加载工程后把引擎的渲染 BPM 对齐到模型（加载期属性监听早退，
     // 不调用它的话 SyncModelFromEngine 会把上一份工程的旧 BPM 写回模型）。
     void ResetRenderTempoFromModel();
 
-    // 第 110 轮：三频段能量（0..1，音频线程一次原子写）。供氛围灯选"看哪个频段"。
+    // 三频段能量（0..1，音频线程一次原子写）。供氛围灯选"看哪个频段"。
     float GetBandLevel (int band) const noexcept;
 
-    // 第 64 轮（MCP 单轨电平）：某条轨道**最近一块**的输出峰值（0 = 静音/无该轨）。
+    // （MCP 单轨电平）：某条轨道**最近一块**的输出峰值（0 = 静音/无该轨）。
     // 消息线程调用；数据由该轨的 TrackAudioOut 处理器在音频线程写入（一次原子 store）。
     float GetTrackPeak (int track_id) const noexcept { return _mix_engine.GetTrackPeak (track_id); }
 
-    // 第 94 轮（频谱按轨着色）：取某轨最近输出样本（单声道、按时间顺序）。
+    // （频谱按轨着色）：取某轨最近输出样本（单声道、按时间顺序）。
     int GetTrackWaveform (int track_id, float* dest, int num_samples) const noexcept
     {
         return _mix_engine.GetTrackWaveform (track_id, dest, num_samples);
@@ -108,13 +107,12 @@ public:
     void UnloadAllClips();
 
     //==========================================================================
-    // 第 54 轮（音频片段编辑器）：解码数据的读取/替换入口。
-    //
+    // （音频片段编辑器）：解码数据的读取/替换入口。
     // 【为什么必须"取副本 + 提交副本"】
-    //   `_decoded_clips` 里那份 buffer 会被快照（`shared_ptr`）共享给音频线程读。
-    //   编辑器要破坏式改样本，所以**绝不能原地改正在被播放的那一份** ——
-    //   流程固定为：GetDecodedClipBufferCopy() 拿到**自己的副本** → 在副本上做处理
-    //   → CommitDecodedClip() 换成新 buffer + 重建快照。
+    // `_decoded_clips` 里那份 buffer 会被快照（`shared_ptr`）共享给音频线程读。
+    // 编辑器要破坏式改样本，所以**绝不能原地改正在被播放的那一份** ——
+    // 流程固定为：GetDecodedClipBufferCopy() 拿到**自己的副本** → 在副本上做处理
+    // → CommitDecodedClip() 换成新 buffer + 重建快照。
     //==========================================================================
     std::shared_ptr<juce::AudioBuffer<float>> GetDecodedClipBufferCopy (int clip_id) const;
     // 采样率（没有该片段返回 0）。
@@ -124,19 +122,19 @@ public:
     bool CommitDecodedClip (int clip_id, std::shared_ptr<juce::AudioBuffer<float>> buffer);
 
     //==============================================================================
-    // 第 81 轮（用户："让在主轨道也显示音频轨道上音频片段的波形"）：
+    // （用户："让在主轨道也显示音频轨道上音频片段的波形"）：
     // 片段波形的**峰值包络**（约 2048 列，min/max 交错，值域 -1..1）。
     // 在解码 / 提交数据时就顺手算好并缓存 —— 时间线每帧只做一次查表，
     // 绝不会为了画波形去深拷贝整段音频（那是几十 MB 的记忆体拷贝）。
     // 没有解码数据（还没加载完）→ 返回 nullptr。
     // ★ 缺缓存时会**惰性补算一次**（锁外计算）—— 给"绕过 LoadAudioClip 直接塞缓冲"的
-    //   测试钩子兜底，避免它们画不出波形还以为波形功能坏了。
+    // 测试钩子兜底，避免它们画不出波形还以为波形功能坏了。
     std::shared_ptr<const std::vector<float>> GetClipPeaks (int clip_id);
     // 该片段解码缓冲的采样总数（0 = 没有数据）。时间线画波形时用来算"源位置"。
     double GetDecodedClipSampleLength (int clip_id) const noexcept;
 
     //==========================================================================
-    // 第 103 轮 d（用户："切割音频片段…切开后面和波形就有点对不上"）：
+    // d（用户："切割音频片段…切开后面和波形就有点对不上"）：
     // 切分出来的**新片段 id** 在引擎里没有任何解码数据（_decoded_clips 按 clip_id
     // 存），于是右半段既没波形也不出声。这里把源片段的解码缓冲/采样率/峰值包络
     // **共享**给新 id（shared_ptr，不复制采样），再重建一次快照。
@@ -152,7 +150,7 @@ public:
 
     // 节点级插件管理（节点图编辑器用）：把 VST3 插件加载到指定插件节点（FX/乐器）。
     juce::String LoadPluginToNode (int track_id, MixNodeID node_id, const juce::File& plugin_file);
-    // 第 78 轮（用户报"换一个带第二输入的插件试试"，结果装上去的不是那个插件）：
+    // （用户报"换一个带第二输入的插件试试"，结果装上去的不是那个插件）：
     // 一个 .vst3 包里可能有**几百个**插件（lsp-plugins 是 198 个），
     // 以前只按文件路径加载，取的是包里**第一个**类型 —— 用户在插件库里点的是
     // "Sidechain Compressor Stereo"，装进去的却是 "A/B Tester x2 Mono"，
@@ -160,7 +158,7 @@ public:
     // 带名字的这两个重载按**名字**在包里挑（找不到才退回第一个）。
     juce::String LoadPluginToNode (int track_id, MixNodeID node_id, const juce::File& plugin_file,
                                    const juce::String& preferred_plugin_name);
-    // 第 22 轮（用户要求"直接把 .vst3 拖进节点图"）：判断该插件文件是乐器还是效果器，
+    // （用户要求"直接把 .vst3 拖进节点图"）：判断该插件文件是乐器还是效果器，
     // 由它决定新建节点的类型。判据与 LoadPluginToNode 用的是同一个 VST3 格式实例，
     // 因此不会出现"拖进来建错节点类型导致加载失败"。
     // 扫描不出描述时按效果器处理（FX 节点对输入/输出的校验更宽松）。
@@ -171,14 +169,14 @@ public:
     // 卸载节点插件：乐器节点恢复内置乐器；效果器节点被移除。
     void UnloadPluginFromNode (int track_id, MixNodeID node_id);
 
-    // 第 139 轮（用户："尝试『重新载入插件状态』只会把插件变成 August Instrument"）：
+    // （用户："尝试『重新载入插件状态』只会把插件变成 August Instrument"）：
     // 把工程里保存的音色**重新灌进当前已有的插件实例**，不卸载、不重建节点。
     // 旧实现走 `UnloadPluginFromNode` —— 那个函数对乐器节点的语义就是"恢复内置乐器"，
     // 于是点一次重载 = 插件被换成 August Instrument，工程里的音色彻底丢掉。
     // 返回空串 = 成功；否则是给用户看的一句话原因。
     juce::String ReloadPluginStateForNode (int track_id, MixNodeID node_id);
 
-    // 第 161 轮（P0-4）：清除"实例化卡死"的拉黑记录（节点右键里的"允许重新尝试加载"）。
+    // （P0-4）：清除"实例化卡死"的拉黑记录（节点右键里的"允许重新尝试加载"）。
     // 只动设置里的跳过名单，不碰模型；调完由调用方 SyncTrackToMixGraph 真正重试。
     bool ClearPluginCreateSkip (const juce::String& name, int uid);
 
@@ -186,18 +184,18 @@ public:
     void TriggerTestNote (int track_id, int note_number, float velocity);
     void StopTestNote (int track_id);
 
-    // 第 176 轮（节点图调参提示）：某轨当前是否可听（未被静音/未被其他轨独奏排除）。
+    // （节点图调参提示）：某轨当前是否可听（未被静音/未被其他轨独奏排除）。
     bool IsTrackCurrentlyAudible (int track_id) const noexcept;
 
     // 预览音符（钢琴窗放置音符时试听）：不依赖播放状态，松开即停。
-    // 第 126 轮（用户："在鼓机上放置音符也要有试听"）：
+    // （用户："在鼓机上放置音符也要有试听"）：
     // 直接播一次该片段的**解码缓冲**（不做文件 I/O、不重新解码）。音频鼓机没有
     // 乐器可收 MIDI，只能走这条路；MIDI 鼓机仍用 PreviewNoteOn。
     void PreviewDrumCell (int clip_id);
 
     void PreviewNoteOn (int track_id, int note_number, float velocity);
     void PreviewNoteOff (int track_id, int note_number);
-    // 第 140 轮（用户："有的插件死活找不到，它明明就在那里"）：
+    // （用户："有的插件死活找不到，它明明就在那里"）：
     // 预览音一次性全收（窗口最小化 / 退到后台时调用）。
     void ReleaseAllPreviewNotes();
 
@@ -207,10 +205,10 @@ public:
         const MixNodePluginInfo& info, juce::String& error);
 
     //==============================================================================
-    // 播放模式（第 7 轮）：窗口播放按钮按当前模式启动播放。
-    //   Pattern：只循环播放当前选中的那一个 Pattern（专注创作单个 loop）；
-    //   Song：按播放列表顺序从头到尾播放整首歌曲（播完停止）；
-    //   Segment：只循环预览某个片段（钢琴窗内的音符/音频）。
+    // 播放模式：窗口播放按钮按当前模式启动播放。
+    // Pattern：只循环播放当前选中的那一个 Pattern（专注创作单个 loop）；
+    // Song：按播放列表顺序从头到尾播放整首歌曲（播完停止）；
+    // Segment：只循环预览某个片段（钢琴窗内的音符/音频）。
     enum class PlayMode : int
     {
         kPattern = 0,
@@ -220,11 +218,11 @@ public:
 
     void SetPlayMode (PlayMode mode) noexcept { _play_mode.store ((int) mode); }
     PlayMode GetPlayMode() const noexcept { return (PlayMode) _play_mode.load(); }
-    // 第 92 轮（探针用）："听全部"要求整曲循环 —— 断言 _stop_at_end 为 false。
+    // （探针用）："听全部"要求整曲循环 —— 断言 _stop_at_end 为 false。
     bool TestIsStopAtEnd() const noexcept { return _stop_at_end.load (std::memory_order_relaxed); }
-    // 第 99 轮（频谱过滤用）：该轨输出是否最终汇入 master bus（含组轨）。
+    // （频谱过滤用）：该轨输出是否最终汇入 master bus（含组轨）。
     bool DoesTrackReachMasterBus (int track_id) const { return _mix_engine.IsTrackReachingMasterBus (track_id); }
-    // 第 97 轮探针用：听全部的"片段循环"范围与 focus 状态。
+    // 探针用：听全部的"片段循环"范围与 focus 状态。
     bool TestIsUserLoopEnabled() const noexcept
     { return _user_loop_enabled.load (std::memory_order_relaxed); }
     double TestGetUserLoopStart() const noexcept
@@ -236,7 +234,7 @@ public:
     int TestGetClipLoopClipId() const noexcept
     { return _clip_loop_clip_id.load (std::memory_order_relaxed); }
     bool TestIsPlayingNow() const noexcept { return _playing.load (std::memory_order_relaxed); }
-    // 第 141 轮探针：本块真正生效的速度（标记 / 自动化 / 0 拍 三者合流后的结果）。
+    // 探针：本块真正生效的速度（标记 / 自动化 / 0 拍 三者合流后的结果）。
     double TestGetBlockTempoBpm() const noexcept
     {
         return _render_bpm.load (std::memory_order_relaxed);
@@ -246,28 +244,26 @@ public:
     // 播放中再次调用等同停止（toggle 语义由调用方组合 IsPlaying 处理）。
     void PlayPattern (int track_id, int clip_id);
     void PlaySegment (int track_id, int clip_id);
-    // 第 92 轮：`loop_whole_song` = 钢琴窗"听全部"用 —— 整曲循环播放
+    // `loop_whole_song` = 钢琴窗"听全部"用 —— 整曲循环播放
     //（默认 false 时保持原语义：播到末尾停，除非有循环区间）。
     void PlaySong (bool loop_whole_song = false);
-    // 第 97 轮（用户第 6 项）：钢琴窗「听全部」—— 所有轨道都出声，但回绕范围
+    // （用户第 6 项）：钢琴窗「听全部」—— 所有轨道都出声，但回绕范围
     // 仍是当前编辑的那个片段（focus=0 不过滤轨道，_user_loop_* 走片段长度）。
     void PlaySongWithClipLoop (int clip_id);
     // 清除焦点模式（Pattern/Segment 的循环区与焦点片段；主界面空格 = 整曲语义用）。
     void ClearFocusMode() noexcept;
 
     //==========================================================================
-    // 循环区间（第 19 轮，用户问题 9）：时间线标尺上拖出的两个标记（循环头/循环尾）。
-    //
+    // 循环区间（，用户问题 9）：时间线标尺上拖出的两个标记（循环头/循环尾）。
     // 与 Pattern/Segment 的"焦点循环"是**两套东西**，刻意分开：
-    //   - 焦点循环（_user_loop_*）：由 PlayPattern/PlaySegment 隐式产生，
-    //     只播一个片段的内容，停止播放即清除；
-    //   - 循环区间（本组 API）：编曲期的常驻循环，跨轨道、按整曲语义播放，
-    //     只有用户显式清除才消失，且**停止/重新开始播放后依然有效**。
-    //
+    // - 焦点循环（_user_loop_*）：由 PlayPattern/PlaySegment 隐式产生，
+    // 只播一个片段的内容，停止播放即清除；
+    // - 循环区间（本组 API）：编曲期的常驻循环，跨轨道、按整曲语义播放，
+    // 只有用户显式清除才消失，且**停止/重新开始播放后依然有效**。
     // 语义约定：
-    //   - 两个标记重合（start == end）或未设置 = 全曲播放（不循环）；
-    //   - 播放头不在区间内时，按播放键会先跳到循环头；
-    //   - 区间内播放到达循环尾即回绕到循环头（不会触发 Song 的"播完停止"）。
+    // - 两个标记重合（start == end）或未设置 = 全曲播放（不循环）；
+    // - 播放头不在区间内时，按播放键会先跳到循环头；
+    // - 区间内播放到达循环尾即回绕到循环头（不会触发 Song 的"播完停止"）。
     void SetLoopRegion (double start_beat, double end_beat) noexcept;
     void ClearLoopRegion() noexcept;
     bool IsLoopRegionEnabled() const noexcept
@@ -289,7 +285,7 @@ public:
     double GuessBarLengthBeats() const noexcept;
 
     //==============================================================================
-    // 试听（第 4 轮）：只播放目前打开的片段（pattern / 钢琴窗空格触发）。
+    // 试听：只播放目前打开的片段（pattern / 钢琴窗空格触发）。
     // 全局同一时刻只允许一个试听；开始新试听会替换旧的。
     void StartAudition (int track_id, int clip_id);
     void StopAudition();
@@ -300,42 +296,39 @@ public:
     int GetAuditionClipId() const noexcept { return _audition_clip_id.load(); }
 
     //==============================================================================
-    // 第 71 轮（用户："给文件加上搜索和试听功能（点击一个文件自动播放）"）：
+    // （用户："给文件加上搜索和试听功能（点击一个文件自动播放）"）：
     // **文件浏览器试听**。与上面的"片段试听"是两条独立通道：
-    //   · 片段试听 = 走工程图（轨道乐器/FX）；
-    //   · 文件试听 = 直接解码进内存、叠加到主输出（不碰模型、不碰走带）。
+    // · 片段试听 = 走工程图（轨道乐器/FX）；
+    // · 文件试听 = 直接解码进内存、叠加到主输出（不碰模型、不碰走带）。
     // 消息线程 Start/Stop，音频线程只读（见 AudioFilePreview）。
     AudioFilePreview& GetFilePreview() noexcept { return _file_preview; }
 
     // 把当前各插件实例的最新参数状态捕获到模型（保存工程前调用）。
     void CapturePluginStatesToModel();
 
-    // 第 18 轮（崩溃修复）：把引擎的播放头/播放状态**在消息线程**同步回模型。
+    // （崩溃修复）：把引擎的播放头/播放状态**在消息线程**同步回模型。
     // 音频线程只写原子量；由 MainComponent 的 UI 定时器以 ~60Hz 调用本函数。
     // 这样 ProjectModel 的 ValueTree 永远只被消息线程写——这是修掉
     // "播放中做任何编辑都崩溃"的关键约定（见本文件内注释）。
     void SyncModelFromEngine();
 
     //==========================================================================
-    // 第 20 轮（用户问题 6）：**资源重操作后"失去所有声音"的自愈**。
-    //
+    // （用户问题 6）：**资源重操作后"失去所有声音"的自愈**。
     // 现象：加载大工程、在 SF2 采样器里加载 2G 音色库并频繁切换音色、在较大工程里
     // 大量连续操作之后，表象上是"整机突然没声音了"——界面还在动、播放头还在走，
     // 但输出恒为静音。
-    //
     // 根因是**音频路径被打死**的两类情况（都与"重操作"直接相关）：
-    //   ① 音频回调在重操作期间超时/被打断，音频设备（WASAPI 共享模式尤其明显）
-    //      直接停止回调——此后播放头不再推进、图不再渲染，听起来就是"全哑了"。
-    //      旧实现只在 audioDeviceError/系统默认设备变化时才重开设备，
-    //      "设备自己停了但没报错"这条路径**没有任何人管**；
-    //   ② 某个第三方插件在回调里崩溃，SEH 兜底把那一块静音（宿主不死），
-    //      但处理器内部状态已经坏了 —— 之后每块继续崩溃 = 持续性静音。
-    //      旧实现对此只有计数，没有任何恢复动作。
-    //
+    // ① 音频回调在重操作期间超时/被打断，音频设备（WASAPI 共享模式尤其明显）
+    // 直接停止回调——此后播放头不再推进、图不再渲染，听起来就是"全哑了"。
+    // 旧实现只在 audioDeviceError/系统默认设备变化时才重开设备，
+    // "设备自己停了但没报错"这条路径**没有任何人管**；
+    // ② 某个第三方插件在回调里崩溃，SEH 兜底把那一块静音（宿主不死），
+    // 但处理器内部状态已经坏了 —— 之后每块继续崩溃 = 持续性静音。
+    // 旧实现对此只有计数，没有任何恢复动作。
     // 本函数由消息线程（MainComponent 的 60Hz 定时器）周期调用，做两件事：
-    //   · 回调看门狗：设备处于打开状态却在播放时长时间没有任何回调 → 重开设备；
-    //   · 静音看门狗：播放头持续前进 + 输出持续静音 + 有可发声音符
-    //     → 重建整张混音图、复位全部音频线程状态，并按需重开设备。
+    // · 回调看门狗：设备处于打开状态却在播放时长时间没有任何回调 → 重开设备；
+    // · 静音看门狗：播放头持续前进 + 输出持续静音 + 有可发声音符
+    // → 重建整张混音图、复位全部音频线程状态，并按需重开设备。
     // 恢复动作只在**消息线程**执行，绝不在音频线程做图操作。
     void PollAudioHealth();
 
@@ -361,7 +354,7 @@ public:
     // 离线渲染整个工程（循环区间一遍）到音频文件，按扩展名选择格式。
     // 返回空字符串表示成功，否则为错误信息。支持 wav/ogg；mp3 需额外编码器。
     juce::String RenderProjectToFile (const juce::File& file);
-    // 第 162 轮（用户 #12）：把下一次离线渲染限制在
+    // （用户 #12）：把下一次离线渲染限制在
     // [start, end) 拍范围（用于"渲染到新轨" / bounce）。
     // end <= start 或 start < 0 = 关闭（恢复整曲渲染）。
     void SetRenderRangeBeats (double start, double end) noexcept;
@@ -371,13 +364,12 @@ public:
     }
 
     //==========================================================================
-    // 导出统计（第 23 轮）：把"导出到底发生了什么"变成用户能直接读到的数字。
-    //
+    // 导出统计：把"导出到底发生了什么"变成用户能直接读到的数字。
     // 起因：用户多次反馈"导出的 WAV 是刺耳噪声"，而只有拿到文件才能分析。
     // 现在每次导出都会把整段的峰值 / RMS / 削顶比例 / 直流 / MIDI 事件数记下来，
     // ① 写进 mix_engine.log（`export summary:` 行，便于事后定位）；
     // ② 由 MainComponent 在导出完成的对话框里直接显示，用户一眼就能看出
-    //    "是过载了还是没声" —— 不必再靠听感描述猜。
+    // "是过载了还是没声" —— 不必再靠听感描述猜。
     struct ExportStats
     {
         bool valid = false;             // 本次导出是否跑过（false = 无数据）
@@ -389,10 +381,10 @@ public:
         int64 total_samples = 0;
         int64 midi_events = 0;          // 投递给插件的 MIDI 事件总数
         int sanitized_samples = 0;      // 被 NaN/Inf 净化掉的样本数
-        // 第 146 轮：导出成品的响度指标（导出收尾时从写出的文件测一遍）。
+        // 导出成品的响度指标（导出收尾时从写出的文件测一遍）。
         // valid=false 表示格式不支持回读（如本构建的 MP3）或测量失败。
         LoudnessResult loudness;
-        // 第 174 轮：本次导出是否真的做了响度线性增益重写；以及实际施加的增益。
+        // 本次导出是否真的做了响度线性增益重写；以及实际施加的增益。
         // 界面只能按这两个值如实描述（不再因为"勾了开关"就写"已按 -14 LUFS"）。
         bool loudness_normalized = false;
         double loudness_gain_db = 0.0;
@@ -402,18 +394,18 @@ public:
     // 导出后是否"疑似严重问题"（供 UI 决定是否弹警告）。
     // 判据：削顶比例 > 1%，或 |直流| > 0.02，或整段峰值低于 -60dB（差不多是静音）。
     static bool ExportStatsLookBroken (const ExportStats& stats) noexcept;
-    // 第 174 轮（测评报告 6.3）：真峰值越过 -0.1 dBTP 红线（母带安全提示，独立于"严重问题"）。
+    // （测评报告 6.3）：真峰值越过 -0.1 dBTP 红线（母带安全提示，独立于"严重问题"）。
     static bool ExportStatsHasMasterRedline (const ExportStats& stats) noexcept;
 
     //==========================================================================
-    // 第 146 轮（批次 2 · 交付管线）：分轨导出 / 响度标准化 / 冻结。
+    // （批次 2 · 交付管线）：分轨导出 / 响度标准化 / 冻结。
     //==========================================================================
 
     // 导出前设置"响度标准化目标"。0 = 关闭（默认）；非 0 时（流媒体目标通常是
     // **负数**，如 -14 LUFS）RenderProjectToFile 写完盘会回读整段、按差值做
     // **线性增益**重写（不做限幅，真峰值撞上限时以真峰值为准），并把最终
     // LUFS / 真峰值 / LRA 写进 ExportStats::loudness。
-    // 第 174 轮：修掉旧条件写 `> 0` 导致 -14 这种负目标永远不生效（测评报告 6.2）。
+    // 修掉旧条件写 `> 0` 导致 -14 这种负目标永远不生效（测评报告 6.2）。
     void SetExportLoudnessTarget (double target_lufs) noexcept
     {
         _export_loudness_target.store (std::isfinite (target_lufs) ? target_lufs : 0.0,
@@ -441,12 +433,12 @@ public:
 
     //--------------------------------------------------------------------------
     // 冻结（第一版语义，保守）：
-    //   · 把该轨（乐器 + 插入效果，**推子前**）离线渲染成
-    //     `<freeze_folder>/track_<id>_<bpm>_<sr>.wav`；
-    //   · 轨道属性记 frozen / freeze_path / freeze_bpm / freeze_sr / freeze_hash
-    //     （hash 对"节点图 + 插件 + 参数"取指纹，用于判断冻结后是否改过东西）；
-    //   · 播放时该轨图内片段源置空、MIDI 不调度，改为直接播冻结 WAV
-    //     （推子/声像/静音独奏仍生效；组路由/发送不参与 —— 见 .cpp 说明）。
+    // · 把该轨（乐器 + 插入效果，**推子前**）离线渲染成
+    // `<freeze_folder>/track_<id>_<bpm>_<sr>.wav`；
+    // · 轨道属性记 frozen / freeze_path / freeze_bpm / freeze_sr / freeze_hash
+    // （hash 对"节点图 + 插件 + 参数"取指纹，用于判断冻结后是否改过东西）；
+    // · 播放时该轨图内片段源置空、MIDI 不调度，改为直接播冻结 WAV
+    // （推子/声像/静音独奏仍生效；组路由/发送不参与 —— 见 .cpp 说明）。
     //--------------------------------------------------------------------------
     juce::String FreezeTrack (int track_id, const juce::File& freeze_folder);
     juce::String UnfreezeTrack (int track_id);
@@ -474,12 +466,12 @@ public:
 
     //==============================================================================
     // 工程加载辅助（UI 线程调用）：
-    // ReloadAudioClipsFromModel 从模型重新解码所有音频片段（含 pattern 嵌套片段，第 9 轮）；
+    // ReloadAudioClipsFromModel 从模型重新解码所有音频片段（含 pattern 嵌套片段，）；
     // ReloadPluginsFromModel 按模型插件信息重建乐器轨插件并恢复状态（失败保留轨道并警告）。
     void ClearLoadWarnings() noexcept { _load_warnings.clear(); }
     juce::StringArray GetLoadWarnings() const noexcept { return _load_warnings; }
 
-    // 第 139 轮（用户："在未能成功加载的音频片段右上角标红色感叹号"）：
+    // （用户："在未能成功加载的音频片段右上角标红色感叹号"）：
     // 解码失败的音频片段 id 清单。时间线上给这些片段画红色感叹号 ——
     // 否则用户只看到一段空白波形，不知道是文件丢了还是还没解码。
     bool IsAudioClipFailedToLoad (int clip_id) const noexcept
@@ -488,8 +480,7 @@ public:
     }
 
     //==========================================================================
-    // 第 138 轮：进入"实例化某个插件 / 恢复它的状态"之前回调一次。
-    //
+    // 进入"实例化某个插件 / 恢复它的状态"之前回调一次。
     // 这两个都是**不可打断的同步调用**，第三方插件可以永远不返回（实测
     // DSK SFz player 的 setStateInformation 就是，200 秒都没回来）。消息线程
     // 一旦进去，界面就冻在最后一帧 —— 唯一能做的是**进去之前**把插件名画到
@@ -500,30 +491,30 @@ public:
     {
         _plugin_load_detail_hook = std::move (hook);
     }
-    // 第 138 轮：安全模式（用户在上次卡死后选"本次不恢复任何插件音色"）。
+    // 安全模式（用户在上次卡死后选"本次不恢复任何插件音色"）。
     // 打开工程前设 true，加载结束由调用方复位。
     void SetSkipAllPluginStateRestore (bool skip) noexcept { _skip_all_plugin_state = skip; }
-    // 第 137 轮（用户："给可能花长时间的打开工程加上真加载界面"）：
+    // （用户："给可能花长时间的打开工程加上真加载界面"）：
     // 解码也要报进度 —— 大工程里几十个音频片段一次性解码，界面会卡在 40% 一动不动，
     // 用户只能猜是不是死了。回调按**有文件路径的音频片段**计，消息线程执行；
     // 调用方可在回调里刷新遮罩并泵消息。
     void ReloadAudioClipsFromModel (std::function<void (int done, int total, const juce::String& label)> on_progress = {});
-    // 第 87 轮：带进度回调的重载（加载大工程时给界面报"正在恢复插件 3/12"）。
+    // 带进度回调的重载（加载大工程时给界面报"正在恢复插件 3/12"）。
     // 回调在**消息线程**执行；实现里会在每条轨道之间调用一次，调用方可借此刷新 UI。
     void ReloadPluginsFromModel (std::function<void (int done, int total, const juce::String& label)> on_progress = {});
-    // 第 88 轮：插件恢复的 SEH 包装与"真正的实现"（见 .cpp 说明）。
+    // 插件恢复的 SEH 包装与"真正的实现"（见 .cpp 说明）。
     juce::String RestorePluginToTrackImpl (int track_id);
     juce::String _last_restore_error;
     // 加载完成后重建播放快照（Bug：纯 MIDI 工程加载后无音频片段解码，
     // 快照从未重建——音符静音。ReloadPluginsFromModel 末尾自动调用）。
     void RefreshPlaybackStateAfterLoad();
-    // 第 147 轮：模型 HasUserLoopRegion → SetLoopRegion(start,end)；否则 ClearLoopRegion。
+    // 模型 HasUserLoopRegion → SetLoopRegion(start,end)；否则 ClearLoopRegion。
     // 只写原子量，消息线程调用；模型是用户选区的唯一事实来源，本函数是唯一写入方。
     void SyncUserLoopRegionFromModel() noexcept;
     // 工程加载期间抑制 valueTree 触发的引擎同步（Bug #9 加载顺序：先反序列化全部
     // 轨道与组，再重建连线矩阵，最后恢复发送量缓存；期间不允许增量同步破坏顺序）。
     // MainComponent 在 LoadFromFile 前后置位/复位。
-    // 第 147 轮：复位（loading=false）时顺带把模型的用户循环选区同步进引擎 ——
+    // 复位（loading=false）时顺带把模型的用户循环选区同步进引擎 ——
     // 加载期间 valueTreePropertyChanged 对根属性早退，选区必须在收尾时补一次。
     void SetModelLoading (bool loading) noexcept
     {
@@ -535,11 +526,10 @@ public:
     // 插件加载失败回调（UI 提示"插件丢失"用）。
     std::function<void (int track_id, const juce::String& error)> OnPluginLoadError;
 
-    // 第 117 轮（用户："去除所有 VST2 相关内容"）：宿主只支持 VST3。
+    // （用户："去除所有 VST2 相关内容"）：宿主只支持 VST3。
 
     //==========================================================================
-    // 第 50 轮：插件文件的格式无关查找（第 117 轮起只剩 VST3）。
-    //
+    // 插件文件的格式无关查找（只剩 VST3）。
     // 以前所有加载路径都硬绑 VST3 实例（`getFormat(_plugin_format_vst3_index)`），
     // 于是 .dll 的 VST2 插件根本扫不出描述。现在改成：按文件在所有已注册格式里
     // 试（VST3 优先，其次 VST2，最后兜底遍历），谁扫出描述就用谁。
@@ -552,8 +542,7 @@ public:
     juce::AudioPluginFormat* FindPluginFormatByName (const juce::String& format_name) const;
 
     //==========================================================================
-    // 第 51 轮：**节点参数的可绑定抽象**（轨道头旋钮 + MIDI 映射行共用一套）。
-    //
+    // **节点参数的可绑定抽象**（轨道头旋钮 + MIDI 映射行共用一套）。
     // 以前"列出某轨可绑的参数"这段逻辑只写在 MainComponent 的一个 lambda 里，
     // 只有轨道头旋钮能用；MIDI 映射行想做同样的事就得再抄一遍。抽到引擎后两处共用，
     // 值域统一**归一化 0..1**（与自动化 `plugin:` 曲线同量纲）。
@@ -573,19 +562,17 @@ public:
     bool SetNodeParamNormalized (int node_id, int param_index, double value01);
 
     //==========================================================================
-    // 第 51 轮（用户要求）：MIDI 映射行的"检测最近改变"——
+    // （用户要求）：MIDI 映射行的"检测最近改变"——
     // 最近被推动过的控制器列表（去重、最近在前、最多 8 条）。消息线程读。
     //==========================================================================
     struct RecentMidiControl { int channel = 0; int cc = 0; int value = 0; };
     juce::Array<RecentMidiControl> GetRecentMidiControls() const;
 
     //==========================================================================
-    // 第 50 轮（用户要求"写入控制点时手动不应该被控制"）：**自动化遮挡（override）**。
-    //
+    // （用户要求"写入控制点时手动不应该被控制"）：**自动化遮挡（override）**。
     // 场景：开着「● 写自动化」录制时手在拧旋钮，而自动化回放每一块都会把曲线值写回
     // 同一个参数 —— 手刚拧过去就被曲线拽回来（旋钮视觉上也在跳），根本拧不动。
     // DAW 的标准做法（Touch 模式）就是：**手摸着的那个控件，自动化让位**。
-    //
     // 实现：消息线程把"当前被手动操作的自动化目标"解析成一个 int64 身份键存进原子量；
     // 音频线程 ApplyAutomationForBlock 里只比 `snap.key == override_key` 就跳过 ——
     // 不加锁、不解析字符串、不碰模型，符合音频线程硬约束。
@@ -596,11 +583,10 @@ public:
     void ClearAutomationOverride() noexcept { _automation_override_key.store (0, std::memory_order_relaxed); }
 
     //==========================================================================
-    // 第 56 轮（用户要求"录制自动化时应该**不设置参数**"）：
+    // （用户要求"录制自动化时应该**不设置参数**"）：
     // 「● 写自动化」打开期间，**所有自动化曲线都不再写参数** ——
     // 录制时参数只由手决定，自动化只负责"被记录"。
     // 关掉写自动化即恢复普通回放（Read 模式）。
-    //
     // 为什么不再依赖"遮挡"：遮挡要能识别"用户正在手动操作"（旋钮拖动 / 插件手势），
     // 漏判一次（不支持手势的插件、拖动间隙）曲线就会在下一块把值拽回去 ——
     // 用户感受到的就是"还是被硬控"。录制期间直接不应用，语义干脆且不漏。
@@ -615,10 +601,10 @@ public:
     }
 
     //==========================================================================
-    // 第 52 轮（用户反馈"录制自动化时旋钮一直被自动化片段控制"）：
-    // 第 50 轮的遮挡**只接了轨道头旋钮**。但用户实际拧的是
-    //   ① **节点图里的参数旋钮**（插件参数都在那儿）；
-    //   ② **插件自己界面里的旋钮**（VST3 原生编辑器）。
+    // （用户反馈"录制自动化时旋钮一直被自动化片段控制"）：
+    // 的遮挡**只接了轨道头旋钮**。但用户实际拧的是
+    // ① **节点图里的参数旋钮**（插件参数都在那儿）；
+    // ② **插件自己界面里的旋钮**（VST3 原生编辑器）。
     // 这两个面既没遮挡、也没有录制 —— 于是"手动永远输给自动化"。
     // 现在统一：只要知道 (节点 ID, 参数下标) 就能遮挡（与 ApplyAutomationForBlock
     // 的 snap.key 同一套打包），不必再拼目标串。
@@ -645,7 +631,7 @@ public:
     }
 
     //==============================================================================
-    // 全局混音图（第 1 轮起）：驱动所有轨道路由与播放的全局 AudioProcessorGraph。
+    // 全局混音图：驱动所有轨道路由与播放的全局 AudioProcessorGraph。
     MixEngine& GetMixEngine() noexcept { return _mix_engine; }
     const MixEngine& GetMixEngine() const noexcept { return _mix_engine; }
 
@@ -662,20 +648,20 @@ public:
     int GetTrackOfNode (MixNodeID node_id) const noexcept { return FindTrackOfNode (node_id); }
 
     //==========================================================================
-    // 调度器接口（第 15 轮）：音频回调使用，同时供回归测试直接驱动
+    // 调度器接口：音频回调使用，同时供回归测试直接驱动
     // （PlaybackTest 需要在不依赖音频设备的情况下检查单块 MIDI 事件序列）。
     // 从模型重建播放快照（仅 UI 线程调用）：片段源数据（稳定地址）、音符快照、可听性。
     void RebuildPlaybackSnapshot();
-    // 第 112 轮：宏当前值（0..1）。UI 只读；无该宏返回 -1。
+    // 宏当前值（0..1）。UI 只读；无该宏返回 -1。
     double GetMacroValue (int macro_id) const noexcept;
     int GetMacroCount() const noexcept { return _macro_program.count; }
-    // 第 98 轮：把变速片段的 buffer 换成 WSOLA 伸缩后的版本。
+    // 把变速片段的 buffer 换成 WSOLA 伸缩后的版本。
     void ApplyStretchToSnapshots();
     bool ApplyStretchToClipData (TrackClipPlaybackData& data);
-    // 第 148 轮：音频片段跟随工程 BPM（warp 第一步）。
+    // 音频片段跟随工程 BPM（warp 第一步）。
     // 有效伸缩率 = 手动倍率 × (工程 BPM / 导入时 BPM)；读取全部容错，
     // 超出 WSOLA 量程（0.25~4x）时夹住并记一次日志（见 AudioEngineSnapshot.cpp）。
-    // 第 166 轮：`base_beat` = 用于查"基准 BPM / 自动化起点"的**绝对拍**。
+    // `base_beat` = 用于查"基准 BPM / 自动化起点"的**绝对拍**。
     // pattern 内嵌套片段的 startBeat 是 pattern 内的相对拍，拿它去查工程速度曲线
     // 是错的（pattern 摆在第 40 小节时仍在按第 0 小节的速度算），所以展平路径
     // 要把父片段起点的绝对拍传进来；主树片段不传（-1 = 用自己属性里的拍）。
@@ -686,13 +672,13 @@ public:
     // 末尾 ApplyStretchToSnapshots 复用 WSOLA 缓存，只有比率变了的片段付伸缩成本）。
     // BPM 自动化走 SetRenderBpm 原子量路径，绝不进入这里（不会逐拍重伸缩）。
     void MarkTempoFollowStretchDirty();
-    // 第 150 轮：none 片段 s = v x t —— 根 BPM 变化时按秒长刷新长度
+    // none 片段 s = v x t —— 根 BPM 变化时按秒长刷新长度
     //（音头 startBeat 不动）。未解码的片段跳过，绝不猜。
     void RefreshUnstretchedClipLengths();
     void timerCallback() override;
     // 按块把片段音符调度（NoteOn/Off）投递到对应轨道 MIDI 源。
     void ScheduleMidiForBlock (double block_start_beat, double block_end_beat,
-                               int num_samples) noexcept;
+                               int num_samples, bool no_loop_wrap = false) noexcept;
     // 单轨单块的音符事件构造。返回的事件已按 (采样偏移, 插入顺序) 稳定排序，
     // 且同音高"前一个音符的 NoteOff"保证排在"后一个音符的 NoteOn"之前
     // （紧贴的同音高音符不会互相抵消）。内部取 _snapshot_lock（短锁，只读快照）。
@@ -700,7 +686,9 @@ public:
     juce::MidiBuffer BuildTrackMidiForBlock (int track_id, double block_start_beat,
                                              double block_end_beat, int num_samples,
                                              EnvTriggerState* env_trigger = nullptr,
-                                             bool flush_notes = false) noexcept;
+                                             bool flush_notes = false,
+                                             bool no_loop_wrap = false,
+                                             bool force_panic = false) noexcept;
     // 强制下一块重置全部在响音符（测试从干净状态开始逐块扫描用）。
     void TestForceLayoutReset() noexcept
     {
@@ -712,13 +700,13 @@ public:
     {
         _test_disable_midi_ordering_fix = disable;
     }
-    // 测试用（第 33 轮）：强制"MIDI 输入已开启"，让 HandleMidiInputMessage 的
+    // 测试用：强制"MIDI 输入已开启"，让 HandleMidiInputMessage 的
     // 门控通过 —— 无需真实设备即可测试力度解析/CC 映射。
     void TestSetMidiInputEnabled (bool enabled) noexcept
     {
         _midi_input_enabled.store (enabled, std::memory_order_relaxed);
     }
-    // 测试用（第 33 轮）：窥视输入环形缓冲里"下一条待消费"的原始 MIDI（不推进
+    // 测试用：窥视输入环形缓冲里"下一条待消费"的原始 MIDI（不推进
     // 读指针）。返回 false = 空。用于断言"力度曲线已把力度写进消息"。
     bool TestPeekMidiInputRaw (juce::uint8* out_data, int max_bytes, int* out_size) const noexcept
     {
@@ -733,7 +721,7 @@ public:
             *out_size = slot.size;
         return true;
     }
-    // 测试用（第 33 轮）：清空输入环形缓冲（隔离用例之间）。
+    // 测试用：清空输入环形缓冲（隔离用例之间）。
     void TestResetMidiInputRing() noexcept
     {
         _midi_in_read.store (0, std::memory_order_relaxed);
@@ -749,7 +737,7 @@ public:
     }
 
     //==========================================================================
-    // 输入链路（第 26 轮）
+    // 输入链路
     //--------------------------------------------------------------------------
     // MIDI 输入（系统线程回调 -> 无锁环形缓冲 -> 音频线程投递到目标轨）。
     // 打开/关闭设备本身必须在消息线程调用；实际 MIDI 事件由音频线程按
@@ -760,7 +748,7 @@ public:
         return _midi_input_enabled.load (std::memory_order_relaxed);
     }
     // 当前打开的 MIDI 输入设备名（未打开时为空）；仅消息线程调用。
-    // 第 33 轮起支持多设备，这里返回全部已打开设备名的合并串。
+    // 支持多设备，这里返回全部已打开设备名的合并串。
     juce::String GetMidiInputDeviceName() const { return _midi_input_device_names.joinIntoString (", "); }
     // 可用的 MIDI 输入设备名列表（消息线程）。
     juce::StringArray GetAvailableMidiInputNames() const;
@@ -780,21 +768,21 @@ public:
     }
 
     //==========================================================================
-    // 第 34 轮：MIDI 录制进工程（路线图 P0-1）
+    // MIDI 录制进工程（路线图 P0-1）
     //--------------------------------------------------------------------------
     // 目标：把"实时弹奏"变成"工程里的音符"。这是与主流 DAW 差距最大的一条
     // （此前只能监听、不能录）。设计要点：
-    //   · 录制缓冲**预分配**（音符表 + 每块一条的"采样->拍"标记），音频线程
-    //     只写不分配、不加锁、不碰模型 —— 与输入链路同一条硬约束；
-    //   · armed 轨 + 录音开关 + 走带运行三条同时成立才采集；
-    //   · 循环区间内叠录：每次回绕的演奏都并进同一个片段（v1 不做 punch/量化）；
-    //   · 停止后消息线程把缓冲落成 MIDI 片段（复用 AddMIDIClip/AddNote），
-    //     片段直接出现在时间线上、可在钢琴窗继续编辑。
+    // · 录制缓冲**预分配**（音符表 + 每块一条的"采样->拍"标记），音频线程
+    // 只写不分配、不加锁、不碰模型 —— 与输入链路同一条硬约束；
+    // · armed 轨 + 录音开关 + 走带运行三条同时成立才采集；
+    // · 循环区间内叠录：每次回绕的演奏都并进同一个片段（v1 不做 punch/量化）；
+    // · 停止后消息线程把缓冲落成 MIDI 片段（复用 AddMIDIClip/AddNote），
+    // 片段直接出现在时间线上、可在钢琴窗继续编辑。
     //==========================================================================
     // 录音开关（消息线程）。开启时冻结目标轨与循环区间；关闭 = 停止并落片段。
     void SetRecordEnabled (bool enabled);
     //==========================================================================
-    // 第 105 轮（用户："不再让录音拖动来决定录制哪些。录制会同时给所有选中的
+    // （用户："不再让录音拖动来决定录制哪些。录制会同时给所有选中的
     // inst 和 audio 轨录制…允许边录 midi 边录音"）：录制目标 = **UI 选中轨**，
     // MainComponent 在 SetRecordEnabled(true) 前注入；落片段时逐轨创建**相同内容**
     // 的片段（同类多轨 = 内容相同；两类同时 = MIDI 与音频并行采集）。
@@ -807,7 +795,7 @@ public:
     }
     bool IsRecordEnabled() const noexcept
     {
-        // 第 55 轮：音频录制只置位 `_audio_record_enabled`（与 MIDI 采集互斥），
+        // 音频录制只置位 `_audio_record_enabled`（与 MIDI 采集互斥），
         // 只看 `_record_enabled` 会让"停止走带 = 结束录制并落片段"在音频录制时
         // **不触发**（用户录完按停止，片段永远不落地）。两条路都算"在录"。
         return _record_enabled.load (std::memory_order_relaxed)
@@ -816,7 +804,7 @@ public:
     // 停止录制（消息线程）：让音频线程在下一块收尾，然后落成片段。
     void StopRecording();
     //==========================================================================
-    // 第 103 轮 e（用户："即使没有按录音键，也在后台持续记录最近演奏，事后一键
+    // e（用户："即使没有按录音键，也在后台持续记录最近演奏，事后一键
     // 捕获"）：AudioEngine 在每次 MIDI 输入排空时把 note on/off **顺手**写进一份
     // 独立的固定容量环形缓冲（音频线程只写 POD + 原子索引，不分配/不加锁/不写模型）。
     // CaptureRecentMidi 在**消息线程**做快照、按 BPM 把时间差换算成拍、落成 MIDI
@@ -831,14 +819,13 @@ public:
     int FinalizeRecording();
     // 重新解析"当前 MIDI 目标轨是否已 armed"（选中轨变化 / armed 开关变化时调用）。
     void RefreshRecordTargetArmed();
-    // 第 35 轮：解析"本次要录到哪一轨"（消息线程）。
+    // 解析"本次要录到哪一轨"（消息线程）。
     // 优先当前 MIDI 输入目标（若它已 armed），否则**兜底到第一支已 armed 的乐器轨**
     // —— 点 ● 并不会选中轨道，旧实现只认"选中目标"，于是用户点亮 ● 后按录音
     // 反而被提示"请先选择轨道"。返回 0 = 没有任何可录目标。
     int GetRecordTargetTrack() const;
     //==========================================================================
-    // 第 54 轮（用户要求"音频录制"）：**音频输入**录制。
-    //
+    // （用户要求"音频录制"）：**音频输入**录制。
     // 规则：**armed 的是音频轨 → 录音频；否则按 MIDI 录**（与主流 DAW 一致：
     // "录什么"由点亮的轨道类型决定，不需要第二个按钮）。两者共用同一个录音开关
     //（`SetRecordEnabled`）与同一个"停止后落片段"的延迟重试链路。
@@ -847,7 +834,7 @@ public:
     int GetAudioRecordTargetTrack() const;
     // 本次录制是否为音频（UI 提示用）。
     bool IsRecordingAudio() const noexcept { return _record_is_audio; }
-    // 第 158 轮：本次音频录制是否按圈切（有循环区间 = 自动循环录，不再需要开关）。
+    // 本次音频录制是否按圈切（有循环区间 = 自动循环录，不再需要开关）。
     bool IsAudioLoopRecording() const noexcept
     {
         return _audio_record_loop_record.load (std::memory_order_acquire);
@@ -861,7 +848,7 @@ public:
     {
         return _audio_record_length.load (std::memory_order_acquire);
     }
-    // 第 158 轮（用户："录音时要显示一个虚线构成的片段并也显示波形"）：
+    // （用户："录音时要显示一个虚线构成的片段并也显示波形"）：
     // 录音中的临时片段需要两个东西 —— 起点拍（画左缘）与"已写入部分"的峰值包络
     //（画波形）。两者都在消息线程读，只读原子游标以内的数据，音频线程同时在往后写，
     // 读出的是稳定的历史部分（不是撕裂的内存）。
@@ -881,8 +868,7 @@ public:
         return _audio_record_overflow.load (std::memory_order_relaxed);
     }
     //==========================================================================
-    // 第 149 轮：**循环录音（多 take）**。
-    //
+    // **循环录音（多 take）**。
     // 开循环区 + 循环录音开着再录音：播放头每越过循环区末端一次就多一个 take
     //（第一圈仍是现有行为 = 片段本体；第 2 圈起各存成独立 WAV 追加进片段的
     // take 列表，选中态指向最新 take）。圈数上限 32（防资源失控；超出的圈
@@ -910,7 +896,7 @@ public:
     // take 升格（Commit）：选定 take 替换片段本体（filePath/fileName/长度），
     // 清 take 列表与选中态；旧主音频文件不删除。返回错误说明；空串 = 成功。
     juce::String CommitClipTake (int clip_id, int take_index);
-    // 第 55 轮：音频录制失败的原因（空串 = 没有失败）。UI 在录制结束时读它并提示。
+    // 音频录制失败的原因（空串 = 没有失败）。UI 在录制结束时读它并提示。
     // 取值一次即清空（Take 语义），避免旧错误被反复弹出。
     juce::String TakeAudioRecordError() noexcept
     {
@@ -918,7 +904,7 @@ public:
         _last_audio_record_error.clear();
         return e;
     }
-    // 第 57 轮：**警告**（空串 = 无）。与"错误"分开：警告 = 片段照常落了，
+    // **警告**（空串 = 无）。与"错误"分开：警告 = 片段照常落了，
     // 但有件事用户应该知道并去处理（典型：设备没信号，录到的是静音）。
     juce::String TakeAudioRecordWarning() noexcept
     {
@@ -937,14 +923,14 @@ public:
     {
         return _record_target_armed.load (std::memory_order_relaxed);
     }
-    // 测试钩子（第 57 轮）：音频采集的门控要求"走带在跑"（`_render_playing`），
+    // 测试钩子：音频采集的门控要求"走带在跑"（`_render_playing`），
     // 无设备环境下没法真的播放 —— 用它把该门控置起来，从而能端到端验证
     // "采集 → 停止 → **落片段**"整条链（含"录到全静音也要落片段"这条）。
     void TestSetRenderPlayingForRecord (bool playing) noexcept
     {
         _render_playing.store (playing, std::memory_order_relaxed);
     }
-    // 第 79 轮（测试）：试听的循环长度（拍）。用于断言"补到最后一音符所在小节"。
+    // （测试）：试听的循环长度（拍）。用于断言"补到最后一音符所在小节"。
     double TestGetAuditionLoopBeats() const noexcept
     {
         const juce::ScopedLock lock (_snapshot_lock);
@@ -965,13 +951,18 @@ public:
     {
         return _last_recorded_clip_id.load (std::memory_order_relaxed);
     }
+    // MIDI / 音频录制完成都递增同一个序号，供界面统一显示"录音完成"。
+    int GetRecordResultSerial() const noexcept
+    {
+        return _record_result_serial.load (std::memory_order_relaxed);
+    }
 
     //==========================================================================
-    // 第 33 轮：MIDI 键盘适配增强（多设备 / 力度曲线 / CC 映射内部参数）
+    // MIDI 键盘适配增强（多设备 / 力度曲线 / CC 映射内部参数）
     //--------------------------------------------------------------------------
     // ★ 旧实现的致命缺口：`openDevice(identifier, nullptr)` —— 回调传 nullptr，
-    //   等于"打开了设备但没人接收消息"，HandleMidiInputMessage 从未被调用过。
-    //   本引擎现在自己继承 juce::MidiInputCallback 并注册到每个设备上。
+    // 等于"打开了设备但没人接收消息"，HandleMidiInputMessage 从未被调用过。
+    // 本引擎现在自己继承 juce::MidiInputCallback 并注册到每个设备上。
 
     // --- 多设备 --------------------------------------------------------------
     // 全部可用输入设备 + 当前打开状态（消息线程；设置界面用）。
@@ -1022,15 +1013,15 @@ public:
     juce::Array<MidiCcMapping> GetMidiCcMappings() const;
     // 消息线程：把 MIDI 线程排队的映射结果落到内部参数（主音量/节拍器/轨道推子/声像）。
     // 由 MainComponent 的定时器周期调用（测试也可直接调）。
-    // 第 40 轮：顺带把待处理的**弯音轮**落到推子节点的 Pitch 参数上。
+    // 顺带把待处理的**弯音轮**落到推子节点的 Pitch 参数上。
     void ProcessMidiCcMappings();
-    // 第 40 轮（用户要求）：弯音轮 -> 推子节点（kFader）的 Pitch 参数（消息线程）。
+    // （用户要求）：弯音轮 -> 推子节点（kFader）的 Pitch 参数（消息线程）。
     void ApplyPitchWheelToFader (int wheel_value);
-    // 第 125 轮：CC7（音量）/ CC10（声像）直接改当前试听轨的参数。
+    // CC7（音量）/ CC10（声像）直接改当前试听轨的参数。
     void ApplyPendingCcToTrackParams();
 
     // --- 主输出音量（独立于工程文件；可被 CC 映射驱动） ----------------------
-    // 第 33 轮：**作用在主限幅器之前**（MasterGain 节点）。放在限幅器之后只能把
+    // **作用在主限幅器之前**（MasterGain 节点）。放在限幅器之后只能把
     // 已被压扁的整体调小，限幅器该压还是压 —— 听感上就是"别的轨道一响，
     // 这一轨跟着掉"（用户反馈的"轨道间侧链"）。放前面，往下拉即可让限幅器退出。
     void SetMasterGain (float gain) noexcept
@@ -1041,7 +1032,7 @@ public:
     }
     float GetMasterGain() const noexcept { return _master_gain.load (std::memory_order_relaxed); }
 
-    // 第 33 轮：主限幅器当前增益衰减（dB，<= 0；0 = 没在压）。消息线程无锁读诊断。
+    // 主限幅器当前增益衰减（dB，<= 0；0 = 没在压）。消息线程无锁读诊断。
     // 用途：让用户"看得见"混音是否把总线顶过 0dBFS —— 那正是听感上的"侧链"来源。
     float GetMasterLimiterGainReductionDb() const
     {
@@ -1058,7 +1049,7 @@ public:
     // handleIncomingMidiMessage -> 这里）。
     void HandleMidiInputMessage (const juce::MidiMessage& message, double timestamp_ms) noexcept;
 
-    // 第 39 轮：**虚拟 MIDI 源**（电脑键盘钢琴等）——走与 MIDI 硬件设备完全相同的
+    // **虚拟 MIDI 源**（电脑键盘钢琴等）——走与 MIDI 硬件设备完全相同的
     // 通道：力度曲线、CC 映射、送往"当前选中的乐器轨"、录音采集都一致；唯一区别是
     // **不受"MIDI 输入"开关控制**（键盘弹奏有自己的开关）。消息线程调用。
     void SendVirtualMidi (const juce::MidiBuffer& messages) noexcept;
@@ -1099,13 +1090,12 @@ public:
     }
     // 音频回调内部使用：把系统 MIDI 环形缓冲排空并投递到目标轨道；
     // 把节拍器 click 叠加到输出缓冲。两者都只读原子量、不分配。
-    //
-    // 第 34 轮：多接一个 block_start_beat —— 录制要用"本块起点拍位置"给采集到的
+    // 多接一个 block_start_beat —— 录制要用"本块起点拍位置"给采集到的
     // 音符打时间戳（与播放头推进分开，预备拍/循环回绕时才不会错位）。
     void DrainMidiInputToTrack (int num_samples, double block_start_beat) noexcept;
 
     //==========================================================================
-    // 第 34 轮：录制采集（音频线程侧；只写预分配缓冲，不分配/不加锁/不碰模型）
+    // 录制采集（音频线程侧；只写预分配缓冲，不分配/不加锁/不碰模型）
     //==========================================================================
     // 把一条**本块内**的输入消息按采样位置记进录制缓冲（只处理 NoteOn/NoteOff）。
     void RecordMidiEvent (const juce::MidiMessage& message, juce::int64 sample_pos) noexcept;
@@ -1119,24 +1109,24 @@ public:
     void RecordRetryTick();
 
     //==========================================================================
-    // 第 54 轮：音频录制的两个内部函数（说明见上面公开区）。
-    //   · RecordAudioInput —— **音频线程**调用：只写预分配缓冲 + 原子游标；
-    //   · FinalizeAudioRecording —— 消息线程：写 WAV + AddAudioClip + 解码上轨。
+    // 音频录制的两个内部函数（说明见上面公开区）。
+    // · RecordAudioInput —— **音频线程**调用：只写预分配缓冲 + 原子游标；
+    // · FinalizeAudioRecording —— 消息线程：写 WAV + AddAudioClip + 解码上轨。
     //==========================================================================
     void RecordAudioInput (const float* const* input, int num_input_channels,
                            int num_samples, double block_start_beat) noexcept;
     int FinalizeAudioRecording();
 
-    // 第 33 轮：把一条 MIDI 消息写入无锁环形缓冲（系统 MIDI 线程；满了就丢）。
+    // 把一条 MIDI 消息写入无锁环形缓冲（系统 MIDI 线程；满了就丢）。
     void PushRawMidi (const juce::MidiMessage& message, double timestamp_ms) noexcept;
-    // 第 39 轮：一条 MIDI 消息的**统一解析**（力度曲线 / NoteOff 判定 / CC 映射 /
+    // 一条 MIDI 消息的**统一解析**（力度曲线 / NoteOff 判定 / CC 映射 /
     // 其它消息原样转发）。设备回调与虚拟键盘（电脑键盘钢琴）共用，区别只在外层
     // 的"是否受设备开关控制"。
     void ProcessMidiMessageInternal (const juce::MidiMessage& message,
                                      double timestamp_ms) noexcept;
-    // 第 33 轮：CC 命中映射表时，把结果推入 MIDI 线程 -> 消息线程的无锁队列。
+    // CC 命中映射表时，把结果推入 MIDI 线程 -> 消息线程的无锁队列。
     void DispatchCcToMapping (int channel, int cc, int value) noexcept;
-    // 第 33 轮：关闭全部 MIDI 输入设备（消息线程）。
+    // 关闭全部 MIDI 输入设备（消息线程）。
     void CloseAllMidiInputDevices();
     // counting_in = 预备拍中：此时播放头是**冻结**的，block_start_beat 不推进，
     // 所以函数内部要自己带一个"预备拍拍点游标"逐块推进（否则 click 只响一下）。
@@ -1145,13 +1135,13 @@ public:
                           bool counting_in) noexcept;
 
     //==========================================================================
-    // 离线确定性渲染（第 16 轮）：把**真实的音频回调路径**（自动化 -> 播放头推进
+    // 离线确定性渲染：把**真实的音频回调路径**（自动化 -> 播放头推进
     // -> 宿主播放头 -> 音符调度 -> 全局图渲染 -> 峰值）逐块跑一遍，不依赖音频设备。
     // 用途：力度/推子/声像这类"只改 DSP 增益"的问题无法只靠检查 MIDI 事件发现
     // （MIDI 里力度一直是对的，问题在渲染结果），必须测真实输出幅度。
     // 调用前先 TestResetMixState()，之后逐块 TestRenderBlockOffline()。
     void TestPrepareOffline (double sample_rate, int block_size);
-    // 第 143 轮：手动重建一次播放快照（性能探针量"中等工程快照多久"用）。
+    // 手动重建一次播放快照（性能探针量"中等工程快照多久"用）。
     // 正常情况下快照只在模型变化时重建；这里让探针能在同一份工程上反复计时。
     void TestRebuildSnapshotNow();
     // 渲染 num_samples 一块并返回该块（左声道）峰值；播放头按当前 BPM 自动推进。
@@ -1160,16 +1150,16 @@ public:
     void TestRenderBlockOfflineStereo (int num_samples, float& left_peak, float& right_peak);
     // 清空调度器在响音符 + 图中残留状态，保证逐块扫描从干净状态开始。
     void TestResetMixState();
-    // 第 150 轮：手动跑一次 none（不变速）片段长度刷新 —— 离线探针没有
+    // 手动跑一次 none（不变速）片段长度刷新 —— 离线探针没有
     // 100ms 防抖定时器的消息循环，直接调这个入口等价于定时器到点。
     void TestRefreshUnstretchedClipLengths() { RefreshUnstretchedClipLengths(); }
 
-    // 第 30 轮（看门狗误伤修复）测试/诊断钩子：
-    //   TestPollAudioHealthNow          消息线程手动跑一次健康轮询（离线环境无定时器）
-    //   TestGetSilentBlockStreak        当前连续静音块计数（门控是否生效的直接观测点）
-    //   TestSetSilentBlockStreak        注入"已经静音 N 块"，验证真阳性路径仍会自愈
-    //   TestGetExpectedSoundMidiTotal   "预期出声轨"的 MIDI 事件计数（0 = 门控把它挡住了）
-    //   TestGetLastRecoveryReason       最近一次自愈原因（断言用）
+    // （看门狗误伤修复）测试/诊断钩子：
+    // TestPollAudioHealthNow          消息线程手动跑一次健康轮询（离线环境无定时器）
+    // TestGetSilentBlockStreak        当前连续静音块计数（门控是否生效的直接观测点）
+    // TestSetSilentBlockStreak        注入"已经静音 N 块"，验证真阳性路径仍会自愈
+    // TestGetExpectedSoundMidiTotal   "预期出声轨"的 MIDI 事件计数（0 = 门控把它挡住了）
+    // TestGetLastRecoveryReason       最近一次自愈原因（断言用）
     void TestPollAudioHealthNow() { PollAudioHealth(); }
     int TestGetSilentBlockStreak() const noexcept
     {
@@ -1191,58 +1181,58 @@ public:
 
     // 诊断：当前被调度器认作"乐器轨"的轨道 id（力度/音符事件只投给这些轨道）。
     std::vector<int> TestGetInstrumentTrackIds();
-    // 第 88 轮诊断：该轨 TrackAudioOut 处理器是否解析到了（快照里的目标节点可用吗）。
+    // 诊断：该轨 TrackAudioOut 处理器是否解析到了（快照里的目标节点可用吗）。
     bool TestHasTrackOutProcessor (int track_id);
-    // 第 90 轮诊断：打印某轨的模型节点 / 引擎节点 / 连线 / MIDI 状态。
+    // 诊断：打印某轨的模型节点 / 引擎节点 / 连线 / MIDI 状态。
     void TestDumpTrackGraph (int track_id);
-    // 第 94 轮诊断：某轨的片段快照（音频 buffer / pattern 嵌套）是否就位。
+    // 诊断：某轨的片段快照（音频 buffer / pattern 嵌套）是否就位。
     void TestDumpClipSnapshot (int track_id);
-    // 第 98 轮探针用：把离线渲染块写进调用方 buffer（测基频，验证"不变调"）。
+    // 探针用：把离线渲染块写进调用方 buffer（测基频，验证"不变调"）。
     void TestRenderBlockToBuffer (juce::AudioBuffer<float>& out, int num_samples);
-    // 第 90 轮诊断：某轨的渲染参数（音量/期望出声/音符快照/事件计数）。
+    // 诊断：某轨的渲染参数（音量/期望出声/音符快照/事件计数）。
     void TestDumpRenderState (int track_id);
     // 诊断：某轨道当前快照里的音符数量（0 表示音符根本没进快照）。
     int TestGetNoteSnapshotCount (int track_id);
-    // 诊断（第 19 轮）：某轨道源快照里**真正有解码缓冲**的片段数 / 快照片段总数。
+    // 诊断：某轨道源快照里**真正有解码缓冲**的片段数 / 快照片段总数。
     // 用途：定位"离线渲染峰值恒为 0"到底是"快照没发布"还是"缓冲没挂上"。
     void TestGetClipSnapshotStats (int track_id, int& total_clips, int& clips_with_buffer,
                                    float& first_clip_gain);
     // 诊断：某轨道当前快照里首个音符的力度 / 声像（找不到音符返回 false）。
     bool TestGetFirstNoteSnapshot (int track_id, float& velocity_out, float& pan_out);
-    // 第 106 轮（用户："同一位置有多个音符…每个音符音量都是独立的，按音符记而不是
+    // （用户："同一位置有多个音符…每个音符音量都是独立的，按音符记而不是
     // 位置"）：把某轨全部音符快照的 (pitch, velocity) 取出来，供探针断言
     // "和弦里每个音符都带着自己的力度、没有被按位置去重"。
     void TestGetNoteSnapshotList (int track_id,
                                   std::vector<std::pair<int, float>>& out_pitch_velocity);
-    // 第 126 轮：音频鼓机快照里"采样触发声部"的数量（验证音频鼓机真的会发声）。
+    // 音频鼓机快照里"采样触发声部"的数量（验证音频鼓机真的会发声）。
     int TestGetDrumVoiceCount (int track_id) const;
     //==========================================================================
-    // 第 164 轮（用户："pattern 内的鼓机只有第一个格子有声音"）：
+    // （用户："pattern 内的鼓机只有第一个格子有声音"）：
     // pattern 内嵌轨道快照里"父片段 → 内层伪片段"的数量与起点。
     // 旧实现里鼓机片段被当成普通音频片段压进去（1 个、起点 = 片段起点），
     // 所以这两条断言在旧代码上必红。
     //==========================================================================
     int TestGetPatternNestedClipCount (int track_id) const;
     std::vector<double> TestGetPatternNestedStarts (int track_id) const;
-    // 第 126 轮：CC 曲线快照（验证"多条 CC 分开"）。
-    // 第 128 轮：CC 曲线当前施加在该轨上的调制（gain 乘到音量、pan 加到声像）。
+    // CC 曲线快照（验证"多条 CC 分开"）。
+    // CC 曲线当前施加在该轨上的调制（gain 乘到音量、pan 加到声像）。
     // UI 用它把轨道头旋钮显示成"曲线作用后"的值（声像/音量由宿主处理时必须可见）。
     bool GetTrackCurveModulation (int track_id, float& gain, float& pan) const;
-    // 第 129 轮探针用：清掉"上次发出的 CC 值"缓存（否则实时音频线程已经把值发过，
+    // 探针用：清掉"上次发出的 CC 值"缓存（否则实时音频线程已经把值发过，
     // 显式构建的块里就看不到 CC 事件了）。
     void TestResetCcSendCache() { _last_cc_sent.clear(); }
-    // 第 136 轮探针用：按**节点 id** 读某个输出处理器的静音门增益 ——
+    // 探针用：按**节点 id** 读某个输出处理器的静音门增益 ——
     // 一条轨图里可以有多个 TrackAudioOut（多乐器），M/S 必须把它们全部掐掉。
     bool TestGetOutGainForNode (MixNodeID node_id, float& gain_out) const;
-    // 第 136 轮探针用：手动跑一次 UpdateTrackOutParams（消息线程）。
+    // 探针用：手动跑一次 UpdateTrackOutParams（消息线程）。
     void TestUpdateTrackOutParams (int track_id) { UpdateTrackOutParams (track_id); }
-    // 第 136 轮探针用：已投递的 MIDI 事件总数（验证索引化没有漏事件）。
+    // 探针用：已投递的 MIDI 事件总数（验证索引化没有漏事件）。
     juce::uint64 TestGetMidiEventsTotal() const
     {
         return _diag_midi_events_total.load (std::memory_order_relaxed);
     }
 
-    // 第 130 轮探针用：该轨是否需要宿主折算 CC 曲线（true=内置/空轨，false=有第三方插件乐器）。
+    // 探针用：该轨是否需要宿主折算 CC 曲线（true=内置/空轨，false=有第三方插件乐器）。
     bool TestGetHostCcApply (int track_id) const
     {
         const auto it = _track_host_cc_snapshot.find (track_id);
@@ -1250,15 +1240,15 @@ public:
     }
 
     int TestGetCcCurveCount (int track_id, int cc) const;
-    // 第 127 轮：CC 曲线在宿主侧真的落到增益/声像上了吗（探针用）。
+    // CC 曲线在宿主侧真的落到增益/声像上了吗（探针用）。
     void TestUpdateBlockContextAt (double beat, int num_samples);
     bool TestGetTrackCurveModulation (int track_id, float& gain, float& pan) const;
 
-    // 第 125 轮：同拍叠音的逐音符通道（验证"调一个音符不影响另一个"）。
+    // 同拍叠音的逐音符通道（验证"调一个音符不影响另一个"）。
     void TestGetNoteSnapshotChannels (int track_id,
                                       std::vector<std::pair<int, int>>& out_pitch_channel);
 
-    // 诊断（第 80 轮）：当前试听的**回绕长度**（拍）与收集到的音符数。
+    // 诊断：当前试听的**回绕长度**（拍）与收集到的音符数。
     // 用途：验证"试听到最后一音符所在小节末尾再循环"（钢琴窗 / Pattern / 时间线双击）。
     double TestGetAuditionLoopBeats();
     int TestGetAuditionNoteCount();
@@ -1267,7 +1257,7 @@ public:
     // 但单测里加载不了 VST3，需要能直接验证该 DSP 路径确实生效）。
     bool TestSetExpressionEnabled (int track_id, bool enabled);
 
-    // 诊断用（第 16 轮）：直接读取上一次离线渲染块的样本。
+    // 诊断用：直接读取上一次离线渲染块的样本。
     int TestCopyLastRender (float* out_left, float* out_right, int max_samples) const;
     // 诊断用：主限幅器的内部状态（判断"图内静音"是否出在限制器）。
     MasterLimiterProcessor::LimiterDiag TestGetLimiterDiag() const;
@@ -1279,14 +1269,14 @@ public:
     void TestInjectSyntheticClip (int clip_id, double frequency, float amplitude,
                                   double sample_rate);
 
-    // 第 177 轮：VST2 宿主是否编入本次构建（唯一开关见 BuildFeatures.h；界面据此
+    // VST2 宿主是否编入本次构建（唯一开关见 BuildFeatures.h；界面据此
     // 决定是否显示「加载 VST2 插件…」等入口与 .dll 筛选器）。
     static constexpr bool IsVST2Available() noexcept { return AUGUST_VST2_ENABLED != 0; }
 
-    // 第 50 轮：当前已注册的插件格式名列表（诊断 / 回归用）。
+    // 当前已注册的插件格式名列表（诊断 / 回归用）。
     juce::StringArray GetPluginFormatNames() const;
 
-    // 第 50 轮：直接驱动一次"每块渲染前的自动化应用"。
+    // 直接驱动一次"每块渲染前的自动化应用"。
     // 回归"写入控制点时手动不该被自动化控制"：开启遮挡前后各调一次，参数应当不同。
     void TestApplyAutomationForBlock (double beat) noexcept { ApplyAutomationForBlock (beat); }
 
@@ -1318,14 +1308,14 @@ private:
     void AdvancePlayhead (int num_samples) noexcept;
 
     //==========================================================================
-    // 第 141 轮（用户："让 BPM 和拍号的更改用在时间轴上标记的方法"）：
+    // （用户："让 BPM 和拍号的更改用在时间轴上标记的方法"）：
     // 速度/拍号地图。模型侧每次改动后调用 PublishTempoMap()（消息线程）把
     // 扁平地图整份换掉；音频线程只在块开头短锁取 shared_ptr，读到的永远是
     // 一份完整不变的地图（与音符/片段快照同一套纪律）。
     //==========================================================================
     void PublishTempoMap();
     // 从 start_beat 起推进 num_samples 个采样后的拍位置。
-    // 第 150 轮（用户定稿）：BPM 只由自动化决定 —— 每块 _render_bpm 先复位成根值、
+    // （用户定稿）：BPM 只由自动化决定 —— 每块 _render_bpm 先复位成根值、
     // 自动化命中再覆盖，所以这里统一按本块 BPM 线性推进；速度标记不再参与 BPM。
     double AdvanceBeatBySamples (double start_beat, int num_samples,
                                  double sample_rate) noexcept;
@@ -1337,11 +1327,11 @@ private:
     void CaptureWaveform (float* const* output_channel_data, int num_output_channels,
                           int num_samples) noexcept;
     // 设置用户循环区（pattern/segment 播放用）并从起点开始播放。
-    // 第 8 轮：循环区间由 SetFocusClip 设置；片段移动/改长时经模型监听实时刷新。
+    // 循环区间由 SetFocusClip 设置；片段移动/改长时经模型监听实时刷新。
 
     // 更新某轨 TrackAudioOut 的 gain/pan/静音（UI 线程；原子写入，音频线程安全读取）。
     void UpdateTrackOutParams (int track_id);
-    // 第 20 轮（用户问题 6）：音频路径自愈的实际执行体（只在消息线程调用）。
+    // （用户问题 6）：音频路径自愈的实际执行体（只在消息线程调用）。
     // 复位音频线程残留状态 -> 从模型重建整张混音图 -> 按需重开设备。
     void RecoverAudioPath (const juce::String& reason);
     // 更新全部轨道的推子参数（锁序安全：不在 _snapshot_lock 内调用）。
@@ -1349,8 +1339,7 @@ private:
     bool IsTrackAudible (const juce::ValueTree& track) const noexcept;
 
     //==========================================================================
-    // 第 146 轮：冻结轨道。
-    //
+    // 冻结轨道。
     // 播放路径（音频线程）：_frozen_render_snapshot 是**不可变**的一份 vector，
     // 消息线程整份换掉、音频线程短锁取 shared_ptr —— 与片段快照同一套纪律。
     // RenderFrozenTracks 在图渲染之后把冻结音频直接叠加到主输出（因此绕过
@@ -1380,13 +1369,13 @@ private:
     bool IsTrackFrozenModel (int track_id) const;
 
     // 焦点片段（Pattern/Segment 模式）的循环区间与焦点状态设置。
-    // 第 135 轮：playhead_beat >= 0 时用它作为起播位置（钢琴窗"从窗内播放头开始"）；
+    // playhead_beat >= 0 时用它作为起播位置（钢琴窗"从窗内播放头开始"）；
     // < 0（默认）= 历史行为：从循环起点开始。
     void SetFocusClip (int clip_id, double loop_start, double loop_length,
                        double playhead_beat = -1.0);
     // 模型变化时刷新焦点片段的循环区间（播放中移动/改长片段实时跟随）。
     void RefreshFocusLoopBounds (const juce::ValueTree& clip_tree);
-    // 第 81 轮（用户："钢琴窗试听仍旧没等到小节结尾再循环"）：
+    // （用户："钢琴窗试听仍旧没等到小节结尾再循环"）：
     // 片段播放的**回绕长度** = max(片段长度, 最后一个音符所在小节的末尾)。
     // 试听（StartAudition）与 ▶ 播放（PlaySegment / 焦点片段）必须用同一套规则，
     // 否则"空格试听对了、点▶又在小节中间断开"。
@@ -1397,7 +1386,7 @@ private:
     void UpdateHostPlayHead (double block_start_beat) noexcept;
     // 加载期间禁止 valueTree 触发的增量同步（Bug #9 加载顺序）。
     bool _model_loading = false;
-    // 第 148 轮：引擎自己给新音频片段打 followTempo/sourceBpm 标记时置位，
+    // 引擎自己给新音频片段打 followTempo/sourceBpm 标记时置位，
     // 抑制这两次 setProperty 触发的重入重建（childAdded 的落底路径马上会重建）。
     bool _stamping_tempo_follow = false;
 
@@ -1408,21 +1397,19 @@ private:
     void FlattenPatternClips (int clip_id, double offset,
                               std::vector<TrackClipPlaybackData>& out, int depth);
     // 展平单个 pattern 内轨道的片段（嵌套轨道源快照用）。
-    // 第 142 轮：bpm_override = 父片段起点的 BPM（pattern 内的"拍 → 秒"以它为基准）；
+    // bpm_override = 父片段起点的 BPM（pattern 内的"拍 → 秒"以它为基准）；
     // <= 0 时回落到 0 拍 BPM。
     void FlattenPatternTrackClips (int clip_id, int pattern_track_id, double offset,
                                    std::vector<TrackClipPlaybackData>& out, int depth,
                                    double bpm_override = 0.0);
 
     //==========================================================================
-    // 第 164 轮（用户："pattern 内的鼓机只有第一个格子有声音"）：
+    // （用户："pattern 内的鼓机只有第一个格子有声音"）：
     // 音频鼓机"每个格子触发一次完整采样"的**唯一实现**。
-    //
     // 旧实现只有主树快照里内联了一段展开代码（AudioEngineSnapshot.cpp）；
     // pattern 内嵌轨道的展开（FlattenPatternTrackClips）完全不知道 drum 标记，
     // 于是整段音频被当成普通片段播**一次** —— 听感就是"只有第一个格子有声音"，
     // 与主界面的鼓机不是同一个功能。
-    //
     // base 只提供增益/声像/音频模式等样板字段，buffer 与采样率统一从这里取
     //（解码缓存），避免上次那种"先复制、后赋值 buffer → 声部全 nullptr"的顺序坑。
     // abs_start_beat：格子的绝对拍基准（主树 = 片段起点；pattern = 父片段起点）。
@@ -1442,30 +1429,30 @@ private:
     // 一条 MIDI 片段中的音符（绝对拍，播放调度用）。
     struct NoteSnapshot
     {
-        int clip_id = 0;       // 所属片段（第 8 轮焦点模式过滤用；pattern 音符 = pattern 片段 id）
+        int clip_id = 0;       // 所属片段（焦点模式过滤用；pattern 音符 = pattern 片段 id）
         int note_id = 0;
         int pitch = 60;
         double start_beat = 0.0;
         double length_beats = 0.25;
         float velocity = 0.8f;
-        // 第 14 轮：音符声像 -1（左）.. +1（右）；非 0 时以 MIDI CC10 发送。
+        // 音符声像 -1（左）.. +1（右）；非 0 时以 MIDI CC10 发送。
         float pan = 0.0f;
-        // 第 54 轮（表现力层）：音符表情 0..1（默认 1 = 不衰减）；在 NoteOn 前
+        // （表现力层）：音符表情 0..1（默认 1 = 不衰减）；在 NoteOn 前
         // 作为一条 CC 发出，CC 号 = 所属片段的 expressionCc（默认 11）。
         float expression = 1.0f;
         int expression_cc = 11;
-        // 第 115 轮：one-shot 触发（鼓机格子）。不发 NoteOff，让采样完整播完，
+        // one-shot 触发（鼓机格子）。不发 NoteOff，让采样完整播完，
         // 且下一圈能重新触发；停止/跳转/布局变化时由清场逻辑统一收掉。
         bool one_shot = false;
-        int track_id = 0;      // 目标轨道 id（第 10 轮：pattern 内音符 = 嵌套乐器轨 id）
-        // 第 125 轮修正：逐音符参数（声像 / 表情）靠 CC 发送，而 CC 是**通道全局**的。
+        int track_id = 0;      // 目标轨道 id（pattern 内音符 = 嵌套乐器轨 id）
+        // 修正：逐音符参数（声像 / 表情）靠 CC 发送，而 CC 是**通道全局**的。
         // 同一拍位叠音时给每个需要 CC 的音符分配独立通道，CC 与 NoteOn 都走它，
         // 这样"调上面那个音符不影响下面那个"。没有 pan/expression 的音符仍是通道 1，
         // 不会改变普通和弦的发声行为。
         int channel = 1;
     };
 
-    // 自动化曲线快照（第 9 轮 P2-6；Bug 修复：目标在快照构建期解析为节点 ID，
+    // 自动化曲线快照（ P2-6；Bug 修复：目标在快照构建期解析为节点 ID，
     // 音频线程不得读模型 _track_graphs 表——UI 线程增删轨道时 map 重排即悬垂崩溃）。
     struct AutomationSnapshot
     {
@@ -1474,87 +1461,86 @@ private:
         double length_beats = 1.0;
         juce::String target;             // "bpm" / "timesig" / "track:<id>:volume|pan" / "plugin:<track>:<node>:<param>"
         int curve_mode = 0;              // 0=Step 1=Linear 2=Spline
-        // 第 158 轮：带张力的关键点（每段自己的渐变，FL 式控制点）。
+        // 带张力的关键点（每段自己的渐变，FL 式控制点）。
         std::vector<AutomationKey> keys;   // (相对拍, 值 0..1, 张力 -1..1)
         // 目标解析结果（快照构建期填充；音频线程仅经 MixEngine 锁保护 API 使用）。
         MixNodeID target_out_node = kInvalidNodeID;    // "track:" 目标的 TrackAudioOut 节点
         MixNodeID target_plugin_node = kInvalidNodeID; // "plugin:" 目标的插件节点
-        // 第 38 轮：推子成了普通节点 → "track:<id>:volume|pan" 优先落到**推子节点**。
+        // 推子成了普通节点 → "track:<id>:volume|pan" 优先落到**推子节点**。
         // 只存**节点 ID**（与 target_plugin_node 同理：图可能在两次快照重建之间被重建，
         // 存裸指针就会变悬垂指针）；音频线程经 MixEngine 的带锁 API 写入。
         MixNodeID target_fader_node = kInvalidNodeID;
         int target_fader_param = 0;                    // 0 = 音量, 1 = 声像
-        // 第 50 轮（"写控制点时手动不该被自动化控制"）：本条曲线的**身份键**。
+        // （"写控制点时手动不该被自动化控制"）：本条曲线的**身份键**。
         // 打包成 (节点 ID << 32) | 参数下标 —— 音频线程拿它跟"用户正在拖哪个参数"
         // 只比一个 int64，不加锁、不解析字符串、不访问模型。
         // 0 = 无法打包（bpm / timesig 这类全局目标），永远不参与遮挡。
         juce::int64 key = 0;
-        // 第 112 轮：宏驱动标记。
-        //   >= 0 : 这是一条"宏 -> 参数"的虚拟曲线，值取自 _macro_values[macro_index]，
-        //          不按 points 求值（绑定目标已在快照构建期解析好）。
-        //   -2   : 这是一条"自动化 -> 宏"的控制曲线（target = "macro:<id>"），
-        //          只把曲线值写入对应宏的 base_override，不写任何参数。
-        //   -1   : 普通自动化曲线（默认）。
+        // 宏驱动标记。
+        // >= 0 : 这是一条"宏 -> 参数"的虚拟曲线，值取自 _macro_values[macro_index]，
+        // 不按 points 求值（绑定目标已在快照构建期解析好）。
+        // -2   : 这是一条"自动化 -> 宏"的控制曲线（target = "macro:<id>"），
+        // 只把曲线值写入对应宏的 base_override，不写任何参数。
+        // -1   : 普通自动化曲线（默认）。
         int macro_index = -1;
         int macro_control_id = 0;    // macro_index == -2 时的目标宏 id
     };
     // 重建时填充；应用函数在 _snapshot_lock 外读取（UI 线程写入后原子可见性由锁保证）。
     std::vector<AutomationSnapshot> _automation_snapshots;
 
-    // 第 112 轮：编译后的宏求值程序（消息线程 Compile，音频线程只读）。
+    // 编译后的宏求值程序（消息线程 Compile，音频线程只读）。
     MacroProgram _macro_program;
     // 宏的当前值（0..1）：音频线程写、UI 线程读（百分比显示 / 宏窗口刷新）。
     std::array<std::atomic<float>, kMaxMacros> _macro_values;
-    // 第 50 轮：正在被手动操作的自动化目标（0 = 没有）。消息线程写、音频线程读。
+    // 正在被手动操作的自动化目标（0 = 没有）。消息线程写、音频线程读。
     std::atomic<juce::int64> _automation_override_key { 0 };
-    // 第 56 轮：「● 写自动化」录制期间置位 → ApplyAutomationForBlock 直接返回
+    // 「● 写自动化」录制期间置位 → ApplyAutomationForBlock 直接返回
     // （录制时参数只由手决定，见 SetAutomationWriting 的说明）。
     std::atomic<bool> _automation_writing { false };
 
     //==========================================================================
-    // 第 52 轮：插件原生界面的参数手势通道（音频线程 → 消息线程）。
-    //
+    // 插件原生界面的参数手势通道（音频线程 → 消息线程）。
     // 打包成**一个** int64（跨线程只传一个原子量，避免撕裂）：
-    //   bit63      = 1 表示"手势开始"，0 表示"手势结束"
-    //   bit62..32  = 节点 ID（我们的节点 ID 都很小，31 位足够）
-    //   bit31..0   = 参数下标
-    //   0          = 没有待处理事件（node 永远 > 0，所以合法事件一定非 0）
+    // bit63      = 1 表示"手势开始"，0 表示"手势结束"
+    // bit62..32  = 节点 ID（我们的节点 ID 都很小，31 位足够）
+    // bit31..0   = 参数下标
+    // 0          = 没有待处理事件（node 永远 > 0，所以合法事件一定非 0）
     std::atomic<juce::int64> _pending_plugin_gesture { 0 };
     // 当前是否有插件手势在进行（0 = 无）—— 录制"跟着手写"要用。
     std::atomic<juce::int64> _plugin_gesture_active_key { 0 };
     // 自动化快照目标解析（UI 线程；仅缓存节点 ID，音频线程不得读模型拓扑）。
     void ResolveAutomationTargets (AutomationSnapshot& snap) const;
-    // 第 112 轮：宏绑定 -> 虚拟自动化快照（消息线程，Rebuild 末尾调用）。
+    // 宏绑定 -> 虚拟自动化快照（消息线程，Rebuild 末尾调用）。
     void BuildMacroSnapshots();
     // 每块渲染前应用自动化（实时回调与离线导出共用）。
     void ApplyAutomationForBlock (double block_start_beat) noexcept;
 
-    // （第 50 轮的自动化遮挡接口在上方 public 区，见 SetAutomationOverrideForTarget。）
+    // （的自动化遮挡接口在上方 public 区，见 SetAutomationOverrideForTarget。）
 
-    // 第 16 轮：把音符快照的力度/声像推给各轨 TrackAudioOut（宿主侧音符表情）。
+    // 把音符快照的力度/声像推给各轨 TrackAudioOut（宿主侧音符表情）。
     // 锁序：_snapshot_lock -> _graph_lock（本函数在 _snapshot_lock 内被调用，
     // 与既有 UpdateTrackOutParams 的顺序一致，不会反向）。
     void PushNoteExpressionToGraph();
-    // 第 16 轮：渲染前把"本块起点拍 + 每拍采样数"写进各 TrackAudioOut，
+    // 渲染前把"本块起点拍 + 每拍采样数"写进各 TrackAudioOut，
     // 供其选择本块生效的音符表情。实时回调与离线导出都要调用。
     void UpdateTrackBlockContext (double block_start_beat, double block_end_beat,
                                   int num_samples) noexcept;
 
-    // 第 150 轮：离线渲染只有**一份**实现。第 98 轮的 TestRenderBlockToBuffer 与
+    // 离线渲染只有**一份**实现。的 TestRenderBlockToBuffer 与
     // TestRenderBlockOfflineStereo 曾各自抄一遍同样的阶段顺序，结果实测同一状态下
     // 一个出 0.5、一个恒 0（两条"同构"代码分叉，谁也说不清哪条是真链路）。
     // 现在两个钩子都调这里，探针测到的必然是用户听到的那条路径。
     void RenderBlockInto (juce::AudioBuffer<float>& block, int num_samples);
 
     // 展平 pattern 内部乐器轨音符（绝对拍，含 pattern 循环重复；_snapshot_lock 内调用）。
-    // 第 10 轮：只展平指定嵌套轨道（pattern 内乐器轨 = 独立混音轨）。
+    // 只展平指定嵌套轨道（pattern 内乐器轨 = 独立混音轨）。
     void FlattenPatternTrackNotes (int clip_id, int pattern_track_id, double base_beat,
                                    double clip_span, double pattern_length,
                                    std::vector<NoteSnapshot>& out, int depth);
 
     // pattern 内嵌套轨道的可听性（嵌套静音/独奏规则 + 父 pattern 轨道主树可听性）。
     bool IsNestedTrackAudible (const juce::ValueTree& pattern_track, int pattern_clip_id) const noexcept;
-    // 同步全部 pattern 内嵌套轨道的混音图（第 10 轮：嵌套轨道 = 完整轨道，
+    // 同步全部 pattern 内嵌套轨道的混音图（嵌套轨道 = 完整轨道，
     // 有独立节点图/插件/路由；pattern 轨道自身是纯容器，不参与混音）。
     void SyncAllPatternTrackGraphs();
     // 该树是否位于某个 pattern 的 PatternData 子树内（UI 线程）。
@@ -1581,13 +1567,13 @@ private:
     // 按模型插件信息恢复一条乐器轨的插件（工程加载用）。
     juce::String RestorePluginToTrack (int track_id);
 
-    // 试听片段数据（第 4 轮）：构建一次后供音频线程读取（_snapshot_lock 保护）。
+    // 试听片段数据：构建一次后供音频线程读取（_snapshot_lock 保护）。
     struct AuditionClipData
     {
         bool is_midi = false;                 // MIDI 片段（音符经轨道乐器链播放）
         bool is_pattern = false;              // pattern 片段（内容循环播放）
         double loop_beats = 16.0;             // 循环长度（片段长度）
-        // 第 141 轮：片段在时间轴上的起点 —— 试听时按它查"这一段的速度"。
+        // 片段在时间轴上的起点 —— 试听时按它查"这一段的速度"。
         double clip_start_beat = 0.0;
         double pattern_length = 0.0;          // pattern 内容循环长度
         std::shared_ptr<juce::AudioBuffer<float>> buffer;   // 音频片段缓冲
@@ -1597,25 +1583,33 @@ private:
     };
 
     // 试听渲染（音频线程）：推进试听播放头并混合内容/投递 MIDI。
-    // 第 126 轮：鼓机格子试听渲染（叠加到主输出，播完自动停）。
+    // 鼓机格子试听渲染（叠加到主输出，播完自动停）。
     void RenderDrumPreview (float* const* output_channel_data, int num_output_channels,
                             int num_samples) noexcept;
     void RenderAudition (float* const* output_channel_data, int num_output_channels,
                          int num_samples) noexcept;
 
     // 轨道源快照：该轨解码片段。
-    //
-    // 第 18 轮（崩溃/卡顿修复）：内容用 shared_ptr 发布——音频线程在
+    // （崩溃/卡顿修复）：内容用 shared_ptr 发布——音频线程在
     // TrackSourceProcessor::processBlock 开头短锁拷贝一份 shared_ptr 后即解锁，
     // 整个渲染期间不再持 _snapshot_lock（旧实现持锁渲染整块，导致：
-    //   ① 播放中改音符/移片段时消息线程被音频块阻塞（界面卡死）；
-    //   ② _snapshot_lock 与 MixEngine::_graph_lock 反向获取死锁；
-    //   ③ 快照被 clear 时音频线程读到已释放的 vector 缓冲 = 访问违例崩溃）。
+    // ① 播放中改音符/移片段时消息线程被音频块阻塞（界面卡死）；
+    // ② _snapshot_lock 与 MixEngine::_graph_lock 反向获取死锁；
+    // ③ 快照被 clear 时音频线程读到已释放的 vector 缓冲 = 访问违例崩溃）。
     // 快照对象发布后**不再修改**：重建时构造新对象再换指针。
-    // 第 98 轮：WSOLA 时间伸缩缓存（只在消息线程读写，音频线程只看结果快照）。
+    // WSOLA 时间伸缩缓存（只在消息线程读写，音频线程只看结果快照）。
     struct StretchedClipCache
     {
         double ratio = 1.0;
+        double start_bpm = 0.0;   // 该 buffer 按哪个 BPM 生成（旧 buffer 交叉淡化用）
+        // 按 BPM 曲线整体映射的 wsola 缓冲缓存键。
+        bool tempo_mapped = false;
+        int tempo_revision = -1;
+        double tempo_start_beat = 0.0;
+        double tempo_content_beats = 0.0;
+        double tempo_source_bpm = 0.0;
+        double tempo_manual = 1.0;
+        double tempo_offset_beats = 0.0;
         const void* source_key = nullptr;   // 原始解码 buffer 的地址
         int source_samples = 0;
         std::shared_ptr<juce::AudioBuffer<float>> buffer;
@@ -1623,7 +1617,7 @@ private:
     using TrackClipSnapshotPtr = std::shared_ptr<const TrackClipSnapshot>;
 
     //==========================================================================
-    // 第 18 轮：**音频线程只允许接触以下入口**（全部内部短锁 / 只读原子）。
+    // **音频线程只允许接触以下入口**（全部内部短锁 / 只读原子）。
     // 核心约定：音频回调不得访问 ProjectModel（ValueTree）、不得访问
     // MixEngine 的 map（_env_trigger_states / _engine_nodes），也不得在渲染
     // 期间持 _snapshot_lock（见本文件内注释）。
@@ -1631,7 +1625,7 @@ private:
     TrackClipSnapshotPtr CopyTrackClips (int track_id) const;
     // 取某轨 env 触发状态（拷贝 shared_ptr 后立即解锁）。
     std::shared_ptr<EnvTriggerState> CopyTrackEnvTrigger (int track_id) const;
-    // 取某轨 TrackAudioOut 处理器（第 19 轮：读处理器指针缓存，短锁；
+    // 取某轨 TrackAudioOut 处理器（读处理器指针缓存，短锁；
     // 音频线程不用它做图查询——见 _track_out_processors 的成员注释）。
     TrackOutProcessor* GetTrackOutProcessorCached (int track_id) const noexcept;
     // 音频线程写播放头的唯一出口（只写原子量，不碰模型）。
@@ -1640,7 +1634,7 @@ private:
     // 预解码数据缓存（UI 线程读写，snapshot 重建时读取）。
     std::map<int, std::shared_ptr<juce::AudioBuffer<float>>> _decoded_clips;
     std::map<int, double> _clip_sample_rates;
-    // 第 81 轮：时间线画波形用的峰值包络缓存（解码/提交时算好，见 GetClipPeaks）。
+    // 时间线画波形用的峰值包络缓存（解码/提交时算好，见 GetClipPeaks）。
     std::map<int, std::shared_ptr<const std::vector<float>>> _clip_peaks;
 
     juce::AudioPluginFormatManager _plugin_format_manager;
@@ -1650,16 +1644,15 @@ private:
     juce::AudioDeviceManager _device_manager;
     juce::AudioFormatManager _format_manager;
     juce::CriticalSection _snapshot_lock;
-    // 全局混音图（第 1 轮起）：音频回调内渲染，拓扑由 UI 线程同步。
+    // 全局混音图：音频回调内渲染，拓扑由 UI 线程同步。
     MixEngine _mix_engine;
 
     //==========================================================================
-    // 第 26 轮：**输入这条边**（MIDI 输入 / 节拍器 / 音频输入）
-    //
+    // **输入这条边**（MIDI 输入 / 节拍器 / 音频输入）
     // 三条硬约束：
-    //   · 系统 MIDI 回调来自**别的线程**，它只能往下面的无锁环形缓冲写；
-    //   · 音频线程只读环形缓冲 + 只读原子量，不加锁、不碰模型；
-    //   · 所有开关都是原子量，UI 线程随时可改。
+    // · 系统 MIDI 回调来自**别的线程**，它只能往下面的无锁环形缓冲写；
+    // · 音频线程只读环形缓冲 + 只读原子量，不加锁、不碰模型；
+    // · 所有开关都是原子量，UI 线程随时可改。
     //==========================================================================
     // MIDI 输入环形缓冲（SPSC：系统 MIDI 线程写、音频线程读）。
     // 为什么不用 juce::MidiMessageCollector：它内部用 CriticalSection，
@@ -1677,12 +1670,12 @@ private:
     std::atomic<bool> _midi_input_enabled { false };
     std::atomic<int> _midi_input_target_track { 0 };   // 0 = 不投递
     std::atomic<juce::uint64> _midi_input_event_count { 0 };
-    // 第 33 轮：多设备（vector + 名字表都只由消息线程触碰）。
+    // 多设备（vector + 名字表都只由消息线程触碰）。
     std::vector<std::unique_ptr<juce::MidiInput>> _midi_input_devices;
     juce::StringArray _midi_input_device_names;        // 已打开设备名（与 devices 一一对应）
     juce::StringArray _midi_input_identifiers;         // 要求打开的 identifier（重扫用）
 
-    // 第 33 轮：力度曲线 + 最近输入（原子，供 UI/测试读）。
+    // 力度曲线 + 最近输入（原子，供 UI/测试读）。
     std::atomic<int> _midi_velocity_curve { 0 };       // MidiVelocityCurve
     std::atomic<int> _midi_velocity_fixed { 100 };     // 1..127
     std::atomic<int> _midi_last_velocity { 0 };
@@ -1694,13 +1687,13 @@ private:
     std::atomic<juce::uint32> _midi_last_activity_ms { 0 };
     std::atomic<juce::uint32> _midi_cc_capture_count { 0 };
 
-    // 第 33 轮：CC 映射表。消息线程写、系统 MIDI 线程读 → 用一把小锁保护
+    // CC 映射表。消息线程写、系统 MIDI 线程读 → 用一把小锁保护
     // （**不是**音频线程的路径，所以这里加锁是允许的；音频线程依然不碰它）。
     mutable juce::CriticalSection _midi_map_lock;
     juce::Array<MidiCcMapping> _midi_cc_mappings;
 
     // MIDI 线程 -> 消息线程：CC 映射结果的无锁 SPSC 队列（固定容量，满了丢弃）。
-    // 第 51 轮：kind 4 = `plugin:<轨>:<节点>:<参数>`（节点参数，归一化 0..1），
+    // kind 4 = `plugin:<轨>:<节点>:<参数>`（节点参数，归一化 0..1），
     // 由 node_id / param_index 携带目标（消息线程再落值）。
     struct MidiCcEvent
     {
@@ -1712,23 +1705,27 @@ private:
     };
     static constexpr int kMidiCcQueueSize = 256;
     std::array<MidiCcEvent, kMidiCcQueueSize> _midi_cc_queue {};
-    // 第 51 轮：最近推动过的控制器（"检测最近改变"用）。MIDI 线程写 / 消息线程读，
+    // 最近推动过的控制器（"检测最近改变"用）。MIDI 线程写 / 消息线程读，
     // 与 _midi_cc_mappings 共用 _midi_map_lock（同一个 MIDI 线程、同一把锁，无新增竞争）。
     juce::Array<RecentMidiControl> _recent_midi_controls;
     std::atomic<int> _midi_cc_write { 0 };
     std::atomic<int> _midi_cc_read { 0 };
 
-    // 第 40 轮：待落地的弯音轮值（0..16383；-1 = 无）。
+    // 待落地的弯音轮值（0..16383；-1 = 无）。
     // 音频/MIDI 线程只写它，消息线程在 ProcessMidiCcMappings 里取走并写节点参数。
     std::atomic<int> _pending_pitch_wheel { -1 };
+    // （MPE 数据）：实时 MIDI 输入的 MPE 区域状态（由 RPN 6 配置）。
+    // 成员通道上的弯音属于逐音符表情，只转发给插件，不再拉动宿主推子的 Pitch 参数。
+    juce::MPEZoneLayout _mpe_input_layout;
+    juce::CriticalSection _mpe_input_lock;
     std::atomic<int> _pending_cc7  { -1 };
     std::atomic<int> _pending_cc10 { -1 };
 
-    // 第 33 轮：主输出音量（最后一级；独立于工程）。
+    // 主输出音量（最后一级；独立于工程）。
     std::atomic<float> _master_gain { 1.0f };
 
     //==========================================================================
-    // 第 34 轮：录制缓冲（音频线程写 / 消息线程读；固定容量，满了丢弃并置标记）
+    // 录制缓冲（音频线程写 / 消息线程读；固定容量，满了丢弃并置标记）
     //==========================================================================
     // 一个已配对的音符（NoteOn -> NoteOff 在音频线程侧配好，消息线程只需换算）。
     struct RecordedNote
@@ -1745,19 +1742,19 @@ private:
     static constexpr int kRecordNoteCapacity = 4096;      // ≈ 4096 个音符
     static constexpr int kRecordBlockCapacity = 8192;     // 每块一条标记 ≈ 95 秒（512 样块）
     // ★ 为什么用 vector 而不是内联 array：AudioEngine 在测试里是**栈上**构造的
-    //   （`AudioEngine engine { model };`），几十万字节的内联成员会直接把 1MB 栈撑爆
-    //   —— 实测表现为启动即 `0xC00000FD`（STATUS_STACK_OVERFLOW），连 main 都进不去。
-    //   容量在构造时一次性分配、之后**永不改变**，所以音频线程拿到的指针稳定，
-    //   "不分配"的铁律依然成立。
+    // （`AudioEngine engine { model };`），几十万字节的内联成员会直接把 1MB 栈撑爆
+    // —— 实测表现为启动即 `0xC00000FD`（STATUS_STACK_OVERFLOW），连 main 都进不去。
+    // 容量在构造时一次性分配、之后**永不改变**，所以音频线程拿到的指针稳定，
+    // "不分配"的铁律依然成立。
     std::vector<RecordedNote> _record_notes;
     std::atomic<int> _record_note_count { 0 };
 
-    // 第 103 轮 e：后台 MIDI 捕获环形缓冲（与正式录制缓冲完全独立）。
+    // e：后台 MIDI 捕获环形缓冲（与正式录制缓冲完全独立）。
     // 容量取 2 的幂，索引用位与。每个槽自带 seq：写侧先把 seq 置 0、填完数据
     // 再 release-store 序号；消息线程读时 seq 前后各校验一次（双读），因此真
     // MIDI 线程 + 虚拟键盘消息线程并发写也不会读到半写槽。
     // 用堆上固定数组：含 atomic 成员的 vector 无法 resize；也不能内联，否则
-    // 栈上构造的 AudioEngine 会被撑爆（第 34 轮同款教训）。
+    // 栈上构造的 AudioEngine 会被撑爆（同款教训）。
     struct CaptureEvent
     {
         std::atomic<juce::uint32> seq { 0 };
@@ -1770,7 +1767,7 @@ private:
     std::unique_ptr<CaptureEvent[]> _capture_ring;
     std::atomic<juce::uint64> _capture_write { 0 };
     std::atomic<int> _last_captured_note_count { 0 };
-    // 第 105 轮：录制目标（消息线程专用，见 SetRecordTargets）。
+    // 录制目标（消息线程专用，见 SetRecordTargets）。
     std::vector<int> _record_midi_target_ids;
     std::vector<int> _record_audio_target_ids;
     std::vector<RecordBlockMark> _record_blocks;
@@ -1781,6 +1778,7 @@ private:
     std::atomic<bool> _record_target_armed { false };  // 目标轨是否 armed（消息线程维护）
     std::atomic<int> _record_target_track { 0 };       // 录制开始时冻结的目标轨
     std::atomic<int> _last_recorded_clip_id { 0 };
+    std::atomic<int> _record_result_serial { 0 };
     // 录制起点快照（消息线程写、音频线程读；用 _record_enabled 的 release/acquire 同步）。
     bool _record_loop_active = false;
     double _record_loop_start = 0.0;
@@ -1795,14 +1793,12 @@ private:
     std::shared_ptr<std::atomic<bool>> _record_retry_alive;
 
     //==========================================================================
-    // 第 54 轮（用户要求"音频录制"）：**音频输入 -> WAV -> 音频片段**。
-    //
-    // 骨架与 MIDI 录制完全一致（第 34/35 轮那套，已在线跑通）：
-    //   ① 容量**构造期一次性分配**，之后指针永不改变（音频线程只写，不分配）；
-    //   ② 音频线程只写样本 + 用 release 发布长度，消息线程 acquire 读；
-    //   ③ 消息线程排空后写盘 + AddAudioClip + LoadAudioClip。
+    // （用户要求"音频录制"）：**音频输入 -> WAV -> 音频片段**。
+    // 骨架与 MIDI 录制完全一致（现有实现，已在线跑通）：
+    // ① 容量**构造期一次性分配**，之后指针永不改变（音频线程只写，不分配）；
+    // ② 音频线程只写样本 + 用 release 发布长度，消息线程 acquire 读；
+    // ③ 消息线程排空后写盘 + AddAudioClip + LoadAudioClip。
     // 与 MIDI 录制的区别只有两点：录的是输入样本（不是音符）、落片段用 WAV 文件。
-    //
     // 容量：4M 采样/声道 ≈ 83 秒 @48kHz（超出部分丢弃并置 overflow 标志）。
     // 为什么是 vector 而不是内联数组：AudioEngine 在测试里是**栈上**对象
     //（同 _record_notes 的教训，见下方注释）。
@@ -1818,15 +1814,15 @@ private:
     std::atomic<bool> _audio_record_started { false };
     std::atomic<bool> _audio_record_overflow { false };
     //--------------------------------------------------------------------------
-    // 第 149 轮：循环录音（多 take）。
-    //   · _loop_record_enabled：用户开关（下次录音生效）；
-    //   · _audio_record_loop_record / _audio_record_loop_*_beat：本次录音的
-    //     快照（SetRecordEnabled 写、音频线程读，经 _audio_record_enabled 的
-    //     release/acquire 同步 —— 与上面的采集门控同一套约定）；
-    //   · _audio_record_lap_*：每圈**边界采样位置**。音频线程在采集流里顺手
-    //     标记（采集本身不断流，圈与圈天然无缝）；消息线程停止后按边界把
-    //     同一条采集流切成多份 WAV。发布方式与 _record_blocks 相同：
-    //     先写数据、release 发布计数，消息线程 acquire 读取。
+    // 循环录音（多 take）。
+    // · _loop_record_enabled：用户开关（下次录音生效）；
+    // · _audio_record_loop_record / _audio_record_loop_*_beat：本次录音的
+    // 快照（SetRecordEnabled 写、音频线程读，经 _audio_record_enabled 的
+    // release/acquire 同步 —— 与上面的采集门控同一套约定）；
+    // · _audio_record_lap_*：每圈**边界采样位置**。音频线程在采集流里顺手
+    // 标记（采集本身不断流，圈与圈天然无缝）；消息线程停止后按边界把
+    // 同一条采集流切成多份 WAV。发布方式与 _record_blocks 相同：
+    // 先写数据、release 发布计数，消息线程 acquire 读取。
     //--------------------------------------------------------------------------
     static constexpr int kMaxLoopRecordTakes = 32;
     std::atomic<bool> _loop_record_enabled { false };
@@ -1839,10 +1835,10 @@ private:
     // 本次录制是音频还是 MIDI（消息线程决策：armed 的是音频轨 → 录音频）。
     bool _record_is_audio = false;
     juce::int64 _audio_record_pos = 0;   // **音频线程私有**
-    // 第 55 轮：音频录制**为什么没成**（空 = 成功/未录制）。UI 用它给用户一个明确答复，
+    // 音频录制**为什么没成**（空 = 成功/未录制）。UI 用它给用户一个明确答复，
     // 而不是"按了没反应"。
     juce::String _last_audio_record_error;
-    // 第 57 轮：非致命但需要用户知道的（片段照常落，例如"录到的是静音"）。
+    // 非致命但需要用户知道的（片段照常落，例如"录到的是静音"）。
     juce::String _last_audio_record_warning;
 
     // 节拍器（click 直接叠加在设备输出上，不走节点图 —— 避免影响序列化）。
@@ -1855,7 +1851,7 @@ private:
     int _metronome_click_elapsed = 0;
     bool _metronome_click_accent = false;
     double _metronome_click_phase = 0.0;
-    // 第 28 轮：预备拍期间的"虚拟拍点游标"。预备拍要冻结播放头（只响 click、
+    // 预备拍期间的"虚拟拍点游标"。预备拍要冻结播放头（只响 click、
     // 不推进音乐），但 click 必须一拍一拍往外走，所以这里自己带一个游标，
     // 每块 += num_samples / samples_per_beat。同样是音频线程私有。
     double _metronome_count_in_beat = 0.0;
@@ -1869,15 +1865,15 @@ private:
     // 轨道源快照：track_id -> 片段快照（_snapshot_lock 保护发布，
     // 音频线程经 CopyTrackClips 短锁取 shared_ptr；快照对象本身不可变）。
     std::map<int, TrackClipSnapshotPtr> _source_snapshots;
-    // 第 98 轮：clip_id -> 时间伸缩后的 buffer（不变调播放用）。
+    // clip_id -> 时间伸缩后的 buffer（不变调播放用）。
     std::map<int, StretchedClipCache> _stretched_clips;
-    // 第 148 轮：BPM 变化防抖（拖 BPM 滑杆每秒几十次，全量 WSOLA 不能逐次跑）。
+    // BPM 变化防抖（拖 BPM 滑杆每秒几十次，全量 WSOLA 不能逐次跑）。
     // 置脏 + 100ms 单发定时器，停止拖动 100ms 后才做一次重伸缩。
     std::atomic<bool> _tempo_stretch_dirty { false };
-    // 第 150 轮：none（不变速）片段长度刷新重入保护（消息线程）。
+    // none（不变速）片段长度刷新重入保护（消息线程）。
     std::atomic<bool> _refreshing_lengths { false };
     //==========================================================================
-    // 第 156 轮（用户："现在用 Auto 变 BPM 会导致不变速不变调的音频片段也出问题"）：
+    // （用户："现在用 Auto 变 BPM 会导致不变速不变调的音频片段也出问题"）：
     // none（不变速）片段的音频秒数是固定的，拍长 = 秒数 × BPM / 60 —— 工程 BPM
     // 一变，拍长就必须重算。旧实现只在"根 BPM 变化"的防抖定时器里刷新，
     // BPM 自动化走的是原子量路径，永远刷不到 → 播放头在音频播完之前就越过片段
@@ -1890,27 +1886,27 @@ private:
     // 超出 WSOLA 量程被夹住的片段 id：每个片段只提示一次，回到量程内清除
     // （再出界再提示）。仅消息线程（快照重建期）访问。
     std::set<int> _stretch_clamp_warned;
-    // 第 18 轮：轨道 env 触发状态（shared_ptr，随 AudioIn 节点一起注入处理器）；
+    // 轨道 env 触发状态（shared_ptr，随 AudioIn 节点一起注入处理器）；
     // 音频线程不再访问 MixEngine 的 env map（那条路径会与 UI 线程并发改写 map）。
     std::map<int, std::shared_ptr<EnvTriggerState>> _track_env_triggers;
-    // 第 19 轮（崩溃修复）：轨道输出**处理器指针**缓存（track -> TrackOutProcessor*）。
-    //
+    // （崩溃修复）：轨道输出**处理器指针**缓存（track -> TrackOutProcessor*）。
     // 为什么必须是处理器指针而不是节点 ID：音频线程每块要推音符表情/块上下文，
     // 若只缓存节点 ID，就得在音频线程调用 MixEngine::GetTrackOutProcessor(node_id)
     // 去图里查处理器——而 UI 线程增删轨道 / 重同步图时会 removeNode 并销毁该处理器。
     // 两者并发 = 音频线程拿到刚被删除的处理器指针 → **内存踩踏**，表现为随机崩溃
     // （实测 ConcurrencyTest 的"播放中编辑"压力场景每 2-3 次复现一次，
-    //  崩溃点漂移、加一句 printf 就可能不复现 —— 典型非确定性破坏）。
+    // 崩溃点漂移、加一句 printf 就可能不复现 —— 典型非确定性破坏）。
     // 现在指针在**快照重建时（UI 线程）**一次性解析并填入，音频线程只读缓存。
     // 生命周期：处理器由图拥有；节点删除时同步把这里的表项清掉（见 RebuildPlaybackSnapshot
     // 的 clear + 重新填充，以及 valueTreeChildRemoved 里的 RemoveTrackFromMixGraph）。
     std::map<int, TrackOutProcessor*> _track_out_processors;
     // MIDI 片段音符快照：track_id -> 音符列表（_snapshot_lock 保护）。
     std::map<int, std::vector<NoteSnapshot>> _note_snapshots;
+    // （MPE 数据）：track_id -> 该轨片段的原始表情事件（绝对拍，已排序）。
+    std::map<int, std::vector<august::MpeEvent>> _mpe_snapshots;
 
     //==========================================================================
-    // 第 136 轮（性能）：快照期建一次的 "音高 -> 音符指针（按开始拍升序）" 索引。
-    //
+    // （性能）：快照期建一次的 "音高 -> 音符指针（按开始拍升序）" 索引。
     // 旧实现每个音频块、每条轨都要现建一个 std::map，再对每个音高的 vector 做
     // stable_sort —— 音符越多、块率越高越贵，而且**全部在音频线程上分配内存**。
     // 现在 RebuildPlaybackSnapshot 末尾建好，音频线程只读指针；指针指向
@@ -1919,7 +1915,7 @@ private:
     std::map<int, std::map<int, std::vector<const NoteSnapshot*>>> _note_pitch_index;
     void BuildNotePitchIndex();
     //==========================================================================
-    // 第 126 轮：片段级 CC 曲线快照（track_id -> 该轨所有片段的曲线）。
+    // 片段级 CC 曲线快照（track_id -> 该轨所有片段的曲线）。
     // 拍位已经换算成**绝对拍**；播放侧每块起点求值一次就发 CC。
     // ========================================================================
     struct CcCurveSnapshot
@@ -1930,20 +1926,20 @@ private:
     std::map<int, std::vector<CcCurveSnapshot>> _cc_curve_snapshots;
     // 每个 (轨道, CC) 上一次发出去的值：避免每块重复发同一个值。
     std::map<long long, int> _last_cc_sent;
-    // 第 126 轮：本块的曲线调制（gain / pan），音频线程复用同一张表避免分配。
+    // 本块的曲线调制（gain / pan），音频线程复用同一张表避免分配。
     std::map<int, std::pair<float, float>> _curve_mod_block;
     // 乐器轨 ID 列表（_snapshot_lock 保护，调度器用）。
     std::vector<int> _instrument_track_ids;
     // 轨道"预期出声"快照：track_id -> 该轨此刻是否预期有声音
-    // （第 30 轮语义升级：不止 mute/solo 可听性，**音量为 0 同样算不出声**）。
+    // （语义升级：不止 mute/solo 可听性，**音量为 0 同样算不出声**）。
     // 静音看门狗用它区分"该响却没响"（真故障）与"本来就不会响"
     // （静音轨/零音量轨在放音符）。(_snapshot_lock 保护)
     std::map<int, bool> _track_expected_sound_snapshot;
-    // 第 129 轮（用户："有的插件如弦乐懂 CC，不能一律不发"）：
+    // （用户："有的插件如弦乐懂 CC，不能一律不发"）：
     // track_id -> 该轨的 CC7/10/11 是否由**宿主**代管。
-    //   · 内置乐器不懂 CC → 宿主代管（曲线变成声像/增益，旋钮可见）；
-    //   · 第三方插件（弦乐等）会响应 CC → **不代管**，CC 原样发给插件，
-    //     避免"宿主推一次 + 插件再推一次"的双重作用。
+    // · 内置乐器不懂 CC → 宿主代管（曲线变成声像/增益，旋钮可见）；
+    // · 第三方插件（弦乐等）会响应 CC → **不代管**，CC 原样发给插件，
+    // 避免"宿主推一次 + 插件再推一次"的双重作用。
     // 快照重建时（消息线程）算好，音频线程只读。
     std::map<int, bool> _track_host_cc_snapshot;
     // 布局版本号：仅轨道/片段结构变化（增删、移动、改长）时 +1；
@@ -1951,11 +1947,11 @@ private:
     std::atomic<juce::uint32> _layout_version { 0 };
     juce::uint32 _last_layout_version_seen = 0;
 
-    // 导出诊断（第 23 轮）：累计投递给插件的 MIDI 事件数。
+    // 导出诊断：累计投递给插件的 MIDI 事件数。
     // 用途：区分"音符被重复触发/只发 NoteOn 不发 NoteOff"（事件数随块数线性增长的
     // 异常）与"音符调度正常但电平/插件状态有问题"。只在导出日志里读取。
     std::atomic<juce::uint64> _diag_midi_events_total { 0 };
-    // 第 30 轮（看门狗误伤修复）：只累计**进了"预期出声"轨道**的 MIDI 事件。
+    // （看门狗误伤修复）：只累计**进了"预期出声"轨道**的 MIDI 事件。
     // 旧门控用上面的总数判定"本该有声"，结果静音轨/零音量轨在放音符时也被当成
     // "该响却没响"，触发自愈（重建整图 + 重开设备 = 可听见的卡顿）——
     // 用户现场日志 `silent output for 96~152 blocks` 反复出现就是这个原因。
@@ -1965,11 +1961,11 @@ private:
     ExportStats _last_export_stats;
 
     //==========================================================================
-    // 第 146 轮：交付管线的运行期状态（导出/冻结共用的"旋钮"）。
+    // 交付管线的运行期状态（导出/冻结共用的"旋钮"）。
     //==========================================================================
     // 导出响度标准化目标（0 = 关闭；-14 = 流媒体）。UI 在导出前设置。
     std::atomic<double> _export_loudness_target { 0.0 };
-    // 第 162 轮：迳限渲染范围（bounce）。
+    // 迳限渲染范围（bounce）。
     std::atomic<double> _render_range_start { -1.0 };
     std::atomic<double> _render_range_end { -1.0 };
     // 分轨/冻结渲染：强制旁通主限幅器、且**不做**整段峰值归一化（要原始信号）。
@@ -1978,7 +1974,7 @@ private:
     std::atomic<bool> _export_force_full_song { false };
     // 分轨导出：>0 时只让该轨进入渲染（配合输出静音门使用，不改模型）。
     std::atomic<int> _render_solo_track_id { 0 };
-    // 第 146 轮：导出"只导循环片段"时播放头是 0 基的，而冻结 WAV 从 0 拍起，
+    // 导出"只导循环片段"时播放头是 0 基的，而冻结 WAV 从 0 拍起，
     // 这里补上循环起点（实时路径恒为 0）。
     std::atomic<double> _frozen_beat_offset { 0.0 };
 
@@ -1994,13 +1990,13 @@ private:
 
     // 正在发声的片段音符：track_id -> note_id -> pitch（仅音频线程访问）。
     std::map<int, std::map<int, int>> _active_clip_notes;
-    // 第 115 轮：各轨曾触发过的 one-shot 音高（清场时按音高发一次 NoteOff）。
+    // 各轨曾触发过的 one-shot 音高（清场时按音高发一次 NoteOff）。
     std::map<int, std::set<int>> _active_one_shot_pitches;
     // 测试/预览音符（UI 线程访问）。
     std::map<int, int> _active_test_notes;
     std::map<int, int> _preview_notes;
 
-    // 试听状态（第 4 轮）：UI 线程设置，音频线程只读。
+    // 试听状态：UI 线程设置，音频线程只读。
     std::atomic<bool> _audition_active { false };
     std::atomic<int> _audition_track_id { -1 };
     std::atomic<int> _audition_clip_id { -1 };
@@ -2012,11 +2008,11 @@ private:
     // 试听片段的快照（_snapshot_lock 保护；构建时填充，供音频线程读取）。
     std::unique_ptr<AuditionClipData> _audition_clip_data;
 
-    // 第 71 轮：文件浏览器的音频文件试听（自带锁，不参与 _snapshot_lock 锁序）。
+    // 文件浏览器的音频文件试听（自带锁，不参与 _snapshot_lock 锁序）。
     // 音频线程在 RenderAuditionAudio 之后把它叠加到主输出。
     AudioFilePreview _file_preview;
 
-    // 第 126 轮：鼓机格子试听（播一次解码缓冲；自带锁，只有 Start/Render 短暂持有）。
+    // 鼓机格子试听（播一次解码缓冲；自带锁，只有 Start/Render 短暂持有）。
     juce::CriticalSection _drum_preview_lock;
     std::shared_ptr<juce::AudioBuffer<float>> _drum_preview_buffer;
     double _drum_preview_rate = 44100.0;
@@ -2026,23 +2022,23 @@ private:
     // 渲染共享状态镜像（注入 TrackSourceState）。
     std::atomic<bool> _render_playing { false };
     std::atomic<double> _render_bpm { 120.0 };
-    // 第 150 轮：根 BPM 的原子镜像（消息线程写）。每块先写进 _render_bpm，
+    // 根 BPM 的原子镜像（消息线程写）。每块先写进 _render_bpm，
     // 自动化命中时再覆盖 —— "BPM 只由自动化决定，无自动化段 = 顶栏根值"。
     std::atomic<double> _root_bpm { 120.0 };
-    // 第 141 轮：速度/拍号地图快照（_snapshot_lock 保护；音频线程短锁取指针）。
-    // 第 150 轮起它只提供拍号（num/den），不再提供 BPM 权威。
+    // 速度/拍号地图快照（_snapshot_lock 保护；音频线程短锁取指针）。
+    // 它只提供拍号（num/den），不再提供 BPM 权威。
     std::shared_ptr<const TempoMap> _tempo_map_snapshot;
     // 节拍器重音基准：当前拍号段从哪一拍开始、一小节多少拍（跨拍号变化时
     // 小节号不会错位；用 double 是为了 7/8 这类非整数拍小节）。
     std::atomic<double> _metronome_bar_origin { 0.0 };
     std::atomic<double> _metronome_bar_length { 4.0 };
-    // 第 83 轮（用户 17："让自动化能够实现变拍，网格自动变"）：
+    // （用户 17："让自动化能够实现变拍，网格自动变"）：
     // 自动化曲线在**音频线程**只写这两个原子量，由 SyncModelFromEngine（消息线程）
     // 搬进模型；模型一变，时间线/标尺的 GetBeatsPerBar() 与网格线自动跟着变。
     // 绝不能在音频线程写 ValueTree（硬约束 #1）。
     std::atomic<int> _render_time_sig_num { 4 };
     std::atomic<int> _render_time_sig_den { 4 };
-    // 第 18 轮：Song 模式播完（音频线程置位，消息线程消费后清位）。
+    // Song 模式播完（音频线程置位，消息线程消费后清位）。
     std::atomic<bool> _playback_finished { false };
 
     // 主输出波形捕获（音频线程写，UI 线程读）。
@@ -2055,7 +2051,7 @@ private:
 
     static constexpr juce::uint32 kMinReopenIntervalMs = 500;
     bool _device_open = false;
-    // 第 15 轮（用户问题 6）：_playing 由 UI 线程写、音频线程读（决定是否推进
+    // （用户问题 6）：_playing 由 UI 线程写、音频线程读（决定是否推进
     // 播放头/调度音符），非原子读写属数据竞争；改为原子量，并修正在
     // SetPlaying 里"先写 _playing 再写 _render_playing"造成的瞬时不一致。
     std::atomic<bool> _playing { false };
@@ -2066,9 +2062,9 @@ private:
     juce::uint32 _last_device_change_reopen = 0;
     juce::String _last_load_error;
     juce::StringArray _load_warnings;
-    // 第 139 轮：解码失败的音频片段（时间线画红色感叹号用）。
+    // 解码失败的音频片段（时间线画红色感叹号用）。
     std::set<int> _failed_audio_clip_ids;
-    // 第 138 轮：逐插件的加载明细（可能卡死，所以只在消息线程、进入前调用）。
+    // 逐插件的加载明细（可能卡死，所以只在消息线程、进入前调用）。
     std::function<void (const juce::String&)> _plugin_load_detail_hook;
     bool _skip_all_plugin_state = false;
 
@@ -2078,30 +2074,38 @@ public:
     void ReportPluginLoadDetail (const juce::String& text);
 
 private:
-    // 第 30 轮：已记录过"插件失效被跳过"的节点（每个节点每次运行只记一次，防刷屏）。
+    // 已记录过"插件失效被跳过"的节点（每个节点每次运行只记一次，防刷屏）。
     // 旧代码在这里是静默跳过——用户只见"没声音"，日志里毫无线索。
     std::set<MixNodeID> _invalid_plugin_nodes_logged;
-    // 第 140 轮（用户："有的插件死活找不到，它明明就在那里"）：
+    // （用户："有的插件死活找不到，它明明就在那里"）：
     // 上次加载失败被标记为失效的节点，**每个工程只重试一次**。
     // 旧行为是永远不重试 —— 于是用户把插件装回去/修好之后，工程里那个节点
     // 仍然是红的，只能手动替换。重试一次成本很低（一次扫包），
     // 失败了再标回去，不会反复卡启动。
     std::set<MixNodeID> _plugin_retry_attempted;
     std::atomic<double> _playhead_beats { 0.0 };
-    // 第 51 轮（跳转挂音修复）：显式跳转请求 + 上一块终点。
-    //   · _playhead_seek_pending：消息线程置位（见 SetPlayheadBeats），音频线程 exchange 取走；
-    //   · _last_block_end_beat：音频线程自己维护，用来发现"本块起点 != 上一块终点"的
-    //     隐式跳变（< 0 表示还没有过上一块）。两者任一成立 → 本块开头清一次在响音符。
+    // （BPM 自动化下实时播放与导出不一致）：每块**开头**的拍位。
+    // 音频片段源、包络触发和冻结轨渲染都必须用这个（对齐本块样本 0 的位置）；
+    // 旧的 _playhead_beats 在实时路径里 AdvancePlayhead 后已是块尾，会整体超前一块。
+    std::atomic<double> _block_start_beat { 0.0 };
+    // （跳转挂音修复）：显式跳转请求 + 上一块终点。
+    // · _playhead_seek_pending：消息线程置位（见 SetPlayheadBeats），音频线程 exchange 取走；
+    // · _last_block_end_beat：音频线程自己维护，用来发现"本块起点 != 上一块终点"的
+    // 隐式跳变（< 0 表示还没有过上一块）。两者任一成立 → 本块开头清一次在响音符。
     std::atomic<bool> _playhead_seek_pending { false };
     std::atomic<double> _last_block_end_beat { -1.0 };
+    // （用户："有时 midi 音符还是无法正常结束"）：记录上一块是否在走带；
+    // 播放 -> 停止的边沿一定发一次全通道 All Notes Off / All Sound Off（即使
+    // active_notes 已空，防止插件侧漏掉 NoteOff 的长鸣）。
+    std::atomic<bool> _midi_last_playing { false };
     std::atomic<double> _loop_length_beats { 16.0 };
-    // 用户循环区（第 7 轮 Pattern/Segment 播放）：启用时播放头在区内回绕。
-    // 第 8 轮：循环边界不"快照在按下瞬间"——片段移动/改长时由模型监听实时刷新，
+    // 用户循环区（ Pattern/Segment 播放）：启用时播放头在区内回绕。
+    // 循环边界不"快照在按下瞬间"——片段移动/改长时由模型监听实时刷新，
     // 播放中移动/改长片段不会错位。焦点片段 _focus_clip_id 保证只播放目标内容。
     std::atomic<bool> _user_loop_enabled { false };
     std::atomic<double> _user_loop_start { 0.0 };
     std::atomic<double> _user_loop_length { 16.0 };
-    // 循环区间（第 19 轮，用户问题 9）：时间线标尺拖出的常驻循环区。
+    // 循环区间（，用户问题 9）：时间线标尺拖出的常驻循环区。
     // 与 _user_loop_* 分开：焦点循环只服务 Pattern/Segment，本组服务整曲编曲，
     // 停止播放后依然有效。_loop_region_enabled 仅在 start < end 时为 true。
     std::atomic<bool> _loop_region_enabled { false };
@@ -2109,29 +2113,29 @@ private:
     std::atomic<double> _loop_region_end { 0.0 };
     // 焦点片段（Pattern/Segment 模式）：非 0 时只播放该片段（音频 + 音符）。
     std::atomic<int> _focus_clip_id { 0 };
-    // 第 97 轮：听全部模式下用于"片段长度实时跟随"的片段 id（0 = 未启用）。
+    // 听全部模式下用于"片段长度实时跟随"的片段 id（0 = 未启用）。
     std::atomic<int> _clip_loop_clip_id { 0 };
     // Song 模式：到达工程末尾时停止（而非回绕）。
     std::atomic<bool> _stop_at_end { false };
     std::atomic<int> _play_mode { 0 };
 
-    // 已同步进引擎的 pattern 内嵌套轨道 id（第 10 轮；pattern 片段被删时据此清理）。
+    // 已同步进引擎的 pattern 内嵌套轨道 id（；pattern 片段被删时据此清理）。
     std::set<int> _synced_pattern_track_ids;
 
-    // 测试钩子（第 15 轮）：关闭 MIDI 事件排序修正，用于验证回归测试有效。
+    // 测试钩子：关闭 MIDI 事件排序修正，用于验证回归测试有效。
     bool _test_disable_midi_ordering_fix = false;
 
     //==========================================================================
-    // 第 20 轮（用户问题 6）：音频路径健康监控的自愈状态。
+    // （用户问题 6）：音频路径健康监控的自愈状态。
     // 音频线程只做原子自增（绝不做图/锁/分配操作）；消息线程在 PollAudioHealth
     // 里读取并执行恢复。这正是"音频线程不许碰模型/图"约定的延续。
     std::atomic<int> _callback_crash_blocks { 0 };   // 被 SEH 静音的整块累计
     std::atomic<int> _silent_block_streak { 0 };     // 连续静音块（有回调在跑时）
-    // 第 27 轮：静音看门狗的"本该有声"门控（见 kMidiActivityWindowBlocks）。
-    // 第 30 轮：改看**预期出声轨**的计数器（_diag_expected_sound_midi_events_total）。
+    // 静音看门狗的"本该有声"门控（见 kMidiActivityWindowBlocks）。
+    // 改看**预期出声轨**的计数器（_diag_expected_sound_midi_events_total）。
     // 这三个都是**音频回调私有**（只有音频回调读写，不加锁、不进消息线程）：
-    //   _expected_sound_midi_total_seen 上一次看到的"预期出声 MIDI"投递总数
-    //   _blocks_since_midi_activity     距上次"有该响的 MIDI 事件"过了多少块
+    // _expected_sound_midi_total_seen 上一次看到的"预期出声 MIDI"投递总数
+    // _blocks_since_midi_activity     距上次"有该响的 MIDI 事件"过了多少块
     juce::uint64 _expected_sound_midi_total_seen = 0;
     int _blocks_since_midi_activity = 0;
     std::atomic<int> _audio_path_recoveries { 0 };   // 自愈触发次数
@@ -2144,9 +2148,9 @@ private:
     // 自愈节流 + 测试钩子（强制重开设备，让恢复路径在无设备环境下可测）。
     std::atomic<juce::uint32> _last_recovery_ms { 0 };
     std::atomic<bool> _forced_recovery { false };
-    // 第 22 轮（重开风暴修复）：连续自愈次数。音频路径恢复正常后由
+    // （重开风暴修复）：连续自愈次数。音频路径恢复正常后由
     // PollAudioHealth 清零；连续自愈时指数退避，保证"恢复本身触发下一次恢复"
-    // 这类自激环路不会变成每 1.5 秒一轮的无限重开（用户日志的 #1..#52）。
+    // 这类自激环路不会变成每 1.5 秒一次的无限重开（用户日志的 #1..#52）。
     std::atomic<int> _consecutive_recoveries { 0 };
     // 连续静音多少块才认定"音频路径已死"。阈值按块数而不是毫秒：
     // 块大小 256~1024 时约等于 0.3~1.2 秒，既不会误杀正常的长静音段
@@ -2160,18 +2164,18 @@ private:
 
     std::atomic<float> _last_mix_peak { 0.0f };
 
-    // 第 110 轮：氛围灯"看哪个频段"用的三路能量（低 / 中 / 高，0..1 RMS）。
+    // 氛围灯"看哪个频段"用的三路能量（低 / 中 / 高，0..1 RMS）。
     // 音频线程只写原子量；_amb_lp/_amb_bp 是同一线程专用的一阶滤波状态（无锁无分配）。
     std::atomic<float> _band_low { 0.0f }, _band_mid { 0.0f }, _band_high { 0.0f };
     float _amb_lp = 0.0f, _amb_bp = 0.0f;
     std::atomic<int> _last_mixed_clip_count { 0 };
-    // 第 15 轮（用户问题 6）：采样率由音频线程在 audioDeviceAboutToStart 写入、
+    // （用户问题 6）：采样率由音频线程在 audioDeviceAboutToStart 写入、
     // 音频线程（AdvancePlayhead/ScheduleMidiForBlock）与自己读——但设备重开/
     // 导出时也可能被其它线程读取。非原子 double 在 32 位或撕裂读下会被读到
     // 半写值（= 巨大/NaN 的 beats_per_sample → 播放头瞬间跳飞、听不到声音），
     // 因此改为原子量。
     std::atomic<double> _sample_rate { 44100.0 };
-    // 第 47 轮：最近被改动的插件参数（node << 32 | index；-1 = 无）。
+    // 最近被改动的插件参数（node << 32 | index；-1 = 无）。
     // 打包成单个 64 位原子量，避免两个原子量被"撕裂"读出错配的 (node,index)。
     std::atomic<juce::int64> _pending_plugin_param_edit { -1 };
 
@@ -2179,15 +2183,15 @@ private:
 };
 
 //==============================================================================
-// 第 103 轮：RebuildPlaybackSnapshot 调用计数（回归探针用）。
+// RebuildPlaybackSnapshot 调用计数（回归探针用）。
 // **故意做成非成员** —— 加成员 = ABI 变更 = 全量重编；自由函数不动类布局。
 // 定义在 AudioEngineSnapshot.cpp。
 //==============================================================================
 int AudioDebugSnapshotRebuildCount();
 void AudioDebugSnapshotRebuildReset();
 
-// 第 155 轮：时间伸缩的音质探针入口（纹波 / 频谱纯度 / 接缝跳变）。
-// 第 159 轮：默认走相位声码器（放慢质量）；Old 版本保留 WSOLA 供 A/B 对照。
+// 时间伸缩的音质探针入口（纹波 / 频谱纯度 / 接缝跳变）。
+// 默认走相位声码器（放慢质量）；Old 版本保留 WSOLA 供 A/B 对照。
 // 两者**故意做成非成员**，不动类布局。定义在 AudioEngineSnapshot.cpp。
 std::shared_ptr<juce::AudioBuffer<float>> AudioDebugStretchForTest (
     const juce::AudioBuffer<float>& src, double ratio);

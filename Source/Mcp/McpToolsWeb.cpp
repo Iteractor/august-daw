@@ -4,27 +4,25 @@
 #include "McpToolRegistry.h"
 
 //==============================================================================
-// 第 67 轮（用户："我使用 deepseekAPI，让它可以联网搜索"）：
+// （用户："我使用 deepseekAPI，让它可以联网搜索"）：
 // **联网搜索 / 读网页**。
-//
-// 关键事实（第 67 轮核实）：
-//   · DeepSeek **网页版**有联网开关，但 **API 本身不带联网** —— 用 API 自建的应用
-//     问"今天大盘多少点"，模型只能拿训练数据编。
-//   · DeepSeek 已经出了**官方的 Search / Fetch 两个工具端点**（与 chat 共用同一个
-//     Bearer Key，5 元 / 千次成功请求，5 QPS）：
-//        POST <base>/tools/search   { "query": "...", "max_results": 10 }
-//        POST <base>/tools/fetch    { "url": "https://..." }
-//     返回结构化结果（title / url / snippet / summary / date / rank / authority），
-//     fetch 直接把网页转成 Markdown。
-//   所以**不需要第三方搜索 API**（Tavily 之类中文时效差，还要跨境部署）。
-//
+// 关键事实（核实）：
+// · DeepSeek **网页版**有联网开关，但 **API 本身不带联网** —— 用 API 自建的应用
+// 问"今天大盘多少点"，模型只能拿训练数据编。
+// · DeepSeek 已经出了**官方的 Search / Fetch 两个工具端点**（与 chat 共用同一个
+// Bearer Key，5 元 / 千次成功请求，5 QPS）：
+// POST <base>/tools/search   { "query": "...", "max_results": 10 }
+// POST <base>/tools/fetch    { "url": "https://..." }
+// 返回结构化结果（title / url / snippet / summary / date / rank / authority），
+// fetch 直接把网页转成 Markdown。
+// 所以**不需要第三方搜索 API**（Tavily 之类中文时效差，还要跨境部署）。
 // 设计要点（都来自"工具调用踩坑"的通行经验）：
-//   · **返回必须短**：把网页正文/搜索结果原样塞回模型会挤爆上下文 —— 这里结果只留
-//     title/url/snippet（+可选 summary），网页正文截断到 8000 字符。
-//   · **工具要"语义化"**：给 AI 的是 `web_search(query)`，而不是"你自己拼 URL"。
-//   · **失败要可读**：没有 Key / 网络失败 / 429 限流，分别给不同错误码 + 中文原因，
-//     模型看到之后能自己改正（换关键词、别再重试）。
-//   · **不配置就不注册**：没填 API Key 时这两个工具不出现，避免模型反复调用然后失败。
+// · **返回必须短**：把网页正文/搜索结果原样塞回模型会挤爆上下文 —— 这里结果只留
+// title/url/snippet（+可选 summary），网页正文截断到 8000 字符。
+// · **工具要"语义化"**：给 AI 的是 `web_search(query)`，而不是"你自己拼 URL"。
+// · **失败要可读**：没有 Key / 网络失败 / 429 限流，分别给不同错误码 + 中文原因，
+// 模型看到之后能自己改正（换关键词、别再重试）。
+// · **不配置就不注册**：没填 API Key 时这两个工具不出现，避免模型反复调用然后失败。
 //==============================================================================
 
 #include "AppLog.h"
@@ -171,7 +169,7 @@ juce::String RequireApiKey()
 //==============================================================================
 void RegisterWebTools (McpToolRegistry& registry)
 {
-    // 没有 Key 就不注册：否则模型会反复调一个必然失败的工具，浪费一整轮推理。
+    // 没有 Key 就不注册：否则模型会反复调一个必然失败的工具，浪费一次推理。
     if (GetAiApiKeySetting().trim().isEmpty())
     {
         AppLog::Log ("mcp: web tools not registered (no API key configured)");
@@ -214,8 +212,8 @@ void RegisterWebTools (McpToolRegistry& registry)
                 Fail ("bad_argument", juce::String (u8"query 不能为空。"));
 
             // ★ 官方字段名是 **count**（不是 max_results）。未知字段会被服务端**静默忽略**，
-            //   所以写错名字不会报错、只是永远拿默认 10 条 —— 那种 bug 最难查。
-            //   这里同时接受老名字 max_results（模型/提示词里可能还这么写）。
+            // 所以写错名字不会报错、只是永远拿默认 10 条 —— 那种 bug 最难查。
+            // 这里同时接受老名字 max_results（模型/提示词里可能还这么写）。
             const int count = juce::jlimit (1, 50,
                                             GetInt (args, "count",
                                                     GetInt (args, "max_results", 8)));
@@ -272,7 +270,7 @@ void RegisterWebTools (McpToolRegistry& registry)
                 Set (row, "snippet", GetString (item, "snippet"));
 
                 // ★ summary 是官方专门「给模型读」的长摘要（600~800 字），比 snippet 有用；
-                //   但一条 800 字 × 10 条会把上下文吃掉一半 —— 截到 400 字。
+                // 但一条 800 字 × 10 条会把上下文吃掉一半 —— 截到 400 字。
                 auto summary = GetString (item, "summary");
                 if (summary.isNotEmpty())
                     Set (row, "summary", summary.substring (0, 400));

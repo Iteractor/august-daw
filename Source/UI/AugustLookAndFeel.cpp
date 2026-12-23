@@ -5,15 +5,15 @@
 namespace august::ui {
 
 namespace {
-// 第 102 轮（用户"右上和左下圆角幅度增大 50%"）：3.0 -> 4.5。
-// 第 153 轮（用户"圆角不要太多太过分"）：4.5 -> 3.0 —— 按钮保持"左上直角 +
+// （用户"右上和左下圆角幅度增大 50%"）：3.0 -> 4.5。
+// （用户"圆角不要太多太过分"）：4.5 -> 3.0 —— 按钮保持"左上直角 +
 // 其余三角微圆"的识别形状，但不再像胶囊。
 constexpr float kButtonCorner = 3.0f;
 }
 
 AugustLookAndFeel::AugustLookAndFeel()
 {
-    // 第 170 轮（用户："看看有没有更好看的字体"）：系统里装了微软雅黑 UI，
+    // （用户："看看有没有更好看的字体"）：系统里装了微软雅黑 UI，
     // 比 JUCE 默认字体在中文下更利落、数字宽度也更整齐。只改默认无衬线族，
     // 等宽字体（代码 / 表达式）不受影响。
     setDefaultSansSerifTypefaceName (juce::String (u8"Microsoft YaHei UI"));
@@ -35,7 +35,7 @@ void AugustLookAndFeel::ApplyTheme()
     setColour (juce::TextButton::buttonColourId, t.control_bg);
     setColour (juce::TextButton::buttonOnColourId, t.control_on);
     setColour (juce::TextButton::textColourOffId, t.text);
-    // 第 144 轮：点亮态文字以前写死白色 —— 浅色主题下"点亮底"本身就是浅蓝，
+    // 点亮态文字以前写死白色 —— 浅色主题下"点亮底"本身就是浅蓝，
     // 白字压浅蓝几乎看不见。按底色的明度自动选黑/白。
     setColour (juce::TextButton::textColourOnId, august::ui::Theme::ReadableTextOn (t.control_on));
     setColour (juce::ToggleButton::textColourId, t.text);
@@ -64,7 +64,7 @@ void AugustLookAndFeel::ApplyTheme()
     setColour (juce::ListBox::backgroundColourId, t.panel_bg);
     setColour (juce::ListBox::textColourId, t.text);
 
-    // ---- 弹窗（第 176 轮：AlertWindow 原来沿用 V4 固定深色方案，浅色主题下是一块深灰）----
+    // ---- 弹窗（AlertWindow 原来沿用 V4 固定深色方案，浅色主题下是一块深灰）----
     setColour (juce::AlertWindow::backgroundColourId, t.panel_bg);
     setColour (juce::AlertWindow::textColourId, t.text);
     setColour (juce::AlertWindow::outlineColourId, t.grid_line);
@@ -98,7 +98,7 @@ juce::Label* AugustLookAndFeel::createSliderTextBox (juce::Slider& slider)
     auto* label = juce::LookAndFeel_V4::createSliderTextBox (slider);
     if (label != nullptr)
     {
-        // 第 176 轮：数值框的颜色不再在构造时拷贝旧主题色，而是绑定槽位。
+        // 数值框的颜色不再在构造时拷贝旧主题色，而是绑定槽位。
         Theme::BindColour (*label, juce::Label::textColourId, ThemeSlot::text);
         Theme::BindColour (*label, juce::Label::backgroundColourId, ThemeSlot::control_bg);
         Theme::BindColour (*label, juce::Label::outlineColourId, ThemeSlot::grid_line);
@@ -113,7 +113,7 @@ juce::Label* AugustLookAndFeel::createSliderTextBox (juce::Slider& slider)
 void AugustLookAndFeel::drawCallOutBoxBackground (juce::CallOutBox& box, juce::Graphics& g,
                                                   const juce::Path& path, juce::Image&)
 {
-    // 第 176 轮：取色器 / 下拉气泡统一成扁平主题面板（去掉 V4 暗底 + 8px 黑投影）。
+    // 取色器 / 下拉气泡统一成扁平主题面板（去掉 V4 暗底 + 8px 黑投影）。
     if (box.getWidth() <= 0 || box.getHeight() <= 0)
         return;
     const auto& t = Theme::Current();
@@ -262,7 +262,7 @@ void AugustLookAndFeel::BroadcastRepaint()
 }
 
 //==============================================================================
-// 第 111 轮：标题栏三颗按钮（最小化 / 最大化 / 关闭）。
+// 标题栏三颗按钮（最小化 / 最大化 / 关闭）。
 // Button 的点击由 DocumentWindow 内部注册的 listener 处理，这里只管画。
 //==============================================================================
 namespace
@@ -320,7 +320,7 @@ juce::Button* AugustLookAndFeel::createDocumentWindowButton (int buttonType)
 }
 
 //==============================================================================
-// 第 111 轮：标题栏跟随主题。
+// 标题栏跟随主题。
 // LookAndFeel_V4 用 getCurrentColourScheme().getUIColour(widgetBackground) 画标题栏，
 // 那是 V4 的固定深色，与 ResizableWindow::backgroundColourId 无关 ——
 // 所以窗口内容都变浅了，标题栏仍是深青灰（用户截图 2 里很显眼）。
@@ -356,10 +356,10 @@ juce::Path AugustLookAndFeel::MakeButtonShape (juce::Rectangle<float> bounds, fl
     const float r = juce::jlimit (0.0f, juce::jmin (bounds.getWidth(), bounds.getHeight()) * 0.5f,
                                   radius);
 
-    // 第 106 轮（用户："把按钮统一改成左上角方角，其他圆角，注意不要产生伪影"）：
+    // （用户："把按钮统一改成左上角方角，其他圆角，注意不要产生伪影"）：
     // 用**一条**带逐角开关的圆角矩形路径（cornerSizeX/Y + 4 个 curve 开关）——
     // 左上角直角、右上/右下/左下圆角。绝不"圆角矩形 + 补角小矩形"相加
-    // （第 105 轮那两个直角符号伪影就是这么来的）。
+    // （那两个直角符号伪影就是这么来的）。
     juce::Path path;
     path.addRoundedRectangle (bounds.getX(), bounds.getY(),
                               bounds.getWidth(), bounds.getHeight(),
@@ -379,7 +379,7 @@ void AugustLookAndFeel::drawButtonBackground (juce::Graphics& g, juce::Button& b
     auto colour = background_colour;
 
     // 与 LookAndFeel_V4 一致的明暗逻辑：悬停提亮、按下压暗，保证可感知反馈。
-    // 第 176 轮：悬停改用 Theme::Shade（浅色下 brighter 几乎无变化，深色下提亮）。
+    // 悬停改用 Theme::Shade（浅色下 brighter 几乎无变化，深色下提亮）。
     if (should_draw_down)
         colour = colour.darker (0.12f);
     else if (should_draw_highlighted)

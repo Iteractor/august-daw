@@ -14,7 +14,7 @@ constexpr int kSidechainMinInputs = 4;    // plugin needs >= 4 inputs for sidech
 } // namespace
 
 //==============================================================================
-// 第 148 轮（批次 4）：采样文件解码（**消息线程**调用）。
+// （批次 4）：采样文件解码（**消息线程**调用）。
 // 每次调用临时建一个 AudioFormatManager（registerBasicFormats：WAV/AIFF，
 // 以及编译开关打开时的 MP3/OGG/FLAC）——解码是低频操作（加载工程 / 用户选
 // 文件时各一次），临时对象的构造成本可忽略，不值得为它维护全局单例。
@@ -48,7 +48,7 @@ std::shared_ptr<juce::AudioBuffer<float>> DecodeSampleFileForSampler (
 }
 
 //==============================================================================
-// 第 12 轮：内置 DSP 节点（com/sep/spl/chg/mono/vol/vol-dB/bal/pan/delay/meter/probe）
+// 内置 DSP 节点（com/sep/spl/chg/mono/vol/vol-dB/bal/pan/delay/meter/probe）
 //==============================================================================
 UtilityKind UtilityKindForType (MixNodeType type)
 {
@@ -68,33 +68,33 @@ UtilityKind UtilityKindForType (MixNodeType type)
         case MixNodeType::kMeter:        return UtilityKind::kMeter;
         case MixNodeType::kProbe:        return UtilityKind::kProbe;
         case MixNodeType::kEnv:          return UtilityKind::kEnv;
-        // 第 19 轮（用户问题 6）：变调（音分）/ 图内音频进出口。
+        // （用户问题 6）：变调（音分）/ 图内音频进出口。
         case MixNodeType::kPitch:        return UtilityKind::kPitch;
         case MixNodeType::kAudioInput:   return UtilityKind::kAudioInput;
         case MixNodeType::kAudioOutput:  return UtilityKind::kAudioOutput;
-        // 第 38 轮：推子（音量 + 声像）。
+        // 推子（音量 + 声像）。
         case MixNodeType::kFader:        return UtilityKind::kGainPan;
         case MixNodeType::kPolarity:     return UtilityKind::kPolarity;
-        // 第 112 轮。
+        // 。
         case MixNodeType::kHoldMs:       return UtilityKind::kHoldMs;
         case MixNodeType::kHoldBeats:    return UtilityKind::kHoldBeats;
         case MixNodeType::kMidiTranspose: return UtilityKind::kMidiTranspose;
         case MixNodeType::kMidiNormalize: return UtilityKind::kMidiNormalize;
         case MixNodeType::kMidiSender:   return UtilityKind::kMidiSender;
         case MixNodeType::kMidiReceiver: return UtilityKind::kMidiReceiver;
-        // 第 145 轮（批次 1）：内置混音处理三件套。
+        // （批次 1）：内置混音处理三件套。
         case MixNodeType::kEq:           return UtilityKind::kEq;
         case MixNodeType::kCompressor:   return UtilityKind::kCompressor;
         case MixNodeType::kReverb:       return UtilityKind::kReverb;
-        // 第 176 轮：内置限幅器。
+        // 内置限幅器。
         case MixNodeType::kLimiter:      return UtilityKind::kLimiter;
-        // 第 148 轮（批次 4）：内置采样器。
+        // （批次 4）：内置采样器。
         case MixNodeType::kSampler:      return UtilityKind::kSampler;
-        // 第 153 轮：原生 SF2 采样器。
+        // 原生 SF2 采样器。
         case MixNodeType::kSf2:          return UtilityKind::kSf2;
-        // 第 154 轮：内置乐器 3x Osc。
+        // 内置乐器 3x Osc。
         case MixNodeType::kOsc3:         return UtilityKind::kOsc3;
-        // 第 156 轮：内置乐器 Bit Invader（手绘波表）。
+        // 内置乐器 Bit Invader（手绘波表）。
         case MixNodeType::kBitInvader:   return UtilityKind::kBitInvader;
         default:                         return UtilityKind::kMeter;
     }
@@ -104,7 +104,7 @@ bool UtilityHasParam (MixNodeType type) noexcept
 {
     switch (type)
     {
-        // 第 19 轮：新节点各带一个参数（音分 / 增益 dB）。
+        // 新节点各带一个参数（音分 / 增益 dB）。
         case MixNodeType::kPitch:
         case MixNodeType::kAudioInput:
         case MixNodeType::kAudioOutput:
@@ -121,19 +121,19 @@ bool UtilityHasParam (MixNodeType type) noexcept
         case MixNodeType::kMidiTranspose:
         case MixNodeType::kMidiNormalize:
         case MixNodeType::kProbe:
-        // 第 145 轮（批次 1）：EQ / 压缩器 / 混响都带参数。
+        // （批次 1）：EQ / 压缩器 / 混响都带参数。
         case MixNodeType::kEq:
         case MixNodeType::kCompressor:
         case MixNodeType::kReverb:
-        // 第 148 轮（批次 4）：采样器带 6 个参数。
+        // （批次 4）：采样器带 6 个参数。
         case MixNodeType::kSampler:
-        // 第 153 轮：SF2 采样器带 2 个参数（增益 / 释音倍率）。
+        // SF2 采样器带 2 个参数（增益 / 释音倍率）。
         case MixNodeType::kSf2:
-        // 第 154 轮：3x Osc 带 14 个参数（三路波形/音量/半音 + ADSR + 增益）。
+        // 3x Osc 带 14 个参数（三路波形/音量/半音 + ADSR + 增益）。
         case MixNodeType::kOsc3:
-        // 第 156 轮：Bit Invader 带 11 个参数（周期/插值/音量/声像/移调/微调 + ADSR + 增益）。
+        // Bit Invader 带 11 个参数（周期/插值/音量/声像/移调/微调 + ADSR + 增益）。
         case MixNodeType::kBitInvader:
-        // 第 176 轮：限幅器带 3 个参数（阈值 / 释放 / 补偿增益）。
+        // 限幅器带 3 个参数（阈值 / 释放 / 补偿增益）。
         case MixNodeType::kLimiter:
             return true;
         default:
@@ -151,7 +151,7 @@ UtilityNodeProcessor::UtilityNodeProcessor (UtilityKind kind, int pin_count,
     for (size_t i = 0; i < (size_t) _param_count; ++i)
         _params[i].store ((float) _defs[i].default_value, std::memory_order_relaxed);
 
-    // 第 13 轮：标准参数树（JUCE 8 自动化经 getParameters() 读写；
+    // 标准参数树（JUCE 8 自动化经 getParameters() 读写；
     // 参数对象持有处理器指针，setValue 写穿到 _params）。
     {
         juce::AudioProcessorParameterGroup group ("utility", getName(), {});
@@ -200,12 +200,12 @@ const juce::String UtilityNodeProcessor::getName() const
         case UtilityKind::kDelayBeats:  return "delay";
         case UtilityKind::kMeter:       return "meter";
         case UtilityKind::kEnv:         return "env";
-        // 第 21 轮修复：这三个节点以前落进 default 分支、被当成 "probe"
+        // 修复：这三个节点以前落进 default 分支、被当成 "probe"
         // （自动化菜单里 pitch 节点显示成 "probe: Pitch"）。
         case UtilityKind::kPitch:       return "pitch";
         case UtilityKind::kAudioInput:  return "a-in";
         case UtilityKind::kAudioOutput: return "a-out";
-        // 第 38 轮：推子（自动化目标里显示为 fader: Volume / Pan）。
+        // 推子（自动化目标里显示为 fader: Volume / Pan）。
         case UtilityKind::kGainPan:     return "fader";
         case UtilityKind::kPolarity:    return "inv";
         case UtilityKind::kHoldMs:      return "hold";
@@ -214,25 +214,25 @@ const juce::String UtilityNodeProcessor::getName() const
         case UtilityKind::kMidiNormalize: return "norm";
         case UtilityKind::kMidiSender:  return "m-send";
         case UtilityKind::kMidiReceiver: return "m-recv";
-        // 第 145 轮（批次 1）：混音处理三件套（自动化目标里显示 eq / comp / rvrb）。
+        // （批次 1）：混音处理三件套（自动化目标里显示 eq / comp / rvrb）。
         case UtilityKind::kEq:          return "eq";
         case UtilityKind::kCompressor:  return "comp";
         case UtilityKind::kReverb:      return "rvrb";
-        // 第 176 轮：限幅器（自动化显示 limiter）。
+        // 限幅器（自动化显示 limiter）。
         case UtilityKind::kLimiter:     return "limiter";
-        // 第 148 轮（批次 4）：内置采样器。
+        // （批次 4）：内置采样器。
         case UtilityKind::kSampler:     return "sampler";
-        // 第 153 轮：原生 SF2 采样器（自动化目标里显示 sf2）。
+        // 原生 SF2 采样器（自动化目标里显示 sf2）。
         case UtilityKind::kSf2:         return "sf2";
-        // 第 154 轮：3x Osc（自动化目标里显示 osc3）。
+        // 3x Osc（自动化目标里显示 osc3）。
         case UtilityKind::kOsc3:        return "osc3";
-        // 第 156 轮：Bit Invader（自动化目标里显示 bwave）。
+        // Bit Invader（自动化目标里显示 bwave）。
         case UtilityKind::kBitInvader:  return "bwave";
         default:                        return "probe";
     }
 }
 
-// 第 20 轮（用户问题 5）：析构在 .cpp 里定义，因为 _pitch 是
+// （用户问题 5）：析构在 .cpp 里定义，因为 _pitch 是
 // unique_ptr<PitchShifter>，而头文件里 PitchShifter 只有前置声明。
 // 放在这里也保证 PitchShifter 的完整定义只出现在真正用它的编译单元。
 UtilityNodeProcessor::~UtilityNodeProcessor() = default;
@@ -242,15 +242,15 @@ void UtilityNodeProcessor::prepareToPlay (double sample_rate, int samples_per_bl
     ignoreUnused (samples_per_block);
     _sample_rate = sample_rate > 0.0 ? sample_rate : 48000.0;
 
-    // 第 20 轮（用户问题 5）：pitch 节点的延迟线移到自包含的 PitchShifter
+    // （用户问题 5）：pitch 节点的延迟线移到自包含的 PitchShifter
     // （Source/Mix/MixPitchDsp.{h,cpp}）。这里只创建/准备它——pitch 的状态
     // 再也不会与其它 IO 节点共用同一处理器状态，出错也只影响这一个节点。
-    // 第 40 轮：推子节点（kGainPan）也要变调器 —— 它多了第 3 个参数 Pitch（半音），
+    // 推子节点（kGainPan）也要变调器 —— 它多了第 3 个参数 Pitch（半音），
     // 由弯音轮推动。0 半音时 PitchShifter 自己真旁通，所以默认轨道**零开销、零延迟、
     // 零伪影**（这和"给每轨无条件挂一个变调器"完全是两回事）。
     if (_kind == UtilityKind::kPitch || _kind == UtilityKind::kGainPan)
     {
-        // 第 60 轮：改用**相位声码器**变调（旧的延迟线变调有固有"颤"）。
+        // 改用**相位声码器**变调（旧的延迟线变调有固有"颤"）。
         if (_pitch == nullptr)
             _pitch = std::make_unique<PhaseVocoderPitchShifter>();
         _pitch->Prepare (_sample_rate, juce::jmax (64, samples_per_block));
@@ -260,7 +260,7 @@ void UtilityNodeProcessor::prepareToPlay (double sample_rate, int samples_per_bl
         _pitch.reset();
     }
 
-    // 第 176 轮：限幅器包络复位（重新 prepare 时不要带着旧增益）。
+    // 限幅器包络复位（重新 prepare 时不要带着旧增益）。
     if (_kind == UtilityKind::kLimiter)
     {
         _lim_gain_env = 1.0f;
@@ -301,7 +301,7 @@ void UtilityNodeProcessor::prepareToPlay (double sample_rate, int samples_per_bl
         _delay_line.setSize (2, max_samples);
         _delay_line.clear();
         _delay_write = 0;
-        // 第 13 轮：初始延迟直接按当前参数设定（静态延迟无需斜坡；
+        // 初始延迟直接按当前参数设定（静态延迟无需斜坡；
         // 平滑只负责播放中参数变化，50ms 时间常数）。
         _delay_samples_current = 0.0;
         if (_param_count > 0)
@@ -315,15 +315,15 @@ void UtilityNodeProcessor::prepareToPlay (double sample_rate, int samples_per_bl
         _hold_phase_samples = 0;
     }
 
-    // 第 112 轮：MIDI 事件暂存预分配 4KB（足够一个渲染块的事件量），
+    // MIDI 事件暂存预分配 4KB（足够一个渲染块的事件量），
     // 之后音频线程只 clear/addEvent/swapWith，不再分配。
     if (_kind == UtilityKind::kMidiTranspose || _kind == UtilityKind::kMidiNormalize)
         _midi_scratch.ensureSize (4096);
 
     //==========================================================================
-    // 第 145 轮（批次 1）：混音处理三件套的状态准备。
+    // （批次 1）：混音处理三件套的状态准备。
     // ★ Eq：先给每个滤波器一份**真实**系数（分配发生在这里，不在音频线程），
-    //   之后 processBlock 只做「栈上算 array -> 原地赋值」。
+    // 之后 processBlock 只做「栈上算 array -> 原地赋值」。
     //==========================================================================
     if (_kind == UtilityKind::kEq)
     {
@@ -367,7 +367,7 @@ void UtilityNodeProcessor::prepareToPlay (double sample_rate, int samples_per_bl
     }
 
     //==========================================================================
-    // 第 148 轮（批次 4）：采样器 —— voice 全部复位 + ADSR 采样率。
+    // （批次 4）：采样器 —— voice 全部复位 + ADSR 采样率。
     // voice 是固定 8 个的 std::array（构造时就位，无堆分配）；
     // 采样数据本身由消息线程 SetSamplerSample 发布，这里不碰。
     //==========================================================================
@@ -389,7 +389,7 @@ void UtilityNodeProcessor::prepareToPlay (double sample_rate, int samples_per_bl
     }
 
     //==========================================================================
-    // 第 154 轮：3x Osc —— 8 个 voice 全部复位（固定 std::array，无堆分配）。
+    // 3x Osc —— 8 个 voice 全部复位（固定 std::array，无堆分配）。
     //==========================================================================
     if (_kind == UtilityKind::kOsc3)
     {
@@ -413,7 +413,7 @@ void UtilityNodeProcessor::prepareToPlay (double sample_rate, int samples_per_bl
     }
 
     //==========================================================================
-    // 第 153 轮：SF2 采样器 —— 32 个 voice 全部复位；预置数据由消息线程发布。
+    // SF2 采样器 —— 32 个 voice 全部复位；预置数据由消息线程发布。
     //==========================================================================
     if (_kind == UtilityKind::kSf2)
     {
@@ -423,8 +423,8 @@ void UtilityNodeProcessor::prepareToPlay (double sample_rate, int samples_per_bl
     }
 
     //==========================================================================
-    // 第 156 轮：Bit Invader —— 8 个 voice 全部复位（固定 std::array，无堆分配）。
-    //   波表本身由消息线程 SetBitInvaderWave 发布，这里不碰（采样率变了也不用重读）。
+    // Bit Invader —— 8 个 voice 全部复位（固定 std::array，无堆分配）。
+    // 波表本身由消息线程 SetBitInvaderWave 发布，这里不碰（采样率变了也不用重读）。
     //==========================================================================
     if (_kind == UtilityKind::kBitInvader)
     {
@@ -486,9 +486,9 @@ void UtilityNodeProcessor::MakeButterworthHP (Biquad& b, double freq_hz, double 
 }
 
 //==============================================================================
-// 第 145 轮（批次 1）：EQ 三段系数重建。
+// （批次 1）：EQ 三段系数重建。
 // ★ 音频线程零分配：ArrayCoefficients::makeXxx 返回 std::array（栈上），
-//   再原地写进已分配的 Coefficients（容量 8，5 个系数不会触发扩容）。
+// 再原地写进已分配的 Coefficients（容量 8，5 个系数不会触发扩容）。
 //==============================================================================
 void UtilityNodeProcessor::UpdateEqCoefficients() noexcept
 {
@@ -509,7 +509,7 @@ void UtilityNodeProcessor::UpdateEqCoefficients() noexcept
     const double high_db  = juce::jlimit (-18.0, 18.0, param_or (5, 0.0));
     const double high_hz  = juce::jlimit (20.0, nyquist_limit, param_or (6, 8000.0));
 
-    // 第 176 轮（性能）：pow(10, x) == exp2(x * log2(10))；exp2 在 MSVC 上比 pow 快一个量级。
+    // （性能）：pow(10, x) == exp2(x * log2(10))；exp2 在 MSVC 上比 pow 快一个量级。
     const auto db_to_gain = [] (double db) { return (float) std::exp2 (db * 0.16609640474436813); };
 
     const auto low_coef  = ArrayCoef::makeLowShelf   (_sample_rate, (float) low_hz, 0.707f,
@@ -566,7 +566,7 @@ void UtilityNodeProcessor::GetMeterData (float& peak_l, float& peak_r,
     rms_r = _ui_rms_r.load (std::memory_order_relaxed);
 }
 
-// 第 13 轮：env 包络数据注入（模型 -> 处理器；同步时调用）。
+// env 包络数据注入（模型 -> 处理器；同步时调用）。
 void UtilityNodeProcessor::SetEnvData (const std::vector<NodeEnvPoint>& points, int curve_mode)
 {
     _env_points = points;
@@ -736,9 +736,9 @@ void UtilityNodeProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
     const int in_channels = juce::jmin (2, buffer.getNumChannels());
 
     //==========================================================================
-    // 第 112 轮：MIDI 事件处理（移调 / 归一化）。
+    // MIDI 事件处理（移调 / 归一化）。
     // ★ 音频线程不分配：_midi_scratch 在 prepareToPlay 里已预分配，
-    //   clear() 只重置写指针，addEvent 在容量内不分配，最后 swapWith 交换。
+    // clear() 只重置写指针，addEvent 在容量内不分配，最后 swapWith 交换。
     // ★ NoteOn 与 NoteOff 必须**成对**改音高，否则合成器收不到对应松键 -> 挂音。
     // ★ 力度 0 的 NoteOn 语义就是 NoteOff（见 MidiMessage::isNoteOff）。
     //==========================================================================
@@ -830,7 +830,7 @@ void UtilityNodeProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
         {
             // Linkwitz-Riley 24dB/oct 分频：band0 = LR4 LP(f0)；中间带 =
             // LR4 HP(f[k-1]) × LR4 LP(f[k])；末带 = LR4 HP(f[n-2])
-            // 第 13 轮修复：系数只在分频点变化时重建——旧实现每块都重建并把
+            // 修复：系数只在分频点变化时重建——旧实现每块都重建并把
             // 滤波器状态清零，每块起点产生阶跃瞬态（高通 b0≈0.91 使首样本
             // 近乎原样通过 = 每块起点咔哒声 + 分频频带测量严重失真）。
             const int bands = _xover_bands;
@@ -875,7 +875,7 @@ void UtilityNodeProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
                 }
             }
             // 每通道独立滤波（输入通道 0/1 复制到每带输出通道 2b/2b+1）。
-            // 第 13 轮修复：band0 的输出会覆写输入通道 0/1（缓冲原位处理），
+            // 修复：band0 的输出会覆写输入通道 0/1（缓冲原位处理），
             // 后续频带读到的是已滤波信号 -> 所有输出变成同一个信号。
             // 先拷贝输入到暂存缓冲，各频带一律从暂存读取；
             // 滤波器状态按通道独立（[band][channel]），避免跨通道状态污染。
@@ -920,7 +920,7 @@ void UtilityNodeProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
             break;
         }
         //==========================================================================
-        // 第 40 轮（用户要求）：极性翻转（相位翻转 180°）—— 波形整体乘 -1。
+        // （用户要求）：极性翻转（相位翻转 180°）—— 波形整体乘 -1。
         // 它不是延迟/滤波，正负掉个头而已。用途：与另一路同源信号相减（互消）、
         // 纠正反相录音、或做"相位打点"的前置。
         // 无参数（节点本身即开关）；要旁通就把上游直连出去（断开本节点）。
@@ -953,11 +953,11 @@ void UtilityNodeProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
             break;
         }
         //==========================================================================
-        // 第 38 轮：推子（音量 dB + 声像）—— **与 TrackOutProcessor 里的推子
+        // 推子（音量 dB + 声像）—— **与 TrackOutProcessor 里的推子
         // 完全同一套数学**（常数功率、中心归一化到单位增益、硬声像那侧 +3dB），
         // 这样"轨道推子挪到节点里"之后声音不会变。
-        //   param 0 = 音量 dB（-60..+24；-60 视为静音）
-        //   param 1 = 声像 -1..+1
+        // param 0 = 音量 dB（-60..+24；-60 视为静音）
+        // param 1 = 声像 -1..+1
         //==========================================================================
         case UtilityKind::kGainPan:
         {
@@ -989,8 +989,8 @@ void UtilityNodeProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
             }
 
             //==================================================================
-            // 第 40 轮（用户要求）：推子节点第 3 个参数 = 音高（半音），由弯音轮推动。
-            // 第 60 轮：改用相位声码器（不再有"颤"）；0 半音时它内部**真旁通**
+            // （用户要求）：推子节点第 3 个参数 = 音高（半音），由弯音轮推动。
+            // 改用相位声码器（不再有"颤"）；0 半音时它内部**真旁通**
             //（直通、零延迟），所以没调 pitch 的轨道既不耗 CPU 也不加延迟。
             //==================================================================
             if (_pitch != nullptr)
@@ -1017,7 +1017,7 @@ void UtilityNodeProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
         case UtilityKind::kPan:
         {
             const float x = (float) GetParamPhysical (0);
-            // 第 13 轮修复：旧实现只检测右通道能量判单声道——L==R 的"单声道立体声"
+            // 修复：旧实现只检测右通道能量判单声道——L==R 的"单声道立体声"
             // （最常见：单声道源复制到两声道）被判成立体声，交叉混合后声像完全不动
             // （x=±1 时两通道都输出同一信号）= "pan 效果奇怪"。
             // 新判定：右通道无能量（真单声道）或左右一致（L==R 复制）都算单声道；
@@ -1085,7 +1085,7 @@ void UtilityNodeProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
                 }
                 target = GetParamPhysical (0) * 60.0 / bpm * _sample_rate;
             }
-            // 第 13 轮修复：旧平滑系数 0.001/块 = 时间常数约 10 秒——改参数后
+            // 修复：旧平滑系数 0.001/块 = 时间常数约 10 秒——改参数后
             // 延迟几乎不动（"delay 有问题"的直接表现）。改为按块时间（50ms 平滑）。
             const double block_seconds = juce::jmax (1.0, (double) num_samples) / _sample_rate;
             const double alpha = 1.0 - std::exp (-block_seconds / 0.05);
@@ -1095,20 +1095,20 @@ void UtilityNodeProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
             const int max_samples = _delay_line.getNumSamples();
             const int clamped_delay = juce::jmin (delay_samples, max_samples - 1);
 
-            // 第 26 轮（用户报告"delay 完全没效果"）：原来是**纯延迟线**——
+            // （用户报告"delay 完全没效果"）：原来是**纯延迟线**——
             // 输出只有延迟后的信号，没有干/湿混合，也没有反馈。
             // 默认 0ms 时输出 === 输入（毫无区别）；对持续音源即使 300ms 也几乎听不出
             // "整体后移"。这就是"delay 完全没效果"的真正原因（DSP 本身是对的，
             // DelayProbe 单元探针已验证 2000ms 时冲激落在 95999/96000）。
             // 现在改成主流 DAW 的回声延迟：
-            //   out = dry * in + wet * delayed
-            //   line[write] = in + delayed * feedback（有重复回声）
+            // out = dry * in + wet * delayed
+            // line[write] = in + delayed * feedback（有重复回声）
             // 参数 1 = Mix（0..1），参数 2 = Feedback（0..0.95，故意 <1 防自激）。
             const float mix = juce::jlimit (0.0f, 1.0f, (float) GetParamPhysical (1));
             const float feedback = juce::jlimit (0.0f, 0.95f, (float) GetParamPhysical (2));
             const float dry = 1.0f - mix;
 
-            // 第 13 轮修复：旧实现每通道各跑一遍整块循环，共享 _delay_write——
+            // 修复：旧实现每通道各跑一遍整块循环，共享 _delay_write——
             // 第二通道的写指针从第一通道结束位置继续，两通道环形缓冲错位
             // （右声道读到未写区域/延迟与左声道不一致）。改为逐样本跨通道交错。
             for (int s = 0; s < num_samples; ++s)
@@ -1134,14 +1134,13 @@ void UtilityNodeProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
         case UtilityKind::kHoldBeats:
         {
             //======================================================================
-            // 第 112 轮（用户："Delay 是指把一个音频信号存在那里，等一段时间
+            // （用户："Delay 是指把一个音频信号存在那里，等一段时间
             // 再释放，而不是像常规语境的 Delay 效果"）：
-            //
             // 旧 delay = 回声效果（干声立即输出 + 干湿混合 + 反馈重复）。
             // hold = 两阶段状态机：
-            //   · 暂存期（Hold 时长）：输入写进环形缓冲，**输出静音**（存起来）；
-            //   · 释放期（Hold 时长）：输出 = Hold 时长之前写进去的那段信号，
-            //     原样放出来一次（无反馈、无重复、无干声直通）。
+            // · 暂存期（Hold 时长）：输入写进环形缓冲，**输出静音**（存起来）；
+            // · 释放期（Hold 时长）：输出 = Hold 时长之前写进去的那段信号，
+            // 原样放出来一次（无反馈、无重复、无干声直通）。
             // 释放期读到的正是同周期暂存期存下的那 H 个样本；释放期间写入的
             // 样本不会被下一周期读出（读指针偏移恒为 H，会跳过它们）——
             // 这是"攒一段、放一段"的门控语义，不是无损时间平移。
@@ -1210,16 +1209,15 @@ void UtilityNodeProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
         case UtilityKind::kPitch:
         {
             //==========================================================================
-            // 第 20 轮（用户问题 5）：pitch 变调，参数单位 = 音分（cent）。
+            // （用户问题 5）：pitch 变调，参数单位 = 音分（cent）。
             // 100 音分 = 半音，1200 音分 = 一个八度。
-            //
             // **实际的 DSP 在 PitchShifter 里**（Source/Mix/MixPitchDsp.cpp）——
             // 刻意与 IO 节点分开：旧实现把跨块累积的读指针放在本处理器里，
             // 一旦该指针变成 NaN / 越界，`(int)NaN` = INT_MIN 就会越界读，
             // 表现为"一加载 pitch 就崩溃"，而且因为状态与 IO 节点共用，
             // 崩溃会连着影响同一处理器形态的其它节点。
             // 现在这里只做参数搬运；指针为空（未 prepare）时直通不处理，绝不越界。
-            // 第 60 轮：实际 DSP 换成**相位声码器**（Source/Mix/MixPitchVocoder.cpp）。
+            // 实际 DSP 换成**相位声码器**（Source/Mix/MixPitchVocoder.cpp）。
             // 参数仍是音分（100 音分 = 半音）；内部换算成半音。
             // 这里只做参数搬运；指针为空（未 prepare）时直通不处理，绝不越界。
             if (_pitch != nullptr)
@@ -1232,7 +1230,7 @@ void UtilityNodeProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
         case UtilityKind::kAudioInput:
         case UtilityKind::kAudioOutput:
         {
-            // 第 19 轮（用户问题 6）：图内音频入口/出口，各带一个增益参数（dB）。
+            // （用户问题 6）：图内音频入口/出口，各带一个增益参数（dB）。
             // a-in 把进入该图的信号摆到合适电平再进链路；a-out 在送往下一级之前
             // 做最后一级电平修正（不替代轨道推子）。
             const float gain = juce::Decibels::decibelsToGain ((float) GetParamPhysical (0));
@@ -1241,9 +1239,9 @@ void UtilityNodeProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
             break;
         }
         //==========================================================================
-        // 第 145 轮（批次 1）：EQ 三段均衡（低架 / 中峰 / 高架）。
+        // （批次 1）：EQ 三段均衡（低架 / 中峰 / 高架）。
         // 参数：0 低频增益 1 低频频率 2 中频增益 3 中频频率 4 中频 Q
-        //       5 高频增益 6 高频频率。
+        // 5 高频增益 6 高频频率。
         // 增益 ≈ 0 dB 的频段**直通**（并把状态清零），避免"全零也带染色"。
         //==========================================================================
         case UtilityKind::kEq:
@@ -1291,9 +1289,9 @@ void UtilityNodeProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
             break;
         }
         //==========================================================================
-        // 第 145 轮（批次 1）：压缩器（前馈、**零延迟**，第 2 批才做 lookahead+PDC）。
-        //   参数：0 阈值 dB 1 压缩比 2 启动 ms 3 释放 ms 4 拐点 dB 5 补偿增益 dB
-        //   检波：max(|L|,|R|) 立体声链接；attack/release 平滑的是**增益衰减量（dB）**。
+        // （批次 1）：压缩器（前馈、**零延迟**，第 2 批才做 lookahead+PDC）。
+        // 参数：0 阈值 dB 1 压缩比 2 启动 ms 3 释放 ms 4 拐点 dB 5 补偿增益 dB
+        // 检波：max(|L|,|R|) 立体声链接；attack/release 平滑的是**增益衰减量（dB）**。
         //==========================================================================
         case UtilityKind::kCompressor:
         {
@@ -1363,7 +1361,7 @@ void UtilityNodeProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
                 const double coef = gr_db < _comp_env_db ? _comp_attack_coef : _comp_release_coef;
                 _comp_env_db = coef * _comp_env_db + (1.0 - coef) * gr_db;
 
-                // 第 176 轮（性能）：压缩器逐样本求增益，pow → exp2（每样本省掉一次 pow）。
+                // （性能）：压缩器逐样本求增益，pow → exp2（每样本省掉一次 pow）。
                 double gain = std::exp2 ((_comp_env_db + makeup_db) * 0.16609640474436813);
                 if (! std::isfinite (gain))
                     gain = 0.0;
@@ -1376,11 +1374,11 @@ void UtilityNodeProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
             break;
         }
         //==========================================================================
-        // 第 176 轮（用户："做内置limiter"）：内置限幅器。
-        //   参数：0 阈值 dB（= 输出上限） 1 释放 ms 2 补偿增益 dB
-        //   零延迟：先乘补偿增益，再按"每样本跨声道峰值"瞬时压下到阈值以内，
-        //   增益按 Release 指数回升。逐样本峰值绝不会超过阈值（样本峰值意义上
-        //   的砖墙；采样间真峰值由主输出/导出限幅器负责）。
+        // （用户："做内置limiter"）：内置限幅器。
+        // 参数：0 阈值 dB（= 输出上限） 1 释放 ms 2 补偿增益 dB
+        // 零延迟：先乘补偿增益，再按"每样本跨声道峰值"瞬时压下到阈值以内，
+        // 增益按 Release 指数回升。逐样本峰值绝不会超过阈值（样本峰值意义上
+        // 的砖墙；采样间真峰值由主输出/导出限幅器负责）。
         //==========================================================================
         case UtilityKind::kLimiter:
         {
@@ -1431,13 +1429,13 @@ void UtilityNodeProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
             break;
         }
         //==========================================================================
-        // 第 145 轮（批次 1）：混响（Freeverb + 预延迟）。
-        //   参数：0 房间大小 1 阻尼 2 预延迟 ms 3 宽度 4 干湿
-        //   ★ 预延迟只作用于**湿声**：干声先备份，Freeverb 只算湿声（dryLevel=0），
-        //     最后手动交叉 out = dry*(1-mix) + wet*mix。这样 mix=0 是绝对直通，
-        //     不会因为预延迟把干声也推后。
-        //   ★ Freeverb 的 wet/dry 内部按 wet×3 / dry×2 缩放，直接传 0..1 会让
-        //     mix=0 时干声变成 2 倍（+6dB），所以这里折算成 wetLevel = mix/3。
+        // （批次 1）：混响（Freeverb + 预延迟）。
+        // 参数：0 房间大小 1 阻尼 2 预延迟 ms 3 宽度 4 干湿
+        // ★ 预延迟只作用于**湿声**：干声先备份，Freeverb 只算湿声（dryLevel=0），
+        // 最后手动交叉 out = dry*(1-mix) + wet*mix。这样 mix=0 是绝对直通，
+        // 不会因为预延迟把干声也推后。
+        // ★ Freeverb 的 wet/dry 内部按 wet×3 / dry×2 缩放，直接传 0..1 会让
+        // mix=0 时干声变成 2 倍（+6dB），所以这里折算成 wetLevel = mix/3。
         //==========================================================================
         case UtilityKind::kReverb:
         {
@@ -1610,7 +1608,7 @@ void UtilityNodeProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
         }
         case UtilityKind::kEnv:
         {
-            // 第 13 轮：一次性包络增益。触发（音符开始/音频片段开始）由
+            // 一次性包络增益。触发（音符开始/音频片段开始）由
             // 引擎触发状态传递；generation 变化 -> 从头重放（未播完中断重来）。
             double env_value = 1.0;
             if (_env_trigger != nullptr)
@@ -1642,15 +1640,15 @@ void UtilityNodeProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
             break;
         }
         //======================================================================
-        // 第 148 轮（批次 4）：内置采样器（kSampler）。
+        // （批次 4）：内置采样器（kSampler）。
         // ★ 音频线程纪律：本 case 零分配 / 不加锁（除块开头拷贝采样 shared_ptr
-        //   的一次微秒级短锁）/ 不抛异常。
-        //   · NoteOn -> 按 (音符 - 根音) 与"音高跨度"夹住的半音差算速率
-        //     （rate = pow(2, st/12) × 源/引擎采样率换算）；从空闲 voice 起音，
-        //     没有空闲就偷触发序号最老的（复音上限 8）。
-        //   · NoteOff（力度 0 的 NoteOn 同义）-> 全部同音 voice 进 ADSR 释放。
-        //   · 循环开 = 整个采样回环（第一版不做 loop 点 / crossfade）。
-        //   · 输出立体声（单声道采样复制到左右两声道）。
+        // 的一次微秒级短锁）/ 不抛异常。
+        // · NoteOn -> 按 (音符 - 根音) 与"音高跨度"夹住的半音差算速率
+        // （rate = pow(2, st/12) × 源/引擎采样率换算）；从空闲 voice 起音，
+        // 没有空闲就偷触发序号最老的（复音上限 8）。
+        // · NoteOff（力度 0 的 NoteOn 同义）-> 全部同音 voice 进 ADSR 释放。
+        // · 循环开 = 整个采样回环（第一版不做 loop 点 / crossfade）。
+        // · 输出立体声（单声道采样复制到左右两声道）。
         //======================================================================
         case UtilityKind::kSampler:
         {
@@ -1718,7 +1716,7 @@ void UtilityNodeProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
                     voice->order = ++_sampler_voice_seq;
                     const int semitones = juce::jlimit (-span, span, voice->note - root_note);
                     voice->rate = std::pow (2.0, (double) semitones / 12.0) * rate_ratio;
-                    // 第 154 轮：力度参与音量（vel/127 的 1.5 次幂；1.0 次幂太"软"，
+                    // 力度参与音量（vel/127 的 1.5 次幂；1.0 次幂太"软"，
                     // 2.0 次幂轻触几乎听不见，1.5 是常见的折中）。
                     const double vel01 = (double) juce::jlimit (1, 127,
                                                                 (int) message.getVelocity())
@@ -1790,15 +1788,15 @@ void UtilityNodeProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
         }
 
         //======================================================================
-        // 第 153 轮：原生 SF2 采样器（kSf2）。
-        //   · 预置 = 若干 zone（键位/力度分区）+ 扁平 PCM；一个 NoteOn 可能命中
-        //     多个 zone（力度分层），每个 zone 起一个 voice（64 复音，偷最老）。
-        //   · 包络按 SF2 的 delay/attack/hold/decay/sustain/release 六段自己算
-        //     （juce::ADSR 没有 delay/hold，直接用会让音色"提前进衰减"）。
-        //   · 循环：sampleModes bit0；mode==3 表示"按住循环、松键后直放到结尾"。
-        //   · 全局 zone（预置层 / 乐器层各可有一个）在 Sf2Bank::BuildPreset 里
-        //     已经摊平进每个 zone，渲染端不用关心。
-        //   · 力度 → 衰减按 SF2 默认调制器（每差 1 级 0.4 dB）。
+        // 原生 SF2 采样器（kSf2）。
+        // · 预置 = 若干 zone（键位/力度分区）+ 扁平 PCM；一个 NoteOn 可能命中
+        // 多个 zone（力度分层），每个 zone 起一个 voice（64 复音，偷最老）。
+        // · 包络按 SF2 的 delay/attack/hold/decay/sustain/release 六段自己算
+        // （juce::ADSR 没有 delay/hold，直接用会让音色"提前进衰减"）。
+        // · 循环：sampleModes bit0；mode==3 表示"按住循环、松键后直放到结尾"。
+        // · 全局 zone（预置层 / 乐器层各可有一个）在 Sf2Bank::BuildPreset 里
+        // 已经摊平进每个 zone，渲染端不用关心。
+        // · 力度 → 衰减按 SF2 默认调制器（每差 1 级 0.4 dB）。
         // ★ 音频线程纪律同 kSampler：零分配 / 短锁拷贝 shared_ptr / 不碰模型。
         //======================================================================
         case UtilityKind::kSf2:
@@ -1817,13 +1815,13 @@ void UtilityNodeProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
             const double release_scale = juce::jlimit (0.1, 10.0, GetParamPhysical (1));
 
             //--------------------------------------------------------------------------
-            // 第 166 轮（用户："SF2 采样器没有和其他有统一标准（ADSR）"）：
+            // （用户："SF2 采样器没有和其他有统一标准（ADSR）"）：
             // 参数 2..5 = 起音 / 衰减 / 持续 / 释音（与 3x Osc、Bit Invader 同名同量纲）。
             // 语义是**叠加在音色库自带包络之上**（默认 0/0/1/0 = 完全跟随音色）：
-            //   起音  = 音色起音 + 这里的毫秒（想让音头更软就往右拧）；
-            //   衰减  = 音色衰减 + 这里的毫秒；
-            //   持续  = 音色持续电平 × 这里的比例（100% = 原样）；
-            //   释音  = 音色释音 × 释音倍率 + 这里的毫秒。
+            // 起音  = 音色起音 + 这里的毫秒（想让音头更软就往右拧）；
+            // 衰减  = 音色衰减 + 这里的毫秒；
+            // 持续  = 音色持续电平 × 这里的比例（100% = 原样）；
+            // 释音  = 音色释音 × 释音倍率 + 这里的毫秒。
             // 这样既"统一了标准"（四个旋钮人人都有），又不会把一个精心做好的
             // SF2 音色的包络一把抹平。
             //--------------------------------------------------------------------------
@@ -1933,7 +1931,7 @@ void UtilityNodeProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
                 const bool looping = zone.loop && (! voice.released || ! zone.loop_until_release);
                 const double release_sec = juce::jmax (0.001,
                                                        zone.release_sec * release_scale + ui_release);
-                // 第 166 轮：统一 ADSR 的四段有效时长/电平（音色值 + 界面叠加）。
+                // 统一 ADSR 的四段有效时长/电平（音色值 + 界面叠加）。
                 const double env_attack = zone.attack_sec + ui_attack;
                 const double env_decay = zone.decay_sec + ui_decay;
                 const float env_sustain = juce::jlimit (0.0f, 1.0f,
@@ -2048,13 +2046,13 @@ void UtilityNodeProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
         }
 
         //======================================================================
-        // 第 154 轮：内置乐器 3x Osc（三振荡器 + ADSR）。
-        //   · 三路独立：波形 / 音量 / 半音偏移；波形定义在 Mix/Osc3Wave.h，
-        //     与节点卡预览、乐器界面窗口共用同一份函数（否则界面上的曲线是假的）。
-        //   · 锯齿 / 方波走 polyBLEP 抗混叠；每 voice 三路相位累加器。
-        //   · 力度：vel/127 的 1.5 次幂（比线性更接近听感），再乘总增益。
-        //   · 包络：juce::ADSR（A/D/S/R）—— 这次的 衰减/持续 真的参与渲染。
-        //   · 音频线程纪律：零分配、无锁、不碰模型。
+        // 内置乐器 3x Osc（三振荡器 + ADSR）。
+        // · 三路独立：波形 / 音量 / 半音偏移；波形定义在 Mix/Osc3Wave.h，
+        // 与节点卡预览、乐器界面窗口共用同一份函数（否则界面上的曲线是假的）。
+        // · 锯齿 / 方波走 polyBLEP 抗混叠；每 voice 三路相位累加器。
+        // · 力度：vel/127 的 1.5 次幂（比线性更接近听感），再乘总增益。
+        // · 包络：juce::ADSR（A/D/S/R）—— 这次的 衰减/持续 真的参与渲染。
+        // · 音频线程纪律：零分配、无锁、不碰模型。
         //======================================================================
         case UtilityKind::kOsc3:
         {
@@ -2186,18 +2184,18 @@ void UtilityNodeProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
         }
 
         //======================================================================
-        // 第 156 轮：内置乐器 Bit Invader（手绘波表）。
-        //   · 波形是**用户画的一张表**（64 点，消息线程发布）；块开头短锁拷一份
-        //     shared_ptr 后只读，画波形不会让音频线程读到半张表。
-        //   · 「周期」= 一个波形周期被量化成多少档（4..1024）。越小越"糙"：
-        //     相当于把整张表重采样到 steps 个点，产生阶梯/位反转的 8-bit 味。
-        //     表长固定，周期越短越糙。
-        //   · 「插值」关掉就是纯阶梯（零阶保持），打开是线性插值 —— 两者的
-        //     高频含量差别很大，是这类乐器的核心音色旋钮。
-        //   · 没有发布过表时用解析锯齿（2*phase-1）兜底：**零分配**，绝不
-        //     在音频线程里构造 vector。
-        //   · 音频线程纪律：零分配（重采样缓冲在 prepareToPlay 就位）、无锁、
-        //     不碰模型；音高在 NoteOn 时算成每样本增量，块内不做 pow。
+        // 内置乐器 Bit Invader（手绘波表）。
+        // · 波形是**用户画的一张表**（64 点，消息线程发布）；块开头短锁拷一份
+        // shared_ptr 后只读，画波形不会让音频线程读到半张表。
+        // · 「周期」= 一个波形周期被量化成多少档（4..1024）。越小越"糙"：
+        // 相当于把整张表重采样到 steps 个点，产生阶梯/位反转的 8-bit 味。
+        // 表长固定，周期越短越糙。
+        // · 「插值」关掉就是纯阶梯（零阶保持），打开是线性插值 —— 两者的
+        // 高频含量差别很大，是这类乐器的核心音色旋钮。
+        // · 没有发布过表时用解析锯齿（2*phase-1）兜底：**零分配**，绝不
+        // 在音频线程里构造 vector。
+        // · 音频线程纪律：零分配（重采样缓冲在 prepareToPlay 就位）、无锁、
+        // 不碰模型；音高在 NoteOn 时算成每样本增量，块内不做 pow。
         //======================================================================
         case UtilityKind::kBitInvader:
         {
@@ -2224,8 +2222,8 @@ void UtilityNodeProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
 
             //------------------------------------------------------------------
             // 0) 取表 + 重采样到 steps 档（成员缓冲，零分配）。
-            //    每块重建：steps 最大 1024，48kHz/512 下每秒不到 10 万次写 ——
-            //    比任何缓存失效判断都便宜，也不会出现"表换了没重建"的坑。
+            // 每块重建：steps 最大 1024，48kHz/512 下每秒不到 10 万次写 ——
+            // 比任何缓存失效判断都便宜，也不会出现"表换了没重建"的坑。
             //------------------------------------------------------------------
             std::shared_ptr<const std::vector<float>> table;
             {
@@ -2372,10 +2370,10 @@ void UtilityNodeProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
 }
 
 //==============================================================================
-// 第 154 轮：波形预览（消息线程；界面绘制用）。
-//   把 [0, length) 切成 max_bins 段，每段取绝对值最大的一个样本 —— 峰值包络
-//   比"隔点抽样"更能看出瞬态（抽样会整段漏掉鼓的尖头）。
-//   锁只包住 shared_ptr 拷贝与指针获取；样本发布后不可变，读的时候不用一直持锁。
+// 波形预览（消息线程；界面绘制用）。
+// 把 [0, length) 切成 max_bins 段，每段取绝对值最大的一个样本 —— 峰值包络
+// 比"隔点抽样"更能看出瞬态（抽样会整段漏掉鼓的尖头）。
+// 锁只包住 shared_ptr 拷贝与指针获取；样本发布后不可变，读的时候不用一直持锁。
 //==============================================================================
 int UtilityNodeProcessor::CopySamplerWaveformPeaks (float* out, int max_bins) const
 {
@@ -2446,11 +2444,11 @@ int UtilityNodeProcessor::CopySf2WaveformPeaks (float* out, int max_bins) const
 }
 
 //==============================================================================
-// 第 156 轮：Bit Invader 波表读写（消息线程）。
-//   · Set：接受任意长度（>= 2），重采样到 kBitInvaderTableSize 点并夹到 -1..+1。
-//     为什么要重采样：界面按控件像素宽度给出点数（可能 300+ 点），音频线程
-//     却只想读定长表；在这里一次性规整，音频线程永远只面对 64 点。
-//   · 发布后不可变（shared_ptr<const vector>），音频线程短锁拷指针后只读。
+// Bit Invader 波表读写（消息线程）。
+// · Set：接受任意长度（>= 2），重采样到 kBitInvaderTableSize 点并夹到 -1..+1。
+// 为什么要重采样：界面按控件像素宽度给出点数（可能 300+ 点），音频线程
+// 却只想读定长表；在这里一次性规整，音频线程永远只面对 64 点。
+// · 发布后不可变（shared_ptr<const vector>），音频线程短锁拷指针后只读。
 //==============================================================================
 void UtilityNodeProcessor::SetBitInvaderWave (const std::vector<float>& table)
 {
@@ -2493,7 +2491,7 @@ int UtilityNodeProcessor::CopyBitInvaderWave (float* out, int max_points) const
 }
 
 //==============================================================================
-// 第 154 轮：MixEngine 转发（界面拿不到处理器，只能从节点 id 反查）。
+// MixEngine 转发（界面拿不到处理器，只能从节点 id 反查）。
 //==============================================================================
 int MixEngine::GetSamplerWaveformPeaks (MixNodeID node_id, float* out, int max_bins) const
 {
@@ -2529,20 +2527,20 @@ int MixEngine::GetBitInvaderWave (MixNodeID node_id, float* out, int max_points)
 
 double UtilityNodeProcessor::getTailLengthSeconds() const
 {
-    // 第 145 轮：混响有真实拖尾（其余内置节点都是零延迟/零拖尾）。
+    // 混响有真实拖尾（其余内置节点都是零延迟/零拖尾）。
     if (_kind == UtilityKind::kReverb)
         return 2.0;
-    // 第 148 轮：采样器的拖尾 = 释音时长（循环开启 + 不松键理论上无限；
+    // 采样器的拖尾 = 释音时长（循环开启 + 不松键理论上无限；
     // 导出尾部冲刷按释音处理已经足够）。
     if (_kind == UtilityKind::kSampler)
         return juce::jmax (0.0, GetParamPhysical (3)) / 1000.0;
-    // 第 154 轮：3x Osc 的拖尾 = 释音（参数 12）。
+    // 3x Osc 的拖尾 = 释音（参数 12）。
     if (_kind == UtilityKind::kOsc3)
         return juce::jmax (0.0, GetParamPhysical (12)) / 1000.0;
-    // 第 156 轮：Bit Invader 的拖尾 = 释音（参数 9）。
+    // Bit Invader 的拖尾 = 释音（参数 9）。
     if (_kind == UtilityKind::kBitInvader)
         return juce::jmax (0.0, GetParamPhysical (9)) / 1000.0;
-    // 第 153 轮：SF2 的拖尾按预置里最长的释音估（上限 30s，避免导出时无限冲刷）。
+    // SF2 的拖尾按预置里最长的释音估（上限 30s，避免导出时无限冲刷）。
     if (_kind == UtilityKind::kSf2)
     {
         std::shared_ptr<const Sf2PresetData> preset;
@@ -2572,9 +2570,9 @@ juce::AudioProcessorEditor* UtilityNodeProcessor::createEditor()
 
 bool UtilityNodeProcessor::acceptsMidi() const
 {
-    // 第 112 轮：MIDI 事件处理器必须声明接收 MIDI，否则 JUCE 图拒绝
+    // MIDI 事件处理器必须声明接收 MIDI，否则 JUCE 图拒绝
     // midiChannelIndex 连接（isConnectionLegal 检查 dest->acceptsMidi()）。
-    // 第 148 轮：采样器同样收 MIDI（内置乐器）。
+    // 采样器同样收 MIDI（内置乐器）。
     return _kind == UtilityKind::kMidiTranspose
         || _kind == UtilityKind::kMidiNormalize
         || _kind == UtilityKind::kSampler

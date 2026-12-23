@@ -16,9 +16,9 @@ namespace
 {
 //==============================================================================
 // ★ 中文字面量一律 `juce::String (u8"…")`：
-//   JUCE 的 `String (const char*)` 把字节按 **Latin-1** 解释，直接写 `"中文"`
-//   会变成"å·¥ç¨‹"这种双重编码 —— 在工具描述里尤其致命（AI 读不懂就别想选对工具）。
-//   踩过：stdio 第一版跑出来 265 行、描述全是乱码，两个原因一起犯。
+// JUCE 的 `String (const char*)` 把字节按 **Latin-1** 解释，直接写 `"中文"`
+// 会变成"å·¥ç¨‹"这种双重编码 —— 在工具描述里尤其致命（AI 读不懂就别想选对工具）。
+// 踩过：stdio 第一版跑出来 265 行、描述全是乱码，两个原因一起犯。
 //==============================================================================
 
 //==============================================================================
@@ -179,7 +179,7 @@ void RegisterReadTools (McpToolRegistry& registry)
                              ProjectModel::GetGridDivisionName (model.GetGridDivision()));
 
                         //----------------------------------------------------------
-                        // 第 142 轮：速度/拍号标记直接放进摘要。
+                        // 速度/拍号标记直接放进摘要。
                         // 否则 AI 要"看一眼工程有没有变速"就得额外调一次工具 ——
                         // 调用次数和信息量都翻倍，最后它干脆不去看。
                         //----------------------------------------------------------
@@ -248,7 +248,7 @@ void RegisterReadTools (McpToolRegistry& registry)
                                     u8"/ 声像 / 片段数 / 目标组。所有需要 track_id 的工具都用这里的 id。"),
                     Schema ([] {
                         auto props = Obj();
-                        // 第 142 轮：默认精简。`pre_fx_target_groups` 这类内部字段
+                        // 默认精简。`pre_fx_target_groups` 这类内部字段
                         // 每条轨都带一份，AI 从来不用，却要按 token 付费。
                         Set (props, "verbose",
                              Prop ("boolean", juce::String (u8"true = 附带内部字段（pre_fx_target_groups）")));
@@ -334,7 +334,7 @@ void RegisterReadTools (McpToolRegistry& registry)
             Set (kind, "enum", allowed);
             Set (props, "kind", kind);
         }
-        // 第 142 轮：完整文件路径很长（一行 100+ 字符），AI 通常只需要文件名。
+        // 完整文件路径很长（一行 100+ 字符），AI 通常只需要文件名。
         Set (props, "verbose",
              Prop ("boolean", juce::String (u8"true = 附带完整 file_path（默认只给文件名）")));
 
@@ -425,7 +425,7 @@ void RegisterReadTools (McpToolRegistry& registry)
         auto props = Obj();
         Set (props, "clip_id",
              IntProp (juce::String (u8"MIDI 片段的 id（用 project_list_clips 查）"), 1, 1 << 30));
-        // 第 142 轮：分页参数（默认只回 500 个，避免一次吐几千个音符把上下文吃光）。
+        // 分页参数（默认只回 500 个，避免一次吐几千个音符把上下文吃光）。
         Set (props, "offset", IntProp (juce::String (u8"从第几个音符开始（默认 0）"), 0, 1 << 30));
         Set (props, "limit", IntProp (juce::String (u8"最多返回几个（默认 500，上限 5000）"), 1, 5000));
 
@@ -455,7 +455,7 @@ void RegisterReadTools (McpToolRegistry& registry)
                             const auto notes = model.GetNotesTree (clip_id);
 
                             //----------------------------------------------------------
-                            // 第 142 轮（用户："显示了过多不必要的信息，AI 难以发挥全部实力"）：
+                            // （用户："显示了过多不必要的信息，AI 难以发挥全部实力"）：
                             // 一个 4 小节鼓组就能有几百个音符，全量回吐会把模型上下文吃光，
                             // 结果它反而"看不懂工程"。默认只给前 500 个，剩下的用 offset 翻页。
                             //----------------------------------------------------------
@@ -802,7 +802,7 @@ void RegisterReadTools (McpToolRegistry& registry)
                         Set (out, "master_peak_db", DbText (peak));
                         Set (out, "is_playing", engine->IsPlaying());
 
-                        // 第 64 轮：每轨峰值（引擎在每轨 TrackAudioOut 上量，音频线程一次原子 store）。
+                        // 每轨峰值（引擎在每轨 TrackAudioOut 上量，音频线程一次原子 store）。
                         auto& model = session.GetModel();
                         auto tracks = Arr();
                         for (const int track_id : GetAllTrackIds (model))
@@ -827,8 +827,7 @@ void RegisterReadTools (McpToolRegistry& registry)
                     } });
 
     //==========================================================================
-    // 第 166 轮（用户："让别的连上 1313 的 Agent 至少知道怎么使用"）。
-    //
+    // （用户："让别的连上 1313 的 Agent 至少知道怎么使用"）。
     // 以前外部 Agent 连上 TCP（用户实际开的端口是 1313）后，只有 initialize 里
     // 四句 instructions，真正能不能用全靠它自己去猜 tools/list 里 50 多个工具。
     // 现在给一个**自助入口**：先调 server_help 就能拿到连接格式、调用示例、
@@ -871,12 +870,13 @@ void RegisterReadTools (McpToolRegistry& registry)
                         Push (workflow, juce::String (u8"2) 调 server_help（本工具）或直接 tools/list 看清有哪些工具。"));
                         Push (workflow, juce::String (u8"3) 用 project_get_summary / project_list_tracks / project_list_clips 查工程的真实 id。"));
                         Push (workflow, juce::String (u8"4) 拿 list 到的 id 调写工具（project_add_track、clip_add_midi、note_add…）。"));
-                        Push (workflow, juce::String (u8"4b) 加了第三方 VST 插件后：先 plugin_get_presets，优先 plugin_load_preset 选现成音色，再用 plugin_set_param 微调。"));
+                        Push (workflow, juce::String (u8"4b) 加了第三方插件（VST3 / CLAP）后：先 plugin_get_presets，优先 plugin_load_preset 选现成音色，再用 plugin_set_param 微调。"));
                         Push (workflow, juce::String (u8"5) 最后 project_save 落盘；每次写入都是独立的可撤销事务（Ctrl+Z 退回一步）。"));
                         Set (out, "workflow", workflow);
 
                         auto rules = Arr();
-                        Push (rules, juce::String (u8"工具名用下划线（project_list_tracks），点号写法（project.list_tracks）也接受。"));
+                        Push (rules, juce::String (u8"工具名统一下划线 + 分组前缀（project_ / clip_ / note_ / plugin_ / mix_ / automation_ / transport_ / export_ / analysis_ / web_）；点号写法（project.list_tracks）也接受。"));
+                        Push (rules, juce::String (u8"参数名固定：track_id / clip_id / note_id / node_id / param_index / start_beat / length_beats / beat / value；成功返回 {ok:true,...}，失败返回 {ok:false,error,message}。"));
                         Push (rules, juce::String (u8"参数一律放在 params.arguments 对象里；name 放在 params.name。"));
                         Push (rules, juce::String (u8"任何轨道/片段/节点/音符 id 都必须先用对应的 list 工具查出来，不要自己编。"));
                         Push (rules, juce::String (u8"只读工具不改工程；写工具返回 undo 字段，一次调用 = 一个撤销步骤。"));
@@ -892,7 +892,9 @@ void RegisterReadTools (McpToolRegistry& registry)
                         {
                             const juce::String name = tool.name;
                             const int split = name.indexOfChar ('_');
-                            const juce::String group = split > 0 ? name.substring (0, split) : name;
+                            juce::String group = split > 0 ? name.substring (0, split) : name;
+                            // 统一分组名称（notes_add_many 归入 note，不单独出现 notes 组）。
+                            if (group == "notes") group = "note";
                             auto row = Obj();
                             Set (row, "name", name);
                             Set (row, "description", tool.description);

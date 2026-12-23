@@ -1,9 +1,8 @@
 //==============================================================================
-// AudioEngine · 离线确定性渲染测试钩子（第 23 轮从 AudioEngine.cpp 拆出）
-//
+// AudioEngine · 离线确定性渲染测试钩子（从 AudioEngine.cpp 拆出）
 // 职责：TestPrepareOffline / TestResetMixState / TestRenderBlockOffline[Stereo] /
-//       TestGet* 系列。这些入口让单元测试能在没有音频设备的环境里逐块断言
-//       真实渲染结果（力度/声像/静音/图静音等无法靠检查 MIDI 发现的问题）。
+// TestGet* 系列。这些入口让单元测试能在没有音频设备的环境里逐块断言
+// 真实渲染结果（力度/声像/静音/图静音等无法靠检查 MIDI 发现的问题）。
 //==============================================================================
 
 #include "AudioEngineInternal.h"
@@ -12,7 +11,7 @@ namespace august {
 
 namespace
 {
-    // 第 150 轮诊断：为什么"同一个渲染函数"在两条探针路径下给出不同结果。
+    // 诊断：为什么"同一个渲染函数"在两条探针路径下给出不同结果。
     // 用环境变量 AUGUST_RENDER_DIAG=1 打开，逐块打印"图输出峰值 / 播放头 / 输出缓冲峰值"，
     // 这样能一眼区分两种可能：图本身没出声（状态问题）还是叠加进缓冲失败（指针问题）。
     bool RenderDiagEnabled()
@@ -24,7 +23,7 @@ namespace
 }
 
 //==============================================================================
-// 离线确定性渲染（第 16 轮）。
+// 离线确定性渲染。
 // 用户问题"力度/声像可调但播放没效果"无法靠检查 MIDI 事件发现——MIDI 里力度
 // 一直是对的，问题在渲染结果，所以必须能测真实输出幅度。这里把实时回调的完整
 // 阶段顺序原样跑一遍（自动化 -> 推进 -> 宿主播放头 -> 调度 -> 图渲染），
@@ -36,7 +35,7 @@ void AudioEngine::TestPrepareOffline (double sample_rate, int block_size)
     _mix_engine.Prepare (_sample_rate.load (std::memory_order_relaxed),
                          juce::jmax (1, block_size));
     _mix_engine.SetNonRealtime (true);
-    // 第 141 轮：离线探针也要拿到速度地图，否则"跨标记推进"永远测的是旧路径。
+    // 离线探针也要拿到速度地图，否则"跨标记推进"永远测的是旧路径。
     PublishTempoMap();
     TestForceLayoutReset();
 }
@@ -49,7 +48,7 @@ void AudioEngine::TestRebuildSnapshotNow()
 void AudioEngine::TestResetMixState()
 {
     // 1. 图中残留的在响音符（TrackMidiSourceProcessor 里的 active note 表）
-    //    必须先全部关掉，否则上一段测试的长音符会漏进下一段。
+    // 必须先全部关掉，否则上一段测试的长音符会漏进下一段。
     std::vector<int> track_ids;
     {
         const juce::CriticalSection::ScopedLockType lock (_snapshot_lock);
@@ -90,26 +89,27 @@ void AudioEngine::RenderBlockInto (juce::AudioBuffer<float>& block, int num_samp
     if (block.getNumChannels() < 2 || block.getNumSamples() < n)
         block.setSize (2, n, false, false, true);
 
-    // ★ 第 150 轮踩到的坑（顺序陷阱）：
-    //   AudioBuffer 内部有个 isClear 标志，`clear()` 把它置 true，而 getWritePointer /
-    //   getArrayOfWritePointers **会把它清掉**。getMagnitude / getRMSLevel 遇到
-    //   isClear 直接返回 0（juce_AudioSampleBuffer.h:1097 / 1124），只有 getSample 和
-    //   读指针例外。原代码"先取指针、再 clear()、再交给 ProcessBlock 用裸指针写"
-    //   —— 标志停在 true，于是同一块缓冲：getSample 读到 0.5，getMagnitude 读到 0。
-    //   第 98 轮的 TestRenderBlockToBuffer 恒 0、探针整段静音、"中段静音"判据假绿，
-    //   全是这个标志造成的，渲染链路本身一直是好的。
-    //   正确顺序：先清零，再取写指针（取指针会顺手把标志复位）。
+    // ★ 踩到的坑（顺序陷阱）：
+    // AudioBuffer 内部有个 isClear 标志，`clear()` 把它置 true，而 getWritePointer /
+    // getArrayOfWritePointers **会把它清掉**。getMagnitude / getRMSLevel 遇到
+    // isClear 直接返回 0（juce_AudioSampleBuffer.h:1097 / 1124），只有 getSample 和
+    // 读指针例外。原代码"先取指针、再 clear()、再交给 ProcessBlock 用裸指针写"
+    // —— 标志停在 true，于是同一块缓冲：getSample 读到 0.5，getMagnitude 读到 0。
+    // 的 TestRenderBlockToBuffer 恒 0、探针整段静音、"中段静音"判据假绿，
+    // 全是这个标志造成的，渲染链路本身一直是好的。
+    // 正确顺序：先清零，再取写指针（取指针会顺手把标志复位）。
     block.clear();
 
     float* channels[2] = { block.getWritePointer (0), block.getWritePointer (1) };
 
-    // 与实时回调同序（第 16 轮保持一致，避免"测试通过的路径"和"用户听到的路径"分叉）。
+    // 与实时回调同序（保持一致，避免"测试通过的路径"和"用户听到的路径"分叉）。
     const double block_start_beat = _playhead_beats.load (std::memory_order_relaxed);
+    _block_start_beat.store (block_start_beat, std::memory_order_relaxed);
     ApplyAutomationForBlock (block_start_beat);
     if (_render_playing.load (std::memory_order_relaxed))
         AdvancePlayhead (n);
     const double block_end_beat = _playhead_beats.load (std::memory_order_relaxed);
-    // 第 34 轮：与实时回调同序 —— MIDI 输入排空（含录制采集）也在离线路径里跑，
+    // 与实时回调同序 —— MIDI 输入排空（含录制采集）也在离线路径里跑，
     // 否则"录制"这条链路在测试里永远走不到，离线断言就成了假绿。
     DrainMidiInputToTrack (n, block_start_beat);
     UpdateHostPlayHead (block_start_beat);
@@ -152,9 +152,9 @@ void AudioEngine::TestRenderBlockOfflineStereo (int num_samples, float& left_pea
     }
 }
 
-// 第 98 轮探针用：与 TestRenderBlockOfflineStereo 同序，但把样本交给调用方
+// 探针用：与 TestRenderBlockOfflineStereo 同序，但把样本交给调用方
 // （测零交叉率 = 基频，用来证明"变速不变调"而不是磁带式变调）。
-// 第 150 轮：不再单独抄一遍流程，直接复用 RenderBlockInto。
+// 不再单独抄一遍流程，直接复用 RenderBlockInto。
 void AudioEngine::TestRenderBlockToBuffer (juce::AudioBuffer<float>& out, int num_samples)
 {
     if (num_samples <= 0)
@@ -201,7 +201,7 @@ void AudioEngine::TestDumpRenderState (int track_id)
                  (unsigned long long) _diag_midi_events_total.load());
 }
 
-// 第 136 轮：按节点 id 取输出处理器的静音门增益（多输出轨要逐个断言）。
+// 按节点 id 取输出处理器的静音门增益（多输出轨要逐个断言）。
 bool AudioEngine::TestGetOutGainForNode (MixNodeID node_id, float& gain_out) const
 {
     auto* processor = dynamic_cast<TrackOutProcessor*> (
@@ -425,7 +425,7 @@ bool AudioEngine::TestGetFirstNoteSnapshot (int track_id, float& velocity_out, f
     return true;
 }
 
-// 第 80 轮：试听回绕长度 / 音符数（验证"到最后一音符所在小节末尾再循环"）。
+// 试听回绕长度 / 音符数（验证"到最后一音符所在小节末尾再循环"）。
 double AudioEngine::TestGetAuditionLoopBeats()
 {
     const juce::CriticalSection::ScopedLockType lock (_snapshot_lock);
@@ -472,7 +472,7 @@ void AudioEngine::TestSetLimiterBypass (bool bypass)
     if (auto* limiter = _mix_engine.GetMasterLimiterProcessor())
     {
         limiter->SetBypassForTest (bypass);
-        // 第 40 轮：总门限**产品默认关闭**了。这个钩子的语义是"测限幅器本身"，
+        // 总门限**产品默认关闭**了。这个钩子的语义是"测限幅器本身"，
         // 所以不旁路时必须显式把它打开，否则探针量到的会是"没有限幅器"的空白对照。
         if (! bypass)
             limiter->SetLimiterEnabled (true);

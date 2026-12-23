@@ -1,9 +1,8 @@
 //==============================================================================
-// AudioEngine · 插件生命周期（第 23 轮从 AudioEngine.cpp 拆出）
-//
+// AudioEngine · 插件生命周期（从 AudioEngine.cpp 拆出）
 // 职责：VST3 插件的加载/卸载/恢复、节点级插件加载、插件状态与模型的往返
-//       （CapturePluginStatesToModel / ReloadPluginsFromModel）、以及
-//       试听与钢琴窗用的单音触发（TriggerTestNote / PreviewNoteOn 等）。
+// （CapturePluginStatesToModel / ReloadPluginsFromModel）、以及
+// 试听与钢琴窗用的单音触发（TriggerTestNote / PreviewNoteOn 等）。
 //==============================================================================
 
 #include "AudioEngineInternal.h"
@@ -11,10 +10,9 @@
 namespace august {
 
 namespace {
-// 该轨道图的乐器节点上是否已经有"真正的插件配置"（第 29 轮）。
-//
-// 用来判定**谁权威**：节点级有配置 → 节点图说话（新式工程，第 9 轮后的做法）；
-// 没有（或只有内置占位）→ 才回退到轨道级旧属性（第 9 轮前的工程）。
+// 该轨道图的乐器节点上是否已经有"真正的插件配置"。
+// 用来判定**谁权威**：节点级有配置 → 节点图说话（新式工程，后的做法）；
+// 没有（或只有内置占位）→ 才回退到轨道级旧属性（前的工程）。
 // 见 ReloadPluginsFromModel 里那处"Vital 变成 Reverb"的说明。
 bool GraphHasConfiguredInstrumentNode (const NodeGraphModel* graph)
 {
@@ -35,8 +33,8 @@ bool GraphHasConfiguredInstrumentNode (const NodeGraphModel* graph)
 
 //==============================================================================
 //==============================================================================
-// 第 50 轮：把"按文件找描述"做成公共入口。
-// 第 117 轮（用户："去除所有 VST2 相关内容"）：宿主只支持 VST3，不再有
+// 把"按文件找描述"做成公共入口。
+// （用户："去除所有 VST2 相关内容"）：宿主只支持 VST3，不再有
 // .dll / VST2 的兜底分支，也不再提示"VST2 没启用"—— 直接说这个文件里没找到插件。
 // 在一个 .vst3 包（可能有几百个类型）里挑出"用户点的那个"。
 // 找不到同名才退回第一个 —— 单插件包（Bouncer 之类）行为不变。
@@ -100,8 +98,7 @@ bool AudioEngine::ScanPluginFileForDescription (const juce::File& plugin_file,
 }
 
 //==============================================================================
-// 第 51 轮：节点参数的可绑定抽象（轨道头旋钮 + MIDI 映射行共用）。
-//
+// 节点参数的可绑定抽象（轨道头旋钮 + MIDI 映射行共用）。
 // 这段"列出某轨可绑参数"的逻辑原来只写在 MainComponent 的一个 lambda 里，只有
 // 轨道头旋钮能用。抽到引擎后 MIDI 映射行与旋钮绑定走**同一份**枚举，
 // 两边看到的参数名与值域（归一化 0..1，与自动化 `plugin:` 曲线同量纲）不可能不一致。
@@ -176,7 +173,7 @@ bool AudioEngine::SetNodeParamNormalized (int node_id, int param_index, double v
     const auto node = (MixNodeID) node_id;
     const double v = juce::jlimit (0.0, 1.0, value01);
 
-    // 内置节点：直写它自己的参数存储（不走参数树，见第 42 轮的说明）。
+    // 内置节点：直写它自己的参数存储（不走参数树，见的说明）。
     if (auto* utility = _mix_engine.GetCachedUtilityProcessor (node))
     {
         double lo = 0.0, hi = 1.0, step = 0.0;
@@ -201,7 +198,7 @@ bool AudioEngine::SetNodeParamNormalized (int node_id, int param_index, double v
     return false;
 }
 
-// 第 50 轮：当前已注册的插件格式名（诊断/回归用）。
+// 当前已注册的插件格式名（诊断/回归用）。
 juce::StringArray AudioEngine::GetPluginFormatNames() const
 {
     juce::StringArray names;
@@ -217,7 +214,7 @@ juce::AudioPluginFormat* AudioEngine::FindPluginFormatByName (
     if (format_name.isEmpty())
         return nullptr;
 
-    // 第 117 轮（用户："去除所有 VST2 相关内容"）：只认 VST3。
+    // （用户："去除所有 VST2 相关内容"）：只认 VST3。
     if (format_name.containsIgnoreCase ("VST3") && _plugin_format_vst3_index >= 0)
         return _plugin_format_manager.getFormat (_plugin_format_vst3_index);
 
@@ -233,7 +230,7 @@ juce::AudioPluginFormat* AudioEngine::FindPluginFormatByName (
 //==============================================================================
 juce::String AudioEngine::LoadPluginToTrack (int track_id, const juce::PluginDescription& description)
 {
-    // 第 177 轮：报错文案跟随构建开关 —— 没编入 VST2 时明确说只支持 VST3。
+    // 报错文案跟随构建开关 —— 没编入 VST2 时明确说只支持 VST3。
     if (! description.pluginFormatName.isEmpty()
         && FindPluginFormatByName (description.pluginFormatName) == nullptr)
 #if AUGUST_VST2_ENABLED
@@ -275,8 +272,19 @@ juce::String AudioEngine::LoadPluginToTrack (int track_id, const juce::PluginDes
                  + (sync_error.IsError() ? sync_error.message : juce::String ("none")));
     if (sync_error.IsError())
     {
-        graph.SetNodePluginValid (node_id, false);
-        return sync_error.message;
+        // （用户："拖入插件有时明明能正常使用却报告未加载"）：
+        // sync_error 也可能只是自动接线前的拓扑/连线校验失败，而插件实例
+        // 其实已经装进节点图并能发声。只在"引擎里确实没有这个插件实例"时
+        // 才标成无效并报未加载；实例有效则让调用方继续自动接线并再同步一次。
+        const bool actually_loaded = _mix_engine.HasNode (node_id)
+                                     && _mix_engine.GetPluginProcessor (node_id) != nullptr;
+        if (! actually_loaded)
+        {
+            graph.SetNodePluginValid (node_id, false);
+            return sync_error.message;
+        }
+        AppLog::Log ("plugin node loaded but first graph sync warned: " + sync_error.message);
+        graph.SetNodePluginValid (node_id, true);
     }
 
     // 捕获加载后的默认状态（随工程保存；旧轨道属性兼容）。
@@ -302,7 +310,7 @@ void AudioEngine::CaptureNodePluginState (MixNodeID node_id, int track_id, NodeG
     size_t state_size = 0;
     if (! CapturePluginStateSafely (plugin, &state_data, &state_size))
     {
-        // 第 174 轮（测评 §6.6）：内置乐器（如 August Instrument / 3x Osc）本身不提供
+        // （测评 §6.6）：内置乐器（如 August Instrument / 3x Osc）本身不提供
         // 插件状态（参数都在图模型的节点属性里），捕获为空是预期行为 —— 以前每条内置
         // 乐器每次保存都打印一句 "plugin state capture FAILED"，看起来像保存失败。
         if (plugin_format != "builtin")
@@ -315,8 +323,7 @@ void AudioEngine::CaptureNodePluginState (MixNodeID node_id, int track_id, NodeG
     graph_model.SetNodePluginState (node_id, state_b64);
 
     // 旧轨道级插件属性（保存/加载兼容；内置乐器不写）。
-    //
-    // 第 29 轮（用户报告"midiin→vital→reverb→audioout 重新加载后变成 midiin→reverb→reverb→audioout"）：
+    // （用户报告"midiin→vital→reverb→audioout 重新加载后变成 midiin→reverb→reverb→audioout"）：
     // **这里原来对任何插件节点都写**，而"轨道级"只有一个槽位 —— 于是一条"乐器 + FX"的轨道
     // 上，最后被捕获的那个插件（该轨的 Reverb 效果器）会把轨道级属性整个顶掉。下次加载工程时
     // 那段残留又反过来覆盖乐器节点（见 ReloadPluginsFromModel），Vital 就被静默换成了 Reverb。
@@ -334,7 +341,7 @@ juce::String AudioEngine::LoadPluginToTrack (int track_id, const juce::File& plu
 {
     // 需要先扫描文件获得完整的 PluginDescription（name/uid/version 等），
     // 手工构造的描述缺少必要字段会导致加载失败。
-    // 第 177 轮：文案跟随构建开关（开 VST2 时不再写死 VST3）。
+    // 文案跟随构建开关（开 VST2 时不再写死 VST3）。
     juce::PluginDescription description;
     if (! ScanPluginFileForDescription (plugin_file, description))
 #if AUGUST_VST2_ENABLED
@@ -348,7 +355,7 @@ juce::String AudioEngine::LoadPluginToTrack (int track_id, const juce::File& plu
 }
 
 //==============================================================================
-// 第 22 轮（用户要求"直接把 .vst3 拖进节点图"）：判断插件是乐器还是效果器，
+// （用户要求"直接把 .vst3 拖进节点图"）：判断插件是乐器还是效果器，
 // 由它决定新建节点的类型（用户不该被要求"先选菜单再选文件"）。
 // 与 LoadPluginToNode 用同一个 VST3 格式实例扫描，判据一致；
 // 扫描不出描述时按效果器处理（FX 节点对输入输出的校验更宽松）。
@@ -363,8 +370,8 @@ bool AudioEngine::IsPluginFileInstrument (const juce::File& plugin_file,
     if (! plugin_file.exists())
         return false;
 
-    // 第 50 轮：不再只问 VST3 —— VST2 的 .dll 同样能判出是否乐器。
-    // 第 78 轮：按**用户点的那一个**判断（包里含乐器 ≠ 这个插件是乐器）。
+    // 不再只问 VST3 —— VST2 的 .dll 同样能判出是否乐器。
+    // 按**用户点的那一个**判断（包里含乐器 ≠ 这个插件是乐器）。
     juce::PluginDescription description;
     if (! ScanPluginFileForDescription (plugin_file, description, preferred_plugin_name))
         return false;
@@ -389,12 +396,14 @@ juce::String AudioEngine::LoadPluginToNode (int track_id, MixNodeID node_id,
         return "Node not found: " + juce::String (node_id);
 
     // 需要先扫描文件获得完整的 PluginDescription。
-    // 第 50 轮：格式无关（VST3 的 .vst3 / VST2 的 .dll 都走这里）。
+    // 格式无关（VST3 的 .vst3 / VST2 的 .dll 都走这里）。
     juce::PluginDescription description;
     if (! ScanPluginFileForDescription (plugin_file, description, preferred_plugin_name))
         return "No plugins found in file: " + plugin_file.getFileName();
 
-    // 预创建实例校验（乐器需 MIDI 输入；效果器需音频输入/输出）。
+    // （用户选择"按真实接口适配任意插件"）：不再用"乐器/效果器"
+    // 两个类型去判定插件该不该装 —— 插件真实有哪些音频/MIDI 输入输出口，
+    // 同步时按实例能力写到节点引脚上。这里只做实例化，不再按节点类型拒绝。
     juce::String error_message;
     auto instance = _plugin_format_manager.createPluginInstance (
         description, _sample_rate.load (std::memory_order_relaxed), 512, error_message);
@@ -402,12 +411,22 @@ juce::String AudioEngine::LoadPluginToNode (int track_id, MixNodeID node_id,
         return error_message.isNotEmpty() ? error_message
                                           : "Failed to load plugin: " + description.name;
 
-    if (node->type == MixNodeType::kPluginInstrument && ! instance->acceptsMidi())
-        return "Selected plugin does not accept MIDI input";
-    if (node->type == MixNodeType::kPluginFX
-        && (instance->getTotalNumInputChannels() <= 0 || instance->getTotalNumOutputChannels() <= 0))
-        return "Selected plugin has no audio input/output (not suitable as an effect)";
+    const bool has_any_port = instance->acceptsMidi() || instance->producesMidi()
+                              || instance->getTotalNumInputChannels() > 0
+                              || instance->getTotalNumOutputChannels() > 0;
+    if (! has_any_port)
+        return "Selected plugin exposes no audio or MIDI inputs/outputs";
     instance.reset();   // 实际实例由同步预加载步骤创建
+
+    // （按真实接口适配）：替换插件可能改变端口布局。旧连线按旧引脚
+    // 下标保存，继续保留会接到错误的口上；先摘掉与该节点相关的线，加载成功后
+    // 由节点图按新口重新自动接入（新节点本来就没有连线，此步是空操作）。
+    {
+        const auto old_connections = graph.GetConnections();
+        for (const auto& conn : old_connections)
+            if (conn.source.node_id == node_id || conn.dest.node_id == node_id)
+                graph.RemoveConnection (conn.source, conn.dest);
+    }
 
     // 替换旧实例，写入插件信息。
     _mix_engine.RemoveNodeFromGraph (node_id);
@@ -471,7 +490,7 @@ void AudioEngine::UnloadPluginFromNode (int track_id, MixNodeID node_id)
     SyncTrackToMixGraph (track_id);
 }
 
-// 第 139 轮：把工程保存的音色重新灌进**现有**插件实例（不卸载、不重建）。
+// 把工程保存的音色重新灌进**现有**插件实例（不卸载、不重建）。
 // 失败时把该插件重新拉回"跳过名单"，避免用户反复点着一颗会卡死的按钮。
 juce::String AudioEngine::ReloadPluginStateForNode (int track_id, MixNodeID node_id)
 {
@@ -544,7 +563,7 @@ void AudioEngine::UnloadPluginFromTrack (int track_id)
 }
 
 //==============================================================================
-// 第 88 轮：SEH 包装（见 AudioEngineInternal.h 的 CallWithSehGuard 说明）。
+// SEH 包装（见 AudioEngineInternal.h 的 CallWithSehGuard 说明）。
 // 外部插件在实例化/找回 UID/恢复状态时可能直接读坏指针（用户工程里的 Vital 就是），
 // 一次崩溃会带走整个加载流程。这里兜住：崩了就标记该插件无效、继续加载其它轨道。
 //==============================================================================
@@ -589,7 +608,7 @@ juce::String AudioEngine::RestorePluginToTrackImpl (int track_id)
     auto& graph = _model.GetOrCreateTrackGraph (track_id);
     const MixNodeID node_id = FindOrCreateInstrumentNode (track_id, graph, plugin_name);
 
-    // 第 29 轮兜底：节点上已有**真正的插件配置**时绝不覆盖。
+    // 兜底：节点上已有**真正的插件配置**时绝不覆盖。
     // 这条兼容路径的语义是"给还没有插件的旧工程补上乐器"，不是"替换现有乐器"；
     // 以前它会无条件覆盖，于是 Vital 被同轨 FX 的残留属性换成了 Reverb（不可逆，音色状态一起丢）。
     if (const auto* existing = graph.GetNodePlugin (node_id);
@@ -632,7 +651,7 @@ void AudioEngine::ReportPluginLoadDetail (const juce::String& text)
 }
 
 //==============================================================================
-// 第 161 轮（P0-4）：把某个插件从"实例化卡死"跳过名单里拿掉（右键菜单用）。
+// （P0-4）：把某个插件从"实例化卡死"跳过名单里拿掉（右键菜单用）。
 //==============================================================================
 bool AudioEngine::ClearPluginCreateSkip (const juce::String& name, int uid)
 {
@@ -651,14 +670,14 @@ std::unique_ptr<juce::AudioProcessor> AudioEngine::CreatePluginInstanceFromInfo 
         return std::make_unique<BuiltInInstrumentProcessor>();
 
     //==========================================================================
-    // 第 161 轮（用户 P0-4："插件沙箱缺失"）：实例化隔离。
+    // （用户 P0-4："插件沙箱缺失"）：实例化隔离。
     // 第三方 createPluginInstance 是同步调用，宿主没法设超时；它一旦不返回，
     // 整个进程就卡在那里（用户只能强杀，下次打开工程又卡在同一处 —— 死循环）。
     // 这里用"落盘标记 + 跳过名单"把死循环打断：
-    //   ① 进 create 之前写 pending 标记（立刻落盘）；
-    //   ② 正常返回就清掉；
-    //   ③ 下次启动若标记还在 → 说明上次就是这个插件把进程带走了 →
-    //      拉黑，本次**直接不实例化**（节点留空 + 说明），工程因此能打开。
+    // ① 进 create 之前写 pending 标记（立刻落盘）；
+    // ② 正常返回就清掉；
+    // ③ 下次启动若标记还在 → 说明上次就是这个插件把进程带走了 →
+    // 拉黑，本次**直接不实例化**（节点留空 + 说明），工程因此能打开。
     // 用户想再试：右键节点 →「允许重新尝试加载这个插件」。
     //==========================================================================
     const juce::String create_token = MakePluginStateRestoreToken (info.name, info.uid);
@@ -678,16 +697,16 @@ std::unique_ptr<juce::AudioProcessor> AudioEngine::CreatePluginInstanceFromInfo 
     description.uniqueId = info.uid;
 
     // VST3 需要完整描述（版本/uid 等），按文件路径重新扫描并匹配。
-    // Bug #5（第 9 轮）：必须用全局唯一标识符（UID）精确匹配，禁止按名称
+    // Bug #5：必须用全局唯一标识符（UID）精确匹配，禁止按名称
     // 回退——名称相似/同名不同版本会"张冠李戴"（Vital 被加载成 Bouncer 的根源）。
     // 匹配不到时返回空（节点置灰 + 提示用户手动替换），绝不自动替代。
-    // 第 50 轮：改成按**格式名**找格式（VST3 与 VST2 都能走这条精确匹配）。
+    // 改成按**格式名**找格式（VST3 与 VST2 都能走这条精确匹配）。
     // 以前这里写死 VST3，于是保存过的 VST2 插件重开工程时不会被重新扫描/校验。
     auto* known_format = FindPluginFormatByName (info.format);
     if (known_format != nullptr && info.identifier.isNotEmpty())
     {
         juce::OwnedArray<juce::PluginDescription> found;
-        // 第 138 轮：扫包本身就可能很慢（一个 .vst3 包里几百个类型，每次加载都重扫），
+        // 扫包本身就可能很慢（一个 .vst3 包里几百个类型，每次加载都重扫），
         // 记下耗时才能判断"卡住"是扫包还是实例化。
         const double scan_t0 = juce::Time::getMillisecondCounterHiRes();
         AppLog::Log ("plugin scan begin: " + info.identifier);
@@ -696,7 +715,7 @@ std::unique_ptr<juce::AudioProcessor> AudioEngine::CreatePluginInstanceFromInfo 
                      + juce::String (juce::Time::getMillisecondCounterHiRes() - scan_t0, 1)
                      + " ms, " + juce::String (found.size()) + " type(s)");
         bool found_exact = false;
-        // 第 140 轮（用户："有的插件死活找不到，它明明就在那里"）：
+        // （用户："有的插件死活找不到，它明明就在那里"）：
         // 只在**同一个文件内部**按名字兜底一次。这不是"张冠李戴"——
         // 文件路径就是工程里记的那一个，名字也对得上，只是 UID 变了
         // （插件升级/重编译后 UID 会变，VST3 规范允许）。旧代码遇到这种情况
@@ -754,12 +773,12 @@ std::unique_ptr<juce::AudioProcessor> AudioEngine::CreatePluginInstanceFromInfo 
         // 直接尝试按描述加载（无法精确校验，失败即置灰）。
     }
 
-    // 第 138 轮：实例化同样可能卡死（大采样器几十秒）。进去之前先把名字画到界面上。
+    // 实例化同样可能卡死（大采样器几十秒）。进去之前先把名字画到界面上。
     ReportPluginLoadDetail (juce::String (u8"实例化插件：") + info.name);
 
     const double create_t0 = juce::Time::getMillisecondCounterHiRes();
     AppLog::Log ("plugin create begin: " + info.name + " (uid " + juce::String (info.uid) + ")");
-    // 第 161 轮：这一行必须紧贴 create 之前 —— 它才是"卡死"能留下的唯一线索。
+    // 这一行必须紧贴 create 之前 —— 它才是"卡死"能留下的唯一线索。
     SetPendingPluginCreate (create_token);
     auto instance = _plugin_format_manager.createPluginInstance (
         description, _sample_rate.load (std::memory_order_relaxed), 512, error);
@@ -778,7 +797,7 @@ std::unique_ptr<juce::AudioProcessor> AudioEngine::CreatePluginInstanceFromInfo 
     // 恢复保存的插件状态（失败则保留默认状态）。
     if (info.state.isNotEmpty())
     {
-        // 第 138 轮：状态恢复是**第三方同步调用，宿主没法设超时**（详见 AppSettings.h）。
+        // 状态恢复是**第三方同步调用，宿主没法设超时**（详见 AppSettings.h）。
         // 因此走"标记 + 跳过名单"：上次在它身上卡死过就跳过；用户选安全模式也跳过。
         const juce::String state_token = MakePluginStateRestoreToken (info.name, info.uid);
         const bool safe_mode = _skip_all_plugin_state;
@@ -806,7 +825,7 @@ std::unique_ptr<juce::AudioProcessor> AudioEngine::CreatePluginInstanceFromInfo 
             AppLog::Log ("plugin state restore begin: " + info.name + " ("
                          + juce::String (info.state.length()) + " chars)");
             // ★ 卡死标记：**先落盘再进去**。进程若被强杀，这条标记会留在设置里，
-            //   下次启动据此把它拉进跳过名单（否则工程永远打不开）。
+            // 下次启动据此把它拉进跳过名单（否则工程永远打不开）。
             SetPendingPluginStateRestore (state_token);
             ReportPluginLoadDetail (juce::String (u8"恢复插件音色：") + info.name);
             juce::MemoryOutputStream state_stream;
@@ -842,7 +861,7 @@ MixNodeID AudioEngine::FindOrCreateInstrumentNode (int track_id, NodeGraphModel&
     const MixNodeID node_id = graph_model.AddNode (MixNodeType::kPluginInstrument, title);
     graph_model.SetNodePosition (node_id, 220, 140);
 
-    // 第 135 轮（用户复测："新建 vsti 节点还是直接连到输出"）：
+    // （用户复测："新建 vsti 节点还是直接连到输出"）：
     // 这里原来手写 `node(1) -> track_out(0)`，**跳过默认 Fader** —— 轨道音量/声像
     // 对这个乐器完全不生效，而且和 UI 那条路径是两套逻辑。现在共用同一个 helper。
     graph_model.InsertNodeIntoDefaultChain (node_id);
@@ -859,7 +878,7 @@ int AudioEngine::FindTrackOfNode (MixNodeID node_id) const noexcept
         if (graph != nullptr && graph->GetNode (node_id) != nullptr)
             return track_id;
     }
-    // 第 10 轮：pattern 内嵌套轨道也有插件节点（状态捕获需能定位归属）。
+    // pattern 内嵌套轨道也有插件节点（状态捕获需能定位归属）。
     for (const auto& track : tracks)
     {
         const auto clips = track.getChildWithName (kNodeClips);
@@ -917,9 +936,9 @@ void AudioEngine::CapturePluginStatesToModel()
 void AudioEngine::ReloadAudioClipsFromModel (
     std::function<void (int done, int total, const juce::String& label)> on_progress)
 {
-    // 第 137 轮：先数一遍"有文件路径的音频片段"，解码时才能报 done/total。
+    // 先数一遍"有文件路径的音频片段"，解码时才能报 done/total。
     // 只读树、不解码，开销可以忽略。
-    // 第 139 轮：失败清单在这里重置 —— 每次重新加载工程都是全新一轮解码。
+    // 失败清单在这里重置 —— 每次重新加载工程都是全新解码。
     _failed_audio_clip_ids.clear();
     int progress_total = 0;
     int progress_done = 0;
@@ -946,7 +965,7 @@ void AudioEngine::ReloadAudioClipsFromModel (
     }
 
     // 递归解码一条轨道的全部片段；pattern 片段还会递归其内部嵌套片段
-    // （Bug #6：第 8 轮前只解码顶层片段，pattern 内部音频片段从未解码，
+    // （Bug #6：前只解码顶层片段，pattern 内部音频片段从未解码，
     // 保存后重新加载 pattern 全部静音）。
     std::function<void (const juce::ValueTree&)> decode_clips;
     decode_clips = [&] (const juce::ValueTree& clips)
@@ -955,7 +974,7 @@ void AudioEngine::ReloadAudioClipsFromModel (
             return;
         for (const auto& clip : clips)
         {
-            // 第 149 轮：多 take —— 片段选中了 take（activeTake >= 0）时，加载/
+            // 多 take —— 片段选中了 take（activeTake >= 0）时，加载/
             // 重解码用 take 的文件；老工程没有该属性 = 用片段本体，行为不变。
             juce::String file_path = clip.getProperty (kPropClipFilePath).toString();
             const int active_take = (int) clip.getProperty (kPropClipActiveTake, -1);
@@ -973,15 +992,15 @@ void AudioEngine::ReloadAudioClipsFromModel (
                 const double length_seconds = LoadAudioClip (clip_id, file_path);
                 if (length_seconds <= 0.0)
                 {
-                    _failed_audio_clip_ids.insert (clip_id);   // 第 139 轮：时间线画感叹号
+                    _failed_audio_clip_ids.insert (clip_id);   // 时间线画感叹号
                     _load_warnings.add (juce::String (u8"音频片段「") + clip.getProperty (kPropClipFileName).toString()
                                         + juce::String (u8"」没能读取：") + _last_load_error);
                 }
                 else if (! (bool) clip.getProperty (kPropClipDrum, false))
                 {
                     // 按实际时长修正片段长度（与导入流程一致）。
-                    // 第 141 轮：用片段起点所在段的速度（有速度标记时不能再用 0 拍那个）。
-                    // 第 171 轮（用户："音频鼓机片段重新导入就只有一开始那个起音了"）：
+                    // 用片段起点所在段的速度（有速度标记时不能再用 0 拍那个）。
+                    // （用户："音频鼓机片段重新导入就只有一开始那个起音了"）：
                     // 音频鼓机片段的长度是**格子循环的长度**（转鼓机时=4 小节），
                     // 不是源采样的长度。旧实现重新打开工程时拿源采样秒数覆盖片段
                     // 长度 -> 1 秒的鼓采样把 4 小节片段截成 2 拍，后面的格子全部
@@ -993,7 +1012,7 @@ void AudioEngine::ReloadAudioClipsFromModel (
                     _model.SetClipLengthBeats (clip_id, length_beats, false);
                 }
 
-                // 第 137 轮：每解码完一个片段报一次进度（消息线程；调用方负责泵消息）。
+                // 每解码完一个片段报一次进度（消息线程；调用方负责泵消息）。
                 ++progress_done;
                 if (on_progress)
                     on_progress (progress_done, progress_total,
@@ -1025,16 +1044,16 @@ void AudioEngine::ReloadPluginsFromModel (
     // 工程加载：旧引擎图整体清空（Bug #5/#9：旧节点 ID/广播标签/插件实例
     // 若残留，会与新工程冲突——"标签已被占用"与插件张冠李戴的根源）。
     _mix_engine.ResetAll();
-    // 第 30 轮：失效插件的"跳过"日志每个工程重新记一轮（防跨工程刷屏，也防漏报）。
+    // 失效插件的"跳过"日志每个工程重新记录一次（防跨工程刷屏，也防漏报）。
     _invalid_plugin_nodes_logged.clear();
-    // 第 140 轮：新工程 = 重新给每个失效节点一次机会（插件可能已被装回来）。
+    // 新工程 = 重新给每个失效节点一次机会（插件可能已被装回来）。
     _plugin_retry_attempted.clear();
 
     const auto tracks = _model.GetTracksTree();
     if (! tracks.isValid())
         return;
 
-    // 第 87 轮：进度基数（每组轨道都会推进一次）。
+    // 进度基数（每组轨道都会推进一次）。
     const int progress_total = juce::jmax (1, tracks.getNumChildren());
     int progress_done = 0;
 
@@ -1054,15 +1073,13 @@ void AudioEngine::ReloadPluginsFromModel (
         AppLog::Log ("load: restoring track " + juce::String (track_id) + " ("
                      + juce::String (progress_done) + "/" + juce::String (progress_total) + ")");
 
-        // 乐器轨兼容路径（**轨道级**插件属性；第 9 轮前的工程只有这里存插件）。
-        //
-        // 第 29 轮（用户报告 "midiin→vital→reverb→audioout" 重载后变成 "midiin→reverb→reverb→audioout"）：
+        // 乐器轨兼容路径（**轨道级**插件属性；前的工程只有这里存插件）。
+        // （用户报告 "midiin→vital→reverb→audioout" 重载后变成 "midiin→reverb→reverb→audioout"）：
         // 旧条件只看 `HasTrackPlugin()`，于是"节点图里明明有 Vital"的工程也会走这条兼容路径 ——
         // 而轨道级属性早被同轨 FX 节点的状态写脏（该轨的 August Reverb，见 CaptureNodePluginState），
         // 结果 `RestorePluginToTrack` 把**乐器节点**的插件信息覆盖成 Reverb，并且
         // `continue` 掉了本该负责恢复节点图的通用路径。表现就是两个 Reverb、乐器消失、
         // Vital 的音色状态被 Reverb 的状态顶掉（不可逆）。
-        //
         // 现在：**节点图里有插件配置时节点图优先**，兼容路径只服务真正的旧工程。
         const bool graph_owns_instrument_plugin = GraphHasConfiguredInstrumentNode (_model.GetTrackGraph (track_id));
 
@@ -1100,7 +1117,7 @@ void AudioEngine::ReloadPluginsFromModel (
             continue;
         }
 
-        // 通用路径（第 7 轮）：按节点图模型同步整条轨道——节点级插件配置
+        // 通用路径：按节点图模型同步整条轨道——节点级插件配置
         // （含 FX 节点、状态字符串、失效标记）由 SyncTrackToMixGraphRecursive
         // 预加载步骤恢复；缺文件时节点标记无效（UI 红色保留）。
         const auto sync_error = SyncTrackToMixGraph (track_id);
@@ -1111,7 +1128,7 @@ void AudioEngine::ReloadPluginsFromModel (
         }
     }
 
-    // 组图（第 8 轮）：组不是轨道，独立同步（组内可有插件/路由）。
+    // 组图：组不是轨道，独立同步（组内可有插件/路由）。
     for (const int group_id : _model.GetGroupIds())
     {
         const auto group_error = SyncTrackToMixGraph (group_id);
@@ -1122,10 +1139,10 @@ void AudioEngine::ReloadPluginsFromModel (
         }
     }
 
-    // pattern 内嵌套轨道图（第 10 轮：嵌套轨道 = 完整混音轨；pattern 轨道不参与）。
+    // pattern 内嵌套轨道图（嵌套轨道 = 完整混音轨；pattern 轨道不参与）。
     SyncAllPatternTrackGraphs();
 
-    // Bug 修复（第 11 轮）：纯 MIDI 工程加载后没有音频片段可解码，
+    // Bug 修复：纯 MIDI 工程加载后没有音频片段可解码，
     // RebuildPlaybackSnapshot 从未被调用——音符/自动化快照为空，播放静音。
     // 这里显式重建（快照构建在 UI 线程；与 valueTree 抑制期错开）。
     RebuildPlaybackSnapshot();
@@ -1193,7 +1210,7 @@ void AudioEngine::PreviewNoteOff (int track_id, int note_number)
     _preview_notes.erase (it);
 }
 
-// 第 140 轮：把还按住的预览音全部收掉。
+// 把还按住的预览音全部收掉。
 // 为什么必须逐个发 noteOff 而不是"清空 map"：map 只是"我记得按了哪个音"，
 // 真正让声音停下的是音符关断消息；只清 map 会留下一辈子不停的音。
 void AudioEngine::ReleaseAllPreviewNotes()

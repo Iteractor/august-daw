@@ -13,14 +13,14 @@ namespace august::ui
 
 namespace
 {
-constexpr int kGap = 8;        // 第 170 轮：分隔线更宽一点，好抓
-constexpr int kRail = 24;      // 第 170 轮：标题条收窄（24px 竖条 / 标题栏）
+constexpr int kGap = 8;        // 分隔线更宽一点，好抓
+constexpr int kRail = 24;      // 标题条收窄（24px 竖条 / 标题栏）
 constexpr int kTitleBar = 24;
 constexpr int kAnimMs = 150;   // 撑满 / 还原的过渡时长
 constexpr int kFlashMs = 420;  // 闪两下
 const juce::String kSettingsKey ("ui_tabbed_layout");
 
-// 第 171 轮：标题条配色统一从中性控件底色派生（绘制与探针查询共用）。
+// 标题条配色统一从中性控件底色派生（绘制与探针查询共用）。
 struct HeaderPalette
 {
     juce::Colour bg;
@@ -52,7 +52,7 @@ struct TabData
 struct BrowserData
 {
     juce::String id;
-    juce::String title;                       // 第 173 轮：区域名（设置里显示/改名）
+    juce::String title;                       // 区域名（设置里显示/改名）
     juce::String dock = "right";              // left / right / top / bottom / center
     bool horizontal = true;
     std::vector<TabData> tabs;
@@ -81,9 +81,10 @@ struct TabbedShell::Impl : private juce::Timer
     float split_v = 0.755f;
     float split_left = 0.19f;
     float split_center = 0.80f;
-    float split_top = 0.245f;                 // 第 173 轮：顶部带高度占比
-    bool sides_first = false;                 // 第 175 轮：左右通高优先（默认 false = 顶底优先）
-    juce::String fullscreen_id;               // 第 175 轮：全屏显示的浏览器 id（空 = 无）
+    float split_top = 0.245f;                 // 顶部带高度占比
+    bool sides_first = false;                 // 左右通高优先（默认 false = 顶底优先）
+    juce::String fullscreen_id;               // 全屏显示的浏览器 id（空 = 无）
+    juce::String last_active_type;            // 最近点过/激活的标签（快捷键用）
     juce::Rectangle<int> gap_v, gap_l, gap_r, gap_top;
 
     struct Header final : public juce::Component
@@ -114,11 +115,11 @@ struct TabbedShell::Impl : private juce::Timer
     std::vector<std::unique_ptr<Header>> headers;
     std::map<juce::String, PendingTab> pending_tabs;
     std::map<juce::String, juce::String> pending_active;
-    // 第 171 轮：上次保存布局时"还没打开"的标签页所在区域；下次打开按记住的
+    // 上次保存布局时"还没打开"的标签页所在区域；下次打开按记住的
     // 区域恢复（旧实现只记权重/折叠，标签拖到别区保存后重开又回默认区域）。
     std::map<juce::String, juce::String> pending_home;
 
-    // 第 170 轮：撑满 / 还原过渡动画（按矩形插值，避免整棵主题重排）。
+    // 撑满 / 还原过渡动画（按矩形插值，避免整棵主题重排）。
     struct SnapshotRect
     {
         juce::Rectangle<int> header, body;
@@ -134,7 +135,7 @@ struct TabbedShell::Impl : private juce::Timer
     double anim_start_ms = 0.0;
     std::vector<AnimItem> anim_items;
 
-    // 第 170 轮：被联动触发时闪两下。
+    // 被联动触发时闪两下。
     juce::String flash_type;
     double flash_start_ms = 0.0;
     bool flashing() const noexcept { return flash_type.isNotEmpty(); }
@@ -150,7 +151,7 @@ struct TabbedShell::Impl : private juce::Timer
         return (float) (std::sin (pulse * juce::MathConstants<double>::pi) * 0.42);
     }
 
-    // 第 170 轮：内容组件要是被别的路径销毁了，立刻把标签摘掉，绝不留悬垂指针。
+    // 内容组件要是被别的路径销毁了，立刻把标签摘掉，绝不留悬垂指针。
     struct ContentWatcher final : private juce::ComponentListener
     {
         explicit ContentWatcher (Impl& i) : impl (i) {}
@@ -262,6 +263,11 @@ struct TabbedShell::Impl : private juce::Timer
     {
         if (i < 0 || i >= (int) b.tabs.size())
             return true;
+        // （顶满浏览器修复）：顶满时目标浏览器不论原来是否折叠/区域撑满，
+        // 都把它的标签全部展开并铺满整个窗口；其它浏览器压成它们的标题条
+        // （不是缩到空矩形、也不是继续用原来的大矩形盖住目标内容）。
+        if (fullscreen_id.isNotEmpty())
+            return b.id != fullscreen_id;
         return b.tabs[(size_t) i].collapsed || (b.maximized >= 0 && b.maximized != i);
     }
 
@@ -317,7 +323,7 @@ bool TabbedShell::Impl::Header::isRail() const
 {
     int idx = -1;
     auto* b = impl->browserOf (type, &idx);
-    // 第 170 轮：横向排布区域里的标题默认就是竖条（展开/折叠都一样），
+    // 横向排布区域里的标题默认就是竖条（展开/折叠都一样），
     // 不再只有折叠时才竖着。
     return b != nullptr && b->horizontal;
 }
@@ -325,7 +331,7 @@ bool TabbedShell::Impl::Header::canClose() const
 {
     int idx = -1;
     auto* b = impl->browserOf (type, &idx);
-    // 第 170 轮：允许把浏览器关空 —— 最后一个标签也能关。
+    // 允许把浏览器关空 —— 最后一个标签也能关。
     return b != nullptr && b->tabs[(size_t) idx].closable;
 }
 
@@ -333,7 +339,15 @@ juce::Rectangle<int> TabbedShell::Impl::Header::closeZone() const
 {
     auto b = getLocalBounds();
     if (isRail())
-        return b.removeFromBottom (18).reduced (3, 0);
+    {
+        // （用户："浏览器竖向排布时，让 x 显示在便签页最上方"）：
+        // 竖标题条上的关闭 × 从底部挪到最上方；折叠箭头排在它下面。
+        if (! canClose())
+            return {};
+        return b.removeFromTop (18).reduced (3, 0);
+    }
+    if (! canClose())
+        return {};
     return b.removeFromRight (19).reduced (2, 2);
 }
 juce::Rectangle<int> TabbedShell::Impl::Header::collapseZone() const
@@ -341,10 +355,15 @@ juce::Rectangle<int> TabbedShell::Impl::Header::collapseZone() const
     auto b = getLocalBounds();
     if (isRail())
     {
-        b.removeFromBottom (18);
-        return b.removeFromBottom (18).reduced (3, 0);
+        if (canClose())
+            b.removeFromTop (18);
+        return b.removeFromTop (18).reduced (3, 0);
     }
-    b.removeFromRight (19);
+    // （用户："主编辑区横向排布时展开和名字重合了"）：没有关闭按钮时
+    // 折叠箭头只占最右一格；旧实现无条件先让掉一格，箭头落在 w-38..w-19，
+    // 而标题只预留 22px，于是文字与箭头重叠。现在箭头与标题预留区严格一致。
+    if (canClose())
+        b.removeFromRight (19);
     return b.removeFromRight (19).reduced (2, 2);
 }
 int TabbedShell::Impl::Header::zoneAt (juce::Point<int> p) const
@@ -372,7 +391,7 @@ void TabbedShell::Impl::Header::paint (juce::Graphics& g)
     const bool rail = isRail();
     const bool col = impl->effCollapsed (*b, idx);
 
-    // 第 171 轮（用户："现在标签页标题颜色不统一，不要用蓝色"）：
+    // （用户："现在标签页标题颜色不统一，不要用蓝色"）：
     // 所有标题条统一从中性控件底色派生（同一套底、同一套字），不再混用
     // "选中=蓝 / 未选=蓝灰 / 折叠=更暗"三种颜色；选中只靠底色微亮 + 加粗文字
     // + 中性细线标出，完全不用强调蓝，亮色/暖色主题下也天然协调。
@@ -415,12 +434,13 @@ void TabbedShell::Impl::Header::paint (juce::Graphics& g)
         const auto font_opts = august::ui::UiFontOptions (11.0f, active ? juce::Font::bold
                                                                         : juce::Font::plain);
         g.setFont (font_opts);
-        // 第 171 轮：字距跟着字号缩放（1.5x 字号时仍按 12px 排会叠在一起）。
+        // 字距跟着字号缩放（1.5x 字号时仍按 12px 排会叠在一起）。
         const int step = juce::jmax (12, juce::roundToInt (juce::Font (font_opts).getHeight()));
-        const int bottom_limit = getHeight() - (canClose() ? 36 : 18) - 1;
-        int y = 4;
+        // 竖标题：顶部先留给关闭 × / 折叠箭头，标题从它们下面开始画。
+        const int top_limit = collapseZone().getBottom() + 4;
+        int y = top_limit;
         const auto str = tab.title;
-        for (int i = 0; i < str.length() && y + step <= bottom_limit;)
+        for (int i = 0; i < str.length() && y + step <= getHeight() - 1;)
         {
             const auto c = str[i];
             const int len = (c >= 0x10000) ? 2 : 1;
@@ -432,8 +452,8 @@ void TabbedShell::Impl::Header::paint (juce::Graphics& g)
         }
     }
 
-    // 第 170 轮：联动触发时标题条闪两下（盖在底色上、图标之下）。
-    // 第 171 轮：闪烁也改中性亮色，不再用蓝。
+    // 联动触发时标题条闪两下（盖在底色上、图标之下）。
+    // 闪烁也改中性亮色，不再用蓝。
     const float fl = impl->flashAlpha (type);
     if (fl > 0.0f)
     {
@@ -511,12 +531,12 @@ void TabbedShell::Impl::Header::showContextMenu()
     else
         m.addItem (101, juce::String (u8"在本区域撑满"));
     m.addItem (102, col ? juce::String (u8"展开") : juce::String (u8"折叠成标题条"));
-    // 第 175 轮：右键标签页 → 将这个浏览器全屏 / 退出全屏。
+    // 右键标签页 → 将这个浏览器全屏 / 退出全屏。
     const bool browser_fs = impl->fullscreen_id == b->id;
-    m.addItem (105, browser_fs ? juce::String (u8"退出浏览器全屏")
-                               : juce::String (u8"将此浏览器全屏"));
+    m.addItem (105, browser_fs ? juce::String (u8"退出顶满浏览器")
+                               : juce::String (u8"顶满浏览器（整个窗口）"));
     m.addSeparator();
-    // 第 173 轮：区域可增删/改名，右键菜单动态列出「移到 <区域名>」。
+    // 区域可增删/改名，右键菜单动态列出「移到 <区域名>」。
     juce::StringArray menu_browser_ids;
     for (const auto& mb : impl->browsers)
     {
@@ -675,7 +695,7 @@ void TabbedShell::Impl::layoutAll()
     const bool has_right = ! rights.empty();
     const bool has_top_strip = ! tops.empty();
     const bool has_bottom = ! bottoms.empty();
-    // 第 173 轮：窗口分成三层竖带（顶部带 / 中间带 / 底部带），
+    // 窗口分成三层竖带（顶部带 / 中间带 / 底部带），
     // 中间带再横分成若干左列 + 中央 + 若干右列；同一侧多个区域平分该侧空间。
     // 默认配置（无顶部带、左右中各一个、底部一个）的几何与旧版逐像素一致。
     const bool has_middle = has_left || has_center || has_right;
@@ -683,22 +703,19 @@ void TabbedShell::Impl::layoutAll()
     juce::Rectangle<int> top_strip, middle, bottom_strip;
     gap_v = {}; gap_l = {}; gap_r = {}; gap_top = {};
 
-    // 第 175 轮：整个浏览器全屏 —— 只显示那一个浏览器，其它浏览器收起（内容隐藏）。
+    // （用户："全屏浏览器应为顶满整个窗口，其他浏览器仍旧显示而不是完全覆盖"）：
+    // 先照常算出所有区域的位置；布局末尾再让目标浏览器铺满整个外壳，其它浏览器
+    // 只隐藏正文、保留标题条叠在上面（仍可看见 / 点击切换），不再把其它浏览器
+    // 的几何清零藏起来。下面先只处理失效的全屏标记。
     if (fullscreen_id.isNotEmpty())
     {
         auto* fb = findBrowser (fullscreen_id);
         if (fb != nullptr && ! fb->tabs.empty())
         {
-            for (auto& b : browsers)
-                b.rect = {};
-            fb->rect = { 0, 0, W, H };
-            for (auto& b : browsers)
-                layoutBrowser (b);
-            for (auto& h : headers)
-                if (h->isVisible())
-                    h->toFront (false);
-            return;
+            // 正常布局会在下面照常执行。
         }
+        else
+        {
         // 全屏的浏览器暂时没有标签：如果布局里还有它的待打开标签（例如刚恢复
         // 布局、标签还没重新打开），保留全屏标记；否则清掉。
         bool has_pending = false;
@@ -710,9 +727,10 @@ void TabbedShell::Impl::layoutAll()
             }
         if (fb == nullptr || ! has_pending)
             fullscreen_id.clear();
+        }
     }
 
-    // 第 175 轮：左右优先（左右侧栏通高，顶/底只在中间列）—— 与默认的
+    // 左右优先（左右侧栏通高，顶/底只在中间列）—— 与默认的
     // "顶底优先（顶/底横跨全宽、左右只在中间带）" 互为镜像。
     if (sides_first && has_center && (has_left || has_right) && (has_top_strip || has_bottom))
     {
@@ -1000,6 +1018,20 @@ void TabbedShell::Impl::layoutAll()
     for (auto& b : browsers)
         layoutBrowser (b);
 
+    if (fullscreen_id.isNotEmpty())
+    {
+        if (auto* fb = findBrowser (fullscreen_id); fb != nullptr && ! fb->tabs.empty())
+        {
+            fb->rect = { 0, 0, W, H };
+            layoutBrowser (*fb);
+            for (auto& b : browsers)
+                if (&b != fb)
+                    for (auto& t : b.tabs)
+                        if (t.content != nullptr)
+                            t.content->setVisible (false);
+        }
+    }
+
     for (auto& h : headers)
         if (h->isVisible())
             h->toFront (false);
@@ -1018,7 +1050,7 @@ void TabbedShell::Impl::layoutBrowser (BrowserData& b)
     const int total_len = h ? b.rect.getWidth() : b.rect.getHeight();
     if (total_len <= 0)
     {
-        // 第 175 轮：区域没有空间（空浏览器 / 别的浏览器全屏）时，把标题条和内容藏掉。
+        // 区域没有空间（空浏览器 / 别的浏览器全屏）时，把标题条和内容藏掉。
         for (auto& tab : b.tabs)
         {
             if (auto* hd = headerFor (tab.type))
@@ -1029,7 +1061,7 @@ void TabbedShell::Impl::layoutBrowser (BrowserData& b)
         return;
     }
 
-    // 第 172 轮（用户："让标签页最小化不要飞出屏幕外"）：
+    // （用户："让标签页最小化不要飞出屏幕外"）：
     // 所有标签（尤其是折叠成标题条的）都必须落在本区域矩形内。
     // 旧实现用 min_needed = 48 * max(1, n_exp) + fixed + gaps 兜底，
     // 全折叠 / 区域很窄时会把末尾标题条顶出区域，甚至顶出窗口。
@@ -1190,7 +1222,7 @@ void TabbedShell::Impl::layoutBrowser (BrowserData& b)
         auto inner = r;
         if (h)
         {
-            // 第 170 轮：横向排布（标签并排）→ 标题条默认就是竖着的左侧竖条；
+            // 横向排布（标签并排）→ 标题条默认就是竖着的左侧竖条；
             // 折叠时整块只剩这条竖条。
             b.header_rects[(size_t) i] = inner.removeFromLeft (juce::jmin (kRail, inner.getWidth()));
             b.body_rects[(size_t) i] = col ? juce::Rectangle<int>() : inner;
@@ -1225,7 +1257,7 @@ void TabbedShell::Impl::layoutBrowser (BrowserData& b)
 }
 
 //==============================================================================
-// 第 170 轮：动效与内容守护
+// 动效与内容守护
 //==============================================================================
 std::map<juce::String, TabbedShell::Impl::SnapshotRect> TabbedShell::Impl::captureRects() const
 {
@@ -1487,13 +1519,21 @@ void TabbedShell::Impl::maximize (BrowserData& b, int idx)
 
 void TabbedShell::Impl::handleHeaderClick (const juce::String& type)
 {
-    // 第 175 轮：点了标签头就把键盘焦点交给外壳（随后传给主窗口），
+    // 点了标签头就把键盘焦点交给外壳（随后传给主窗口），
     // 避免焦点留在旧标签的按钮/输入框上把空格吃掉。
     owner.grabKeyboardFocus();
     int idx = -1;
     auto* b = browserOf (type, &idx);
     if (b == nullptr)
         return;
+    last_active_type = type;
+    if (fullscreen_id.isNotEmpty() && b->id != fullscreen_id)
+    {
+        // 顶满浏览器时其它浏览器的标题条仍显示；点它们 = 把顶满切到那个浏览器。
+        fullscreen_id = b->id;
+        changed();
+        return;
+    }
     if (effCollapsed (*b, idx))
     {
         stopAnim (true);
@@ -1527,7 +1567,7 @@ void TabbedShell::Impl::toggleMax (const juce::String& type)
     else
         maximize (*b, idx);
     changed();
-    startAnimFrom (old);   // 第 170 轮：撑满 / 还原有过渡动画
+    startAnimFrom (old);   // 撑满 / 还原有过渡动画
 }
 
 void TabbedShell::Impl::requestClose (const juce::String& type)
@@ -1537,7 +1577,7 @@ void TabbedShell::Impl::requestClose (const juce::String& type)
     if (b == nullptr)
         return;
     auto* tab = &b->tabs[(size_t) idx];
-    // 第 170 轮：允许把浏览器关空 —— 只剩不可关闭的主编辑区时仍然挡住。
+    // 允许把浏览器关空 —— 只剩不可关闭的主编辑区时仍然挡住。
     if (! tab->closable)
         return;
     auto cb = tab->on_close;
@@ -1611,7 +1651,7 @@ void TabbedShell::Impl::doMoveTab (const juce::String& type, const juce::String&
         return;
     }
 
-    // 第 170 轮：允许把源区域拖空（空区域自动收起，之后还能再打开）。
+    // 允许把源区域拖空（空区域自动收起，之后还能再打开）。
     if (src->tabs.empty())
         return;
     if (src->maximized >= 0)
@@ -1714,7 +1754,7 @@ TabbedShell::TabbedShell()
     : _impl (std::make_unique<Impl> (*this))
 {
     setOpaque (true);
-    // 第 175 轮：切标签后把键盘焦点抓回外壳，保证空格等快捷键仍能到主窗口
+    // 切标签后把键盘焦点抓回外壳，保证空格等快捷键仍能到主窗口
     // （以前焦点留在上一个标签里的按钮上，空格被按钮吃掉，无法暂停）。
     setWantsKeyboardFocus (true);
     _impl->watcher = std::make_unique<Impl::ContentWatcher> (*_impl);
@@ -1757,6 +1797,7 @@ void TabbedShell::openTab (const juce::String& type, const juce::String& title, 
 {
     auto& im = *_impl;
     im.stopAnim (true);
+    im.last_active_type = type;
     auto old = im.captureRects();
     int idx = -1;
     if (auto* eb = im.browserOf (type, &idx))
@@ -1870,11 +1911,17 @@ void TabbedShell::activateTab (const juce::String& type, bool stretch)
 {
     auto& im = *_impl;
     im.stopAnim (true);
+    im.last_active_type = type;
     auto old = im.captureRects();
     int idx = -1;
     auto* b = im.browserOf (type, &idx);
     if (b == nullptr)
         return;
+    if (im.fullscreen_id.isNotEmpty() && b->id != im.fullscreen_id)
+    {
+        im.fullscreen_id = b->id;
+        im.changed();
+    }
     if (b->maximized >= 0)
         im.restoreMax (*b);
     b->tabs[(size_t) idx].collapsed = false;
@@ -1883,7 +1930,7 @@ void TabbedShell::activateTab (const juce::String& type, bool stretch)
         im.maximize (*b, idx);
     im.changed();
     im.startAnimFrom (old);
-    flashTab (type);   // 第 170 轮：联动打开已有标签页时标题条闪两下
+    flashTab (type);   // 联动打开已有标签页时标题条闪两下
 }
 
 void TabbedShell::flashTab (const juce::String& type)
@@ -1952,7 +1999,7 @@ void TabbedShell::toggleCollapse (const juce::String& type)
     tab.collapsed = ! tab.collapsed;
     if (! tab.collapsed)
         b->active = idx;
-    // 第 175 轮（用户："浏览器窗口最小化不要缩小动画"）：折叠/最小化立即生效，
+    // （用户："浏览器窗口最小化不要缩小动画"）：折叠/最小化立即生效，
     // 不再做布局插值动画（只保留撑满/还原的过渡）。
     im.changed();
 }
@@ -2038,7 +2085,7 @@ void TabbedShell::moveTabToBrowser (const juce::String& type, const juce::String
 }
 
 //==============================================================================
-// 第 173 轮：浏览器区域管理
+// 浏览器区域管理
 //==============================================================================
 std::vector<TabbedShell::BrowserInfo> TabbedShell::getBrowserInfos() const
 {
@@ -2297,7 +2344,7 @@ void TabbedShell::ensureBrowserMinWidth (const juce::String& browser_id, int min
     const int usable = W - kGap;
     if (usable <= 0)
         return;
-    // 第 173 轮：同侧可能有多个浏览器并列，每个都要分到 min_px，整条带要留够。
+    // 同侧可能有多个浏览器并列，每个都要分到 min_px，整条带要留够。
     int on_side = 0;
     for (const auto& b : im.browsers)
         if (b.dock == target->dock && ! b.tabs.empty())
@@ -2356,7 +2403,7 @@ void TabbedShell::resetLayoutToDefault()
 {
     auto& im = *_impl;
     im.stopAnim (true);
-    // 第 173 轮：除了恢复四个默认区域，也删掉用户自建的额外区域（里面的标签先回中央）。
+    // 除了恢复四个默认区域，也删掉用户自建的额外区域（里面的标签先回中央）。
     std::vector<TabData> orphans;
     for (auto& b : im.browsers)
     {
@@ -2525,7 +2572,7 @@ void TabbedShell::restoreLayoutState (const juce::String& state)
             sb.dock = bo->getProperty ("dock").toString();
         if (sb.dock.isEmpty())
         {
-            // 第 171/172 轮存下的旧状态没有 dock 字段，按默认四个区域推断。
+            // 旧版本存下的旧状态没有 dock 字段，按默认四个区域推断。
             if (sb.id == "left") sb.dock = "left";
             else if (sb.id == "bottom") sb.dock = "bottom";
             else if (sb.id == "right") sb.dock = "right";
@@ -2680,6 +2727,38 @@ juce::String TabbedShell::getMaximizedType() const
             return b.tabs[(size_t) b.maximized].type;
     return {};
 }
+juce::String TabbedShell::getActiveTabType() const
+{
+    // 快捷键执行时以"键盘焦点所在的内容"为准。只更新最近点过的
+    // 标题条会记错：用户点进主编辑区/钢琴窗内部后，最后点过的标题可能仍是说明书，
+    // 于是 Ctrl+Shift+T/F 会顶满错误的标签/浏览器。
+    if (auto* focused = juce::Component::getCurrentlyFocusedComponent(); focused != nullptr)
+    {
+        for (const auto& b : _impl->browsers)
+            for (const auto& t : b.tabs)
+                for (auto* p = focused; p != nullptr; p = p->getParentComponent())
+                    if (t.content != nullptr && p == t.content)
+                        return t.type;
+    }
+    if (hasTab (_impl->last_active_type))
+        return _impl->last_active_type;
+    // 兜底：取任意区域里最近的激活标签。
+    for (const auto& b : _impl->browsers)
+        if (b.active >= 0 && b.active < (int) b.tabs.size())
+            return b.tabs[(size_t) b.active].type;
+    return {};
+}
+juce::String TabbedShell::getActiveBrowserId() const
+{
+    const auto type = getActiveTabType();
+    if (auto* b = _impl->browserOf (type))
+        return b->id;
+    return "center";
+}
+void TabbedShell::toggleTabMaximized (const juce::String& type)
+{
+    _impl->toggleMax (type);
+}
 juce::String TabbedShell::getTabBrowser (const juce::String& type) const
 {
     if (auto* b = _impl->browserOf (type))
@@ -2749,10 +2828,10 @@ void TabbedShell::paint (juce::Graphics& g)
     g.fillAll (t.window_bg);
 
     auto& im = *_impl;
-    // 第 174 轮（用户要求）：浏览器之间的分隔做成"微微金属质感"的灰色中细线 ——
+    // （用户要求）：浏览器之间的分隔做成"微微金属质感"的灰色中细线 ——
     // 2px 主线（上/左暗、下/右亮，像一条拉丝金属边）+ 1px 淡阴影；
     // 中点仍保留拖动把手（下面接着画）。
-    // 第 176 轮（UI 评审）：三条线不再写死色值，改从主题槽位派生 ——
+    // （UI 评审）：三条线不再写死色值，改从主题槽位派生 ——
     // 主线上暗/下亮形成拉丝金属边，浅色主题下也保证清晰可见。
     const auto metal_line = t.grid_line.interpolatedWith (t.dim_text, 0.55f);
     const auto metal_hi = t.grid_line.interpolatedWith (t.text, 0.30f);
@@ -2797,7 +2876,7 @@ void TabbedShell::paint (juce::Graphics& g)
     if (! im.gap_r.isEmpty())
         g.fillRect (im.gap_r.getCentreX() - 1, im.gap_r.getCentreY() - 14, 2, 28);
 
-    // 第 170 轮：标签之间的分隔线给一小段抓手，明确“这里可以拖来拉伸”。
+    // 标签之间的分隔线给一小段抓手，明确“这里可以拖来拉伸”。
     g.setColour (Theme::Shade (t.grid_line, 0.22f));
     for (const auto& b : im.browsers)
     {
@@ -2947,7 +3026,7 @@ void TabbedShell::mouseDrag (const juce::MouseEvent& e)
         const int H = area.getHeight();
         if (im.drag_which == 3)
         {
-            // 第 173 轮：顶部带与中间带之间的分界线（只有同时有顶带和底带时才有）。
+            // 顶部带与中间带之间的分界线（只有同时有顶带和底带时才有）。
             const int avail = juce::jmax (1, H - 2 * kGap);
             const int top_h = juce::jlimit (60, juce::jmax (60, avail - 60), p.y);
             im.split_top = juce::jlimit (0.08f, 0.45f, (float) top_h / (float) avail);

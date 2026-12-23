@@ -16,7 +16,7 @@ EnvEditorWindow::EnvEditorWindow (ProjectModel& model, AudioEngine& engine, int 
                             juce::DocumentWindow::allButtons, true),
       _on_closed (std::move (on_closed))
 {
-    setUsingNativeTitleBar (false);   // 第 105 轮：统一深色自绘标题栏
+    setUsingNativeTitleBar (false);   // 统一深色自绘标题栏
     setResizable (true, false);
     setContentOwned (new EnvEditorComponent (model, engine, track_id, node_id), true);
     centreWithSize (760, 500);
@@ -49,7 +49,7 @@ EnvEditorWindow::EnvEditorComponent::EnvEditorComponent (ProjectModel& model,
     _curve_button.onClick = [this] { ShowCurveModeMenu(); };
     addAndMakeVisible (_curve_button);
 
-    // 第 135 轮：横向滚动条（AutoHide 关掉，由 UpdateScrollBarRange 决定显隐）。
+    // 横向滚动条（AutoHide 关掉，由 UpdateScrollBarRange 决定显隐）。
     _h_scroll.setAutoHide (false);
     _h_scroll.addListener (this);
     addAndMakeVisible (_h_scroll);
@@ -77,7 +77,7 @@ void EnvEditorWindow::EnvEditorComponent::resized()
     UpdateScrollBarRange();
 }
 
-// 第 135 轮（用户："让我在轨道的曲线编辑窗也可以左右滚动"）：
+// （用户："让我在轨道的曲线编辑窗也可以左右滚动"）：
 // 旧实现是 `setSize(needed, ...)` —— 把**窗口本身**越撑越宽。内容一长（或者缩放
 // 放大）窗口就超出屏幕，右侧那截既看不到也够不着，用户看到的"不能左右滚动"就是它。
 // 现在窗口尺寸完全交给用户拖，超出可视宽的部分靠底部横向滚动条 + Shift 滚轮。
@@ -116,7 +116,7 @@ void EnvEditorWindow::EnvEditorComponent::scrollBarMoved (juce::ScrollBar* scrol
 
 double EnvEditorWindow::EnvEditorComponent::BeatToX (double beat) const noexcept
 {
-    // 第 135 轮：减去横向滚动偏移。绘制与命中**必须**共用这一个函数，
+    // 减去横向滚动偏移。绘制与命中**必须**共用这一个函数，
     // 否则滚动后"看到的点"和"点得到的点"会错开。
     return 8.0 + beat * _pixels_per_beat - _scroll_x;
 }
@@ -406,7 +406,7 @@ void EnvEditorWindow::EnvEditorComponent::ShowCurveModeMenu()
     juce::PopupMenu menu;
     menu.addItem (1, juce::String (u8"阶梯（保持到下一个点）"), true, current == 0);
     menu.addItem (2, juce::String (u8"线性"), true, current == 1);
-    menu.showMenuAsync (juce::PopupMenu::Options(),
+    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this),
                         [this] (int result)
                         {
                             if (result >= 1 && result <= 2)
@@ -422,7 +422,7 @@ void EnvEditorWindow::EnvEditorComponent::ShowCurveModeMenu()
 void EnvEditorWindow::EnvEditorComponent::mouseWheelMove (
     const juce::MouseEvent& event, const juce::MouseWheelDetails& wheel)
 {
-    // 第 135 轮：横向滚动。Shift+滚轮、触控板横向（deltaX）都走这条。
+    // 横向滚动。Shift+滚轮、触控板横向（deltaX）都走这条。
     // 判定"以横向为主"：|deltaX| 大于 |deltaY| 也算，避免触控板被当成缩放。
     const bool horizontal = event.mods.isShiftDown()
                             || std::fabs (wheel.deltaX) > std::fabs (wheel.deltaY);

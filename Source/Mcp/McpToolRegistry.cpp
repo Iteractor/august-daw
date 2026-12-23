@@ -81,12 +81,10 @@ juce::var McpToolRegistry::Call (McpSession& session,
     session.NoteCall();
 
     //--------------------------------------------------------------------------
-    // 第 61 轮：一次工具调用 = **一个 undo 事务**。
-    //
-    //   · 调用前 beginNewTransaction("MCP: xxx") —— 期间所有模型修改归到这一步；
-    //   · 失败时 undoCurrentTransactionOnly() 把这半截撤掉（不留"改了一半"）；
-    //   · 成功时结果里带 "undo" 名字，用户 Ctrl+Z 就退回这一整步。
-    //
+    // 一次工具调用 = **一个 undo 事务**。
+    // · 调用前 beginNewTransaction("MCP: xxx") —— 期间所有模型修改归到这一步；
+    // · 失败时 undoCurrentTransactionOnly() 把这半截撤掉（不留"改了一半"）；
+    // · 成功时结果里带 "undo" 名字，用户 Ctrl+Z 就退回这一整步。
     // 只对 undoable 的工具做（只读/走带/undo 自身不该开事务）。
     //--------------------------------------------------------------------------
     const bool wrap_undo = tool->undoable;

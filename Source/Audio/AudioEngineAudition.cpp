@@ -1,9 +1,8 @@
 //==============================================================================
-// AudioEngine · 试听（第 23 轮从 AudioEngine.cpp 拆出）
-//
+// AudioEngine · 试听（从 AudioEngine.cpp 拆出）
 // 职责：只播放当前打开的片段（钢琴窗空格 / pattern 预览）：
-//       StartAudition / StopAudition / ToggleAudition / ScheduleAuditionMidi /
-//       RenderAuditionAudio。
+// StartAudition / StopAudition / ToggleAudition / ScheduleAuditionMidi /
+// RenderAuditionAudio。
 //==============================================================================
 
 #include "AudioEngineInternal.h"
@@ -11,7 +10,7 @@
 namespace august {
 
 //==============================================================================
-// 试听（第 4 轮）：只播放当前打开的片段（pattern / 钢琴窗空格触发）。
+// 试听：只播放当前打开的片段（pattern / 钢琴窗空格触发）。
 //==============================================================================
 void AudioEngine::StartAudition (int track_id, int clip_id)
 {
@@ -31,7 +30,7 @@ void AudioEngine::StartAudition (int track_id, int clip_id)
     const bool is_pattern = _model.IsPatternClip (clip_id);
     const auto notes = clip.getChildWithName (kNodeNotes);
 
-    // 第 79/80 轮（用户："让试听听完最后那个音符所在的小节"）：
+    // （用户："让试听听完最后那个音符所在的小节"）：
     // 试听是按 `loop_beats` 回绕的，而这个长度原本 = 片段的 `lengthBeats`。
     // 只要最后一个音符"跨过"这个长度（音符被拖到片段尾之后、或长度被取整），
     // 回绕时就会把它掐断 —— 听起来像少了一个音。
@@ -48,16 +47,16 @@ void AudioEngine::StartAudition (int track_id, int clip_id)
 
     if (is_pattern)
     {
-        // Pattern 片段（第 10 轮）：音频内容直接混合预览；
+        // Pattern 片段：音频内容直接混合预览；
         // 音符按嵌套乐器轨分组投递（经各自轨道图链播放，与播放路径一致）。
         data->is_pattern = true;
         data->pattern_length = _model.GetPatternLoopLength (clip_id);
 
-        // 第 80 轮：**先**算出覆盖范围，再展平音符。
+        // **先**算出覆盖范围，再展平音符。
         // 展平函数用 `clip_span` 当"片段覆盖范围"，超出范围的重复会被丢弃、
         // 尾巴会被截断 —— 所以如果还拿原来的 `loop_beats` 去展平，
         // 越过片段长度的那个音在展平阶段就没了，后面的"扩到小节末"根本看不到它。
-        //（第 79 轮只修了 MIDI 片段那条路，Pattern/钢琴窗里听起来还是被掐断。）
+        //（只修了 MIDI 片段那条路，Pattern/钢琴窗里听起来还是被掐断。）
         double last_note_end = 0.0;
         const auto p_tracks_for_span = _model.GetPatternTracks (clip_id);
         if (p_tracks_for_span.isValid())
@@ -120,7 +119,7 @@ void AudioEngine::StartAudition (int track_id, int clip_id)
             ns.start_beat = (double) note.getProperty (juce::Identifier ("startBeat"));
             ns.length_beats = (double) note.getProperty (juce::Identifier ("lengthBeats"));
             ns.velocity = (float) (double) note.getProperty (juce::Identifier ("velocity"));
-            ns.pan = (float) (double) note.getProperty (juce::Identifier ("pan"), 0.0);   // 第 14 轮
+            ns.pan = (float) (double) note.getProperty (juce::Identifier ("pan"), 0.0);
             ns.track_id = track_id;
             data->notes.push_back (ns);
         }
@@ -140,7 +139,7 @@ void AudioEngine::StartAudition (int track_id, int clip_id)
 
     // MIDI 片段：同样把回绕点扩到"最后一个音符所在小节的末尾"。
     //（Pattern 片段在上面展平**之前**就已经扩过了 —— 那边要先把覆盖范围撑开，
-    //  否则音符在展平阶段就被裁掉，这里再算也来不及。）
+    // 否则音符在展平阶段就被裁掉，这里再算也来不及。）
     if (! data->is_pattern && ! data->notes.empty())
     {
         double last_note_end = 0.0;
@@ -174,7 +173,7 @@ void AudioEngine::StopAudition()
     }
 
     // 停止试听：结束全部正在发声的试听音符（按所属轨道分组投递 NoteOff）。
-    // 第 22 轮：遍历/清空 _audition_active_notes 必须持 _snapshot_lock ——
+    // 遍历/清空 _audition_active_notes 必须持 _snapshot_lock ——
     // 音频线程的 ScheduleAuditionMidi 就在同一把锁里增删这张表，
     // 这里裸遍历+clear 是并发踩踏（与 schedulemidi 崩溃同源）。
     std::map<int, juce::MidiBuffer> per_track_midi;
@@ -219,7 +218,7 @@ void AudioEngine::ScheduleAuditionMidi (int num_samples) noexcept
     if (data == nullptr || data->notes.empty())
         return;
 
-    // 第 141 轮：试听推进用**试听位置所在段**的速度（时间轴上有速度标记时，
+    // 试听推进用**试听位置所在段**的速度（时间轴上有速度标记时，
     // 用 0 拍那个速度会让试听与正常播放的速度对不上）。
     double audition_bpm = _render_bpm.load (std::memory_order_relaxed);
     if (_tempo_map_snapshot != nullptr)
@@ -244,7 +243,7 @@ void AudioEngine::ScheduleAuditionMidi (int num_samples) noexcept
     }
     const double block_end_beat = _audition_beat;
 
-    // 音符按所属轨道分组投递（第 10 轮：pattern 内音符走嵌套乐器轨自己的链）。
+    // 音符按所属轨道分组投递（pattern 内音符走嵌套乐器轨自己的链）。
     std::map<int, juce::MidiBuffer> per_track_midi;
     auto sample_offset = [&] (double beat) -> int
     {
@@ -277,7 +276,7 @@ void AudioEngine::ScheduleAuditionMidi (int num_samples) noexcept
 
         if (starts_in_block && ! already_active)
         {
-            // 第 14 轮：每个音符开始前发送声像 CC10（含 0=居中，避免继承上一个音符的声像）。
+            // 每个音符开始前发送声像 CC10（含 0=居中，避免继承上一个音符的声像）。
             const int cc_value = juce::jlimit (0, 127, (int) std::round ((note.pan + 1.0f) * 63.5f));
             per_track_midi[dest_track].addEvent (
                 juce::MidiMessage::controllerEvent (1, 10, cc_value),
@@ -316,7 +315,7 @@ void AudioEngine::RenderAuditionAudio (float* const* output_channel_data, int nu
     if (data->is_midi)
         return;   // MIDI 片段经轨道乐器链播放，无直接音频混合
 
-    // 第 141 轮：试听也是"在时间轴上某个位置"放，速度要取那一段的
+    // 试听也是"在时间轴上某个位置"放，速度要取那一段的
     // （_render_bpm 只有在播放推进时才会被地图刷新，试听时它是旧值）。
     double bpm = _render_bpm.load (std::memory_order_relaxed);
     if (_tempo_map_snapshot != nullptr)
@@ -392,7 +391,7 @@ void AudioEngine::RenderAuditionAudio (float* const* output_channel_data, int nu
 }
 
 //==============================================================================
-// 第 126 轮：鼓机格子的试听。音频鼓机片段没有"乐器"可收 MIDI，只能直接播
+// 鼓机格子的试听。音频鼓机片段没有"乐器"可收 MIDI，只能直接播
 // 它自己的解码缓冲；MIDI 鼓机仍走 PreviewNoteOn（见时间线）。
 //==============================================================================
 void AudioEngine::PreviewDrumCell (int clip_id)

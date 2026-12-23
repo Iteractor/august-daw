@@ -1,9 +1,8 @@
 //==============================================================================
-// ProjectModel · 工程序列化（第 23 轮从 ProjectModel.cpp 拆出）
-//
+// ProjectModel · 工程序列化（从 ProjectModel.cpp 拆出）
 // 职责：BuildProjectJson（整棵树 -> juce::var）、SaveToFile / LoadFromFile
-//       （含版本迁移与加载后重建 ID 计数器）。约 1000 行，是所有编辑操作背后的
-//       "入库/出库"层。**改动这里必须同时验证旧工程能读、新工程能存。**
+// （含版本迁移与加载后重建 ID 计数器）。约 1000 行，是所有编辑操作背后的
+// "入库/出库"层。**改动这里必须同时验证旧工程能读、新工程能存。**
 //==============================================================================
 
 #include "ProjectModelInternal.h"
@@ -12,11 +11,11 @@
 namespace august {
 
 namespace {
-// 第 148 轮：音频片段跟随工程 BPM 的属性名本地副本（与 AudioEngineInternal.h
+// 音频片段跟随工程 BPM 的属性名本地副本（与 AudioEngineInternal.h
 // 同名同义；仅本文件的存取使用，所以不往 ProjectModelInternal.h 里加）。
 const juce::Identifier kPropClipFollowTempoLocal { "followTempo" };
 const juce::Identifier kPropClipSourceBpmLocal { "sourceBpm" };
-// 第 150 轮：音频片段三模式（权威；followTempo 只用于老工程迁移）。
+// 音频片段三模式（权威；followTempo 只用于老工程迁移）。
 const juce::Identifier kPropClipAudioModeLocal { "audioMode" };
 } // namespace
 
@@ -28,11 +27,11 @@ juce::var ProjectModel::BuildProjectJson() const
     root_obj->setProperty (kKeyVersion, kProjectFileVersion);
 
     //==========================================================================
-    // 第 161 轮（用户："让崩溃快照内部也有版本号，但是无需让用户知道"）：
+    // （用户："让崩溃快照内部也有版本号，但是无需让用户知道"）：
     // 恢复快照与普通工程**共用同一个序列化器**，只能在写盘这一刻追加三个只读标记：
-    //   recoveryVersion —— 快照格式版本（0/缺省 = 第 161 轮之前的快照）
-    //   recoveryAt      —— 写这份快照的时间
-    //   recoveryMode    —— auto（定时快照）/ crash（崩溃处理器里那一次）
+    // recoveryVersion —— 快照格式版本（0/缺省 = 之前的快照）
+    // recoveryAt      —— 写这份快照的时间
+    // recoveryMode    —— auto（定时快照）/ crash（崩溃处理器里那一次）
     // 读工程时**不消费**这些字段（BuildProjectJson 只从树重建），所以它们既不会
     // 污染用户的工程文件，也不会出现在界面上 —— 只给"以后版本的自己"看。
     //==========================================================================
@@ -47,7 +46,7 @@ juce::var ProjectModel::BuildProjectJson() const
     root_obj->setProperty (kPropTimeSigDen, _time_sig_den);
     root_obj->setProperty (kPropGridDivision, (int) _grid_division);
 
-    // 第 141 轮：速度/拍号标记（只写拍 > 0 的；0 拍那段就是上面的 bpm/拍号）。
+    // 速度/拍号标记（只写拍 > 0 的；0 拍那段就是上面的 bpm/拍号）。
     {
         juce::Array<juce::var> tempo_array;
         for (const auto& p : _tempo_map.points)
@@ -66,7 +65,7 @@ juce::var ProjectModel::BuildProjectJson() const
             root_obj->setProperty (kKeyTempoMap, tempo_array);
     }
 
-    // 第 147 轮：结构标记（有标记才写；老工程读回没有该字段 = 空表）。
+    // 结构标记（有标记才写；老工程读回没有该字段 = 空表）。
     {
         juce::Array<juce::var> marker_array;
         const auto markers_node = _state.getChildWithName (kNodeMarkers);
@@ -90,7 +89,7 @@ juce::var ProjectModel::BuildProjectJson() const
             root_obj->setProperty (kKeyMarkers, marker_array);
     }
 
-    // 第 147 轮：用户循环选区（始终写对象；enabled=false 时老代码忽略）。
+    // 用户循环选区（始终写对象；enabled=false 时老代码忽略）。
     {
         juce::var region (new juce::DynamicObject());
         auto* d = region.getDynamicObject();
@@ -100,7 +99,7 @@ juce::var ProjectModel::BuildProjectJson() const
         root_obj->setProperty (kKeyLoopRegion, region);
     }
 
-    // 节点图 JSON 写出（轨道/组/pattern 内轨道共用；第 10 轮提取）。
+    // 节点图 JSON 写出（轨道/组/pattern 内轨道共用；提取）。
     auto write_graph = [] (const NodeGraphModel& graph, juce::var& graph_obj)
     {
         auto* graph_d = graph_obj.getDynamicObject();
@@ -130,7 +129,7 @@ juce::var ProjectModel::BuildProjectJson() const
             nd->setProperty (kKeyNodeColour, n.colour_argb);
             nd->setProperty (kKeyBroadcastLabel, n.broadcast_label);
             nd->setProperty (kKeyPreFader, n.pre_fader);
-            // 第 12 轮：内置 DSP 节点参数值 + 可调引脚数（com/spl）。
+            // 内置 DSP 节点参数值 + 可调引脚数（com/spl）。
             if (! n.param_values.empty())
             {
                 juce::Array<juce::var> params_array;
@@ -144,7 +143,7 @@ juce::var ProjectModel::BuildProjectJson() const
                 nd->setProperty (kKeyNodeOutputPins, n.num_output_pins);
             }
 
-            // 第 13 轮：env 节点包络关键点（拍/值）+ 插值模式。
+            // env 节点包络关键点（拍/值）+ 插值模式。
             if (n.type == MixNodeType::kEnv)
             {
                 juce::Array<juce::var> env_array;
@@ -160,8 +159,8 @@ juce::var ProjectModel::BuildProjectJson() const
                 nd->setProperty (kKeyNodeEnvCurveMode, n.env_curve_mode);
             }
 
-            // 第 156 轮：Bit Invader 的手绘波表（64 点，值域 -1..+1）。
-            //   只在有表时写；没有表 = 用内置锯齿（老工程读到空就是锯齿）。
+            // Bit Invader 的手绘波表（64 点，值域 -1..+1）。
+            // 只在有表时写；没有表 = 用内置锯齿（老工程读到空就是锯齿）。
             if (! n.wavetable.empty())
             {
                 juce::Array<juce::var> wave_array;
@@ -212,7 +211,7 @@ juce::var ProjectModel::BuildProjectJson() const
             nodes_array.add (node_obj);
         }
         graph_d->setProperty (kKeyNodes, nodes_array);
-        // 第 38 轮：标记"这张图已经是推子节点时代"—— 之后再加载**不再**做插入迁移，
+        // 标记"这张图已经是推子节点时代"—— 之后再加载**不再**做插入迁移，
         // 用户对推子节点的删除/绕过都会原样保留。
         graph_d->setProperty (kKeyFaderMigrated, true);
 
@@ -245,14 +244,14 @@ juce::var ProjectModel::BuildProjectJson() const
         track_d->setProperty (kPropTrackPan, track.getProperty (kPropTrackPan));
         track_d->setProperty (kPropTrackMuted, track.getProperty (kPropTrackMuted));
         track_d->setProperty (kPropTrackSoloed, track.getProperty (kPropTrackSoloed));
-        // 第 34 轮（MIDI 录制）：录音预备开关。
+        // （MIDI 录制）：录音预备开关。
         track_d->setProperty (kPropTrackArmed, track.getProperty (kPropTrackArmed, false));
-        // 第 113 轮：鼓机模式（给默认，旧工程没有该字段时写 false）。
+        // 鼓机模式（给默认，旧工程没有该字段时写 false）。
         track_d->setProperty (kPropTrackDrumMode, track.getProperty (kPropTrackDrumMode, false));
-        // 第 117 轮：纵向折叠状态随工程保存。
+        // 纵向折叠状态随工程保存。
         track_d->setProperty (kPropTrackCollapsed, track.getProperty (kPropTrackCollapsed, false));
         track_d->setProperty (kPropTrackDrumPitch, track.getProperty (kPropTrackDrumPitch, 36));
-        // 第 146 轮（冻结）：只在真的冻结时写，旧工程/未冻结工程不会多出字段。
+        // （冻结）：只在真的冻结时写，旧工程/未冻结工程不会多出字段。
         if ((bool) track.getProperty (juce::Identifier ("frozen"), false))
         {
             track_d->setProperty (juce::Identifier ("frozen"), true);
@@ -265,16 +264,16 @@ juce::var ProjectModel::BuildProjectJson() const
             track_d->setProperty (juce::Identifier ("freezeHash"),
                                   track.getProperty (juce::Identifier ("freezeHash"), juce::String()));
         }
-        // 第 103 轮 g：自动化轨"影响参数"开关（默认开 = 旧行为；只在关闭时保存）。
+        // g：自动化轨"影响参数"开关（默认开 = 旧行为；只在关闭时保存）。
         if (track.hasProperty (kPropAutoEnabled)
             && ! (bool) track.getProperty (kPropAutoEnabled, true))
             track_d->setProperty (kPropAutoEnabled, false);
-        // 第 24 轮：轨道头旋钮的绑定（只在真的绑过时才写，避免每个轨道多两个空字段）。
+        // 轨道头旋钮的绑定（只在真的绑过时才写，避免每个轨道多两个空字段）。
         if (track.hasProperty (kPropKnobA))
             track_d->setProperty (kPropKnobA, track.getProperty (kPropKnobA).toString());
         if (track.hasProperty (kPropKnobB))
             track_d->setProperty (kPropKnobB, track.getProperty (kPropKnobB).toString());
-        // 第 103 轮 c：pattern 轨道的关联组 id（组由轨道拥有）。
+        // c：pattern 轨道的关联组 id（组由轨道拥有）。
         if (track.hasProperty (kPropPatternGroupId))
             track_d->setProperty (kPropPatternGroupId, track.getProperty (kPropPatternGroupId));
 
@@ -297,15 +296,15 @@ juce::var ProjectModel::BuildProjectJson() const
             clip_d->setProperty (kPropClipId, clip.getProperty (kPropClipId));
             clip_d->setProperty (kPropClipStartBeat, clip.getProperty (kPropClipStartBeat));
             clip_d->setProperty (kPropClipLengthBeats, clip.getProperty (kPropClipLengthBeats));
-            // 第 125 轮：鼓机片段标记（保存时给默认 false，读取时容错）。
+            // 鼓机片段标记（保存时给默认 false，读取时容错）。
             clip_d->setProperty (kPropClipDrum, clip.getProperty (kPropClipDrum, false));
             if (clip.hasProperty (kPropClipFilePath))
                 clip_d->setProperty (kPropClipFilePath, clip.getProperty (kPropClipFilePath));
             clip_d->setProperty (kPropClipFileName, clip.getProperty (kPropClipFileName));
-            // 片段音量（第 18 轮，用户问题 2）：仅非默认值时写出，保持旧工程兼容。
+            // 片段音量（，用户问题 2）：仅非默认值时写出，保持旧工程兼容。
             if (clip.hasProperty (kPropClipGain))
                 clip_d->setProperty (kPropClipGain, clip.getProperty (kPropClipGain));
-            // 【第 31 轮】音频编辑属性：仅非默认时写出。
+            // 【】音频编辑属性：仅非默认时写出。
             if (clip.hasProperty (kPropClipSourceOffsetBeats))
                 clip_d->setProperty (kPropClipSourceOffsetBeats, clip.getProperty (kPropClipSourceOffsetBeats));
             if (clip.hasProperty (kPropClipPolarityInvert))
@@ -314,41 +313,44 @@ juce::var ProjectModel::BuildProjectJson() const
                 clip_d->setProperty (kPropClipFadeInBeats, clip.getProperty (kPropClipFadeInBeats));
             if (clip.hasProperty (kPropClipFadeOutBeats))
                 clip_d->setProperty (kPropClipFadeOutBeats, clip.getProperty (kPropClipFadeOutBeats));
-            // 第 94 轮：变速倍率（缺失 = 原速，旧工程不用重存）。
+            // 变速倍率（缺失 = 原速，旧工程不用重存）。
             if (clip.hasProperty (kPropClipStretchRatio)
                 && std::abs ((double) clip.getProperty (kPropClipStretchRatio, 1.0) - 1.0) > 1.0e-6)
                 clip_d->setProperty (kPropClipStretchRatio, clip.getProperty (kPropClipStretchRatio));
-            // 第 148 轮：BPM 跟随标记（仅跟随的片段写出；不跟随的老片段保持文件干净）。
+            // BPM 跟随标记（仅跟随的片段写出；不跟随的老片段保持文件干净）。
             if ((bool) clip.getProperty (kPropClipFollowTempoLocal, false))
                 clip_d->setProperty (kPropClipFollowTempoLocal, true);
             if (clip.hasProperty (kPropClipSourceBpmLocal))
                 clip_d->setProperty (kPropClipSourceBpmLocal, clip.getProperty (kPropClipSourceBpmLocal));
-            // 第 150 轮：三模式。必须显式写出（读回时缺 audioMode 会按 followTempo
+            // 三模式。必须显式写出（读回时缺 audioMode 会按 followTempo
             // 迁移，而 followTempo=false + 迁移规则会得到 none —— 新工程的 wsola
             // 不写出来，重开就会变成不变速）。
             if (clip.hasProperty (kPropClipAudioModeLocal))
                 clip_d->setProperty (kPropClipAudioModeLocal, clip.getProperty (kPropClipAudioModeLocal));
             if (clip.hasProperty (kPropClipExpressionCc))
                 clip_d->setProperty (kPropClipExpressionCc, clip.getProperty (kPropClipExpressionCc));
-            // 第 126 轮：CC 曲线（单字符串属性；空 = 不写）。
+            // CC 曲线（单字符串属性；空 = 不写）。
             if (clip.hasProperty (kPropClipCcLanes))
                 clip_d->setProperty (kPropClipCcLanes, clip.getProperty (kPropClipCcLanes));
             if (clip.hasProperty (kPropClipCcModes))
                 clip_d->setProperty (kPropClipCcModes, clip.getProperty (kPropClipCcModes));
-            // pattern 单循环长度（第 8 轮；与片段长度分离）。
+            // MPE 表情事件（空 = 没有，旧工程完全不受影响）。
+            if (clip.hasProperty (kPropClipMpeEvents))
+                clip_d->setProperty (kPropClipMpeEvents, clip.getProperty (kPropClipMpeEvents));
+            // pattern 单循环长度（；与片段长度分离）。
             if (clip.hasProperty (kKeyPatternLength))
                 clip_d->setProperty (kKeyPatternLength, clip.getProperty (kKeyPatternLength));
-            // 第 100 轮：pattern -> 组关联。
+            // pattern -> 组关联。
             if (clip.hasProperty (kPropPatternGroupId))
                 clip_d->setProperty (kPropPatternGroupId, clip.getProperty (kPropPatternGroupId));
-            // 第 149 轮：多 take 录音（循环录制）。仅非默认时写出（空列表/未选中
+            // 多 take 录音（循环录制）。仅非默认时写出（空列表/未选中
             // 不写）；老工程读取容错 = 缺属性 -> 没有 take / 播片段本体。
             if (clip.hasProperty (kPropClipTakePaths))
                 clip_d->setProperty (kPropClipTakePaths, clip.getProperty (kPropClipTakePaths));
             if (clip.hasProperty (kPropClipActiveTake))
                 clip_d->setProperty (kPropClipActiveTake, clip.getProperty (kPropClipActiveTake));
 
-            // 自动化（第 9 轮 P2-6）：目标 + 插值模式 + 关键点。
+            // 自动化（ P2-6）：目标 + 插值模式 + 关键点。
             if (clip.hasProperty (kPropAutomationTarget))
             {
                 clip_d->setProperty ("automationTarget", clip.getProperty (kPropAutomationTarget));
@@ -384,15 +386,16 @@ juce::var ProjectModel::BuildProjectJson() const
                     note_d->setProperty (kPropNoteLengthBeats, note.getProperty (kPropNoteLengthBeats, 0.25));
                     note_d->setProperty (kPropNoteVelocity, note.getProperty (kPropNoteVelocity, 0.8));
                     note_d->setProperty (kPropNotePan, note.getProperty (kPropNotePan, 0.0));
-                    // 第 90 轮：expression 必须给默认 1.0 —— 写 null 会让老工程读回来变成 0（静音）。
+                    // expression 必须给默认 1.0 —— 写 null 会让老工程读回来变成 0（静音）。
                     note_d->setProperty (kPropNoteExpression, note.getProperty (kPropNoteExpression, 1.0));
                     note_d->setProperty (kPropNoteOneShot, note.getProperty (kPropNoteOneShot, false));
+                    note_d->setProperty (kPropNoteChannel, note.getProperty (kPropNoteChannel, 1));
                     notes_array.add (note_obj);
                 }
                 clip_d->setProperty (kKeyNotes, notes_array);
             }
 
-            // pattern 内容（第 7 轮）：PatternData -> Tracks -> Track(Clips/Notes)。
+            // pattern 内容：PatternData -> Tracks -> Track(Clips/Notes)。
             const auto pattern_data = clip.getChildWithName (juce::Identifier ("PatternData"));
             if (pattern_data.isValid())
             {
@@ -408,7 +411,7 @@ juce::var ProjectModel::BuildProjectJson() const
                     pt_d->setProperty (kPropTrackName, p_track.getProperty (kPropTrackName));
                     pt_d->setProperty (kPropTrackType, p_track.getProperty (kPropTrackType));
                     pt_d->setProperty (kPropTrackColour, p_track.getProperty (kPropTrackColour));
-                    // 第 10 轮：pattern 内轨道与外部轨道规格一致（推子/静音独奏）。
+                    // pattern 内轨道与外部轨道规格一致（推子/静音独奏）。
                     pt_d->setProperty (kPropTrackVolume, p_track.getProperty (kPropTrackVolume, 0.8));
                     pt_d->setProperty (kPropTrackPan, p_track.getProperty (kPropTrackPan, 0.0));
                     pt_d->setProperty (kPropTrackMuted, p_track.getProperty (kPropTrackMuted, false));
@@ -416,7 +419,7 @@ juce::var ProjectModel::BuildProjectJson() const
                     pt_d->setProperty (kPropTrackDrumMode, p_track.getProperty (kPropTrackDrumMode, false));
                     pt_d->setProperty (kPropTrackCollapsed, p_track.getProperty (kPropTrackCollapsed, false));
                     pt_d->setProperty (kPropTrackDrumPitch, p_track.getProperty (kPropTrackDrumPitch, 36));
-                    // pattern 内轨道路由目标组（第 9 轮 P3-8；第 10 轮起迁移为
+                    // pattern 内轨道路由目标组（ P3-8；迁移为
                     // 节点级路由目标 routeTargets，此字段仅保留向后兼容）。
                     const auto p_targets = p_track.getProperty (kKeyTargetGroups, juce::var());
                     if (p_targets.isArray() && p_targets.getArray()->size() > 0)
@@ -434,10 +437,10 @@ juce::var ProjectModel::BuildProjectJson() const
                         if (p_clip.hasProperty (kPropClipFilePath))
                             pc_d->setProperty (kPropClipFilePath, p_clip.getProperty (kPropClipFilePath));
                         pc_d->setProperty (kPropClipFileName, p_clip.getProperty (kPropClipFileName));
-                        // 片段音量（第 18 轮）：pattern 内片段同样持久化。
+                        // 片段音量：pattern 内片段同样持久化。
                         if (p_clip.hasProperty (kPropClipGain))
                             pc_d->setProperty (kPropClipGain, p_clip.getProperty (kPropClipGain));
-                        // 【第 31 轮】音频编辑属性：仅非默认时写出。
+                        // 【】音频编辑属性：仅非默认时写出。
                         if (p_clip.hasProperty (kPropClipSourceOffsetBeats))
                             pc_d->setProperty (kPropClipSourceOffsetBeats, p_clip.getProperty (kPropClipSourceOffsetBeats));
                         if (p_clip.hasProperty (kPropClipPolarityInvert))
@@ -449,15 +452,17 @@ juce::var ProjectModel::BuildProjectJson() const
                         if (p_clip.hasProperty (kPropClipStretchRatio)
                             && std::abs ((double) p_clip.getProperty (kPropClipStretchRatio, 1.0) - 1.0) > 1.0e-6)
                             pc_d->setProperty (kPropClipStretchRatio, p_clip.getProperty (kPropClipStretchRatio));
-                        // 第 148 轮：BPM 跟随标记（与主树片段同一约定）。
+                        // BPM 跟随标记（与主树片段同一约定）。
                         if ((bool) p_clip.getProperty (kPropClipFollowTempoLocal, false))
                             pc_d->setProperty (kPropClipFollowTempoLocal, true);
                         if (p_clip.hasProperty (kPropClipSourceBpmLocal))
                             pc_d->setProperty (kPropClipSourceBpmLocal, p_clip.getProperty (kPropClipSourceBpmLocal));
                         if (p_clip.hasProperty (kPropClipExpressionCc))
                             pc_d->setProperty (kPropClipExpressionCc, p_clip.getProperty (kPropClipExpressionCc));
+                        if (p_clip.hasProperty (kPropClipMpeEvents))
+                            pc_d->setProperty (kPropClipMpeEvents, p_clip.getProperty (kPropClipMpeEvents));
 
-                        // pattern 内自动化片段（第 10 轮）：与主树片段一致。
+                        // pattern 内自动化片段：与主树片段一致。
                         if (p_clip.hasProperty (kPropAutomationTarget))
                         {
                             pc_d->setProperty ("automationTarget", p_clip.getProperty (kPropAutomationTarget));
@@ -494,9 +499,10 @@ juce::var ProjectModel::BuildProjectJson() const
                                 note_d->setProperty (kPropNoteLengthBeats, note.getProperty (kPropNoteLengthBeats, 0.25));
                                 note_d->setProperty (kPropNoteVelocity, note.getProperty (kPropNoteVelocity, 0.8));
                                 note_d->setProperty (kPropNotePan, note.getProperty (kPropNotePan, 0.0));
-                                // 第 90 轮：expression 必须给默认 1.0 —— 写 null 会让老工程读回来变成 0（静音）。
+                                // expression 必须给默认 1.0 —— 写 null 会让老工程读回来变成 0（静音）。
                                 note_d->setProperty (kPropNoteExpression, note.getProperty (kPropNoteExpression, 1.0));
-                    note_d->setProperty (kPropNoteOneShot, note.getProperty (kPropNoteOneShot, false));
+                                note_d->setProperty (kPropNoteOneShot, note.getProperty (kPropNoteOneShot, false));
+                                note_d->setProperty (kPropNoteChannel, note.getProperty (kPropNoteChannel, 1));
                                 p_notes_array.add (note_obj);
                             }
                             pc_d->setProperty (kKeyNotes, p_notes_array);
@@ -505,7 +511,7 @@ juce::var ProjectModel::BuildProjectJson() const
                     }
                     pt_d->setProperty (kKeyClips, p_clips_array);
 
-                    // pattern 内轨道节点图（第 10 轮）：与外部轨道一致，
+                    // pattern 内轨道节点图：与外部轨道一致，
                     // 有独立混音图（插件/连线/路由目标）。
                     const int p_track_id = (int) p_track.getProperty (kPropTrackId);
                     const auto* p_graph = GetTrackGraph (p_track_id);
@@ -525,7 +531,7 @@ juce::var ProjectModel::BuildProjectJson() const
         }
         track_d->setProperty (kKeyClips, clips_array);
 
-        // 节点图（第 7 轮）：拓扑 / 坐标 / 颜色 / 插件描述+状态 / 广播标签 /
+        // 节点图：拓扑 / 坐标 / 颜色 / 插件描述+状态 / 广播标签 /
         // PreFader / 目标组 / 输入输出节点（write_graph 复用：轨道/组/pattern 内轨道）。
         const int track_id = (int) track.getProperty (kPropTrackId);
         const auto* graph = GetTrackGraph (track_id);
@@ -536,7 +542,7 @@ juce::var ProjectModel::BuildProjectJson() const
             track_d->setProperty (kKeyGraph, graph_obj);
         }
 
-        // 模块归属（第 7 轮）。
+        // 模块归属。
         const int module_id = GetModuleIdOfTrack (track_id);
         if (module_id > 0)
             track_d->setProperty (kPropModuleId, module_id);
@@ -545,7 +551,7 @@ juce::var ProjectModel::BuildProjectJson() const
     }
     root_obj->setProperty (kKeyTracks, tracks_array);
 
-    // 模块定义（第 7 轮）。
+    // 模块定义。
     juce::Array<juce::var> modules_array;
     const auto modules = _state.getChildWithName (kNodeModules);
     for (const auto& module : modules)
@@ -564,7 +570,7 @@ juce::var ProjectModel::BuildProjectJson() const
     }
     root_obj->setProperty (kKeyModules, modules_array);
 
-    // 组定义（第 8 轮）：组不是轨道；含各自的节点图（路由/插件）。
+    // 组定义：组不是轨道；含各自的节点图（路由/插件）。
     juce::Array<juce::var> groups_array;
     const auto groups = _state.getChildWithName (kNodeGroups);
     for (const auto& group : groups)
@@ -588,21 +594,19 @@ juce::var ProjectModel::BuildProjectJson() const
     }
     root_obj->setProperty (kKeyGroups, groups_array);
 
-    // 第 112 轮：宏定义（Save/Load 对称）。
+    // 宏定义（Save/Load 对称）。
     root_obj->setProperty (kKeyMacros, _macros.ToJson());
 
     return root;
 }
 
 //==============================================================================
-// 第 90 轮（用户："打开工程后 MIDI 无声，任何轨道都没声音"）。
-//
+// （用户："打开工程后 MIDI 无声，任何轨道都没声音"）。
 // 根因：保存时这些属性用的是 `note.getProperty (kPropNoteExpression)` ——
 // **没有默认值**。新建音符并不写 `expression`，于是取到的是 void var，写进 JSON 变成
 // `"expression": null`；再读回来 `getProperty (id, 1.0)` 因为"属性存在"而**不会**用
 // 默认值，null 转 double = 0 → 引擎给乐器发 CC11=0（表情归零）→ 整个工程的 MIDI
 // 全部被压成静音。音频片段不走表情，所以只有 MIDI 没声、音频正常。
-//
 // 两边一起修：保存写真实值（不再写 null），读取时把 null/void/非数值一律按默认值处理
 //（这样**已经存坏的老工程**打开也能正常出声，不需要用户重存）。
 //==============================================================================
@@ -627,7 +631,7 @@ juce::String ProjectModel::SaveToFile (const juce::File& file) const
 }
 
 //==============================================================================
-// 第 161 轮：恢复快照标记（用户无感，只写进快照的 JSON 根对象）。
+// 恢复快照标记（用户无感，只写进快照的 JSON 根对象）。
 //==============================================================================
 void ProjectModel::SetRecoveryStamp (int version, const juce::String& mode) const
 {
@@ -660,7 +664,7 @@ juce::String ProjectModel::LoadFromFile (const juce::File& file)
     if (file_version < 1 || file_version > kProjectFileVersion)
         return "Unsupported project file version: " + file.getFullPathName();
 
-    // 第 161 轮：恢复快照的内部版本号 —— 只读成诊断信息，不参与任何判定。
+    // 恢复快照的内部版本号 —— 只读成诊断信息，不参与任何判定。
     _loaded_recovery_stamp = (int) root.getProperty ("recoveryVersion", 0);
     if (_loaded_recovery_stamp > kRecoverySnapshotVersion)
         AppLog::Log ("project: snapshot written by a newer build (recovery v"
@@ -685,7 +689,7 @@ juce::String ProjectModel::LoadFromFile (const juce::File& file)
     if (old_groups.isValid())
         _state.removeChild (old_groups, nullptr);
 
-    // Bug（第 12 轮）：旧工程 pattern 内嵌套轨道 id 与主树轨道/组 id 冲突
+    // Bug：旧工程 pattern 内嵌套轨道 id 与主树轨道/组 id 冲突
     // （旧版嵌套 id 各自独立计数），加载后同一 id 的图被覆盖/共用。
     // 第一遍：收集顶层 id（主树轨道 + 组），冲突的嵌套 id 重映射为全局唯一。
     std::set<int> used_top_ids;
@@ -693,7 +697,7 @@ juce::String ProjectModel::LoadFromFile (const juce::File& file)
     {
         used_top_ids.insert ((int) track_var.getProperty (kPropTrackId, 0));
         const auto track_graph = track_var.getProperty (kKeyGraph, juce::var());
-        // 第 8 轮前旧格式的 kGroup 轨道同样占用顶层 id 空间（迁移为组）。
+        // 前旧格式的 kGroup 轨道同样占用顶层 id 空间（迁移为组）。
         (void) track_graph;
     }
     const auto groups_var_early = root.getProperty (kKeyGroups, juce::var());
@@ -757,14 +761,14 @@ juce::String ProjectModel::LoadFromFile (const juce::File& file)
     const double loaded_bpm = juce::jlimit (1.0, 999.0, (double) root.getProperty (kPropBpm, 120.0));
     _state.setProperty (kPropBpm, loaded_bpm, nullptr);
     //==========================================================================
-    // 第 110 轮（用户："先打开一个工程，再打开另一个工程，第二个工程的 BPM
+    // （用户："先打开一个工程，再打开另一个工程，第二个工程的 BPM
     // 没有被正确加载"）★ 真因：
-    //   引擎的 valueTreePropertyChanged("bpm") 在 `_model_loading` 期间**早退**，
-    //   所以它平时负责的两件事（刷新引擎 _render_bpm + 写模型 setRenderBpm）在加载时
-    //   一件都没做。`_bpm` 被本模型的监听更新了，但 `_render_bpm` 仍是**上一个工程**
-    //   的值；顶栏 RefreshFromModel / 15Hz timer 读的恰好都是 GetRenderBpm()，
-    //   SyncModelFromEngine 又发现"两边都是旧值"不会纠正 —— 于是永远显示旧 BPM。
-    //   加载完直接把渲染 BPM 对齐到工程 BPM（播放自动化开始后会自己覆盖）。
+    // 引擎的 valueTreePropertyChanged("bpm") 在 `_model_loading` 期间**早退**，
+    // 所以它平时负责的两件事（刷新引擎 _render_bpm + 写模型 setRenderBpm）在加载时
+    // 一件都没做。`_bpm` 被本模型的监听更新了，但 `_render_bpm` 仍是**上一个工程**
+    // 的值；顶栏 RefreshFromModel / 15Hz timer 读的恰好都是 GetRenderBpm()，
+    // SyncModelFromEngine 又发现"两边都是旧值"不会纠正 —— 于是永远显示旧 BPM。
+    // 加载完直接把渲染 BPM 对齐到工程 BPM（播放自动化开始后会自己覆盖）。
     //==========================================================================
     _bpm.store (loaded_bpm);
     _render_bpm.store (loaded_bpm);
@@ -773,9 +777,9 @@ juce::String ProjectModel::LoadFromFile (const juce::File& file)
     _state.setProperty (kPropGridDivision, (int) root.getProperty (kPropGridDivision, 0), nullptr);
 
     //==========================================================================
-    // 第 141 轮：速度/拍号标记。旧工程没有这个数组 = 整首一个速度（保持原样）；
+    // 速度/拍号标记。旧工程没有这个数组 = 整首一个速度（保持原样）；
     // 新工程有就把旧的子节点整段换掉（否则"打开另一个工程"会把上一个工程的
-    // 标记留在新工程里 —— 与第 110 轮那个 BPM 串味的 bug 同一类）。
+    // 标记留在新工程里 —— 与那个 BPM 串味的 bug 同一类）。
     //==========================================================================
     {
         const auto old_tempo = _state.getChildWithName (kNodeTempoMap);
@@ -806,7 +810,7 @@ juce::String ProjectModel::LoadFromFile (const juce::File& file)
     }
 
     //==========================================================================
-    // 第 147 轮：结构标记。旧工程没有 markers 数组 = 空表（不报错）；有就整段
+    // 结构标记。旧工程没有 markers 数组 = 空表（不报错）；有就整段
     // 换掉旧子节点（与上面 tempoMap 同理，避免"打开另一个工程"串味）。
     //==========================================================================
     {
@@ -846,7 +850,7 @@ juce::String ProjectModel::LoadFromFile (const juce::File& file)
     }
 
     //==========================================================================
-    // 第 147 轮：用户循环选区。旧工程没有 loopRegion 对象 = 无选区；读到的
+    // 用户循环选区。旧工程没有 loopRegion 对象 = 无选区；读到的
     // 几何非法（非有限 / 长度 < 0.25 拍）时同样按"无选区"处理，绝不报错。
     //==========================================================================
     {
@@ -884,7 +888,7 @@ juce::String ProjectModel::LoadFromFile (const juce::File& file)
         track.setProperty (kPropTrackName, track_var.getProperty (kPropTrackName, juce::String ("Track")).toString(), nullptr);
         track.setProperty (kPropTrackType, (int) track_var.getProperty (kPropTrackType, 0), nullptr);
         track.setProperty (kPropTrackColour, (int) track_var.getProperty (kPropTrackColour, juce::var ((juce::int64) 0xffffffff)), nullptr);
-        // 第 176 轮：推子量程 0%..200%，旧工程里 > 2.0（> +6 dB）的音量加载时夹到 2.0。
+        // 推子量程 0%..200%，旧工程里 > 2.0（> +6 dB）的音量加载时夹到 2.0。
         track.setProperty (kPropTrackVolume,
                            juce::jlimit (0.0, kMaxTrackVolumeGain,
                                          (double) track_var.getProperty (kPropTrackVolume, 0.8)),
@@ -892,14 +896,14 @@ juce::String ProjectModel::LoadFromFile (const juce::File& file)
         track.setProperty (kPropTrackPan, (double) track_var.getProperty (kPropTrackPan, 0.0), nullptr);
         track.setProperty (kPropTrackMuted, (bool) track_var.getProperty (kPropTrackMuted, false), nullptr);
         track.setProperty (kPropTrackSoloed, (bool) track_var.getProperty (kPropTrackSoloed, false), nullptr);
-        // 第 34 轮（MIDI 录制）：录音预备开关（旧工程没有该字段 = 未 armed）。
+        // （MIDI 录制）：录音预备开关（旧工程没有该字段 = 未 armed）。
         track.setProperty (kPropTrackArmed, (bool) track_var.getProperty (kPropTrackArmed, false), nullptr);
-        // 第 113 轮：旧工程没有该字段 = 钢琴窗（默认 false）。
+        // 旧工程没有该字段 = 钢琴窗（默认 false）。
         track.setProperty (kPropTrackDrumMode, (bool) track_var.getProperty (kPropTrackDrumMode, false), nullptr);
         track.setProperty (kPropTrackCollapsed, (bool) track_var.getProperty (kPropTrackCollapsed, false), nullptr);
         track.setProperty (kPropTrackDrumPitch, juce::jlimit (0, 127,
             (int) track_var.getProperty (kPropTrackDrumPitch, 36)), nullptr);
-        // 第 146 轮（冻结）：旧工程没有这些字段 = 未冻结（默认 false）。
+        // （冻结）：旧工程没有这些字段 = 未冻结（默认 false）。
         if ((bool) track_var.getProperty (juce::Identifier ("frozen"), false))
         {
             track.setProperty (juce::Identifier ("frozen"), true, nullptr);
@@ -912,11 +916,11 @@ juce::String ProjectModel::LoadFromFile (const juce::File& file)
             track.setProperty (juce::Identifier ("freezeHash"),
                                track_var.getProperty (juce::Identifier ("freezeHash"), juce::String()), nullptr);
         }
-        // 第 103 轮 g：自动化轨开关（旧工程没有该字段 = 默认开）。
+        // g：自动化轨开关（旧工程没有该字段 = 默认开）。
         if (track_var.hasProperty (kPropAutoEnabled))
             track.setProperty (kPropAutoEnabled,
                                (bool) track_var.getProperty (kPropAutoEnabled, true), nullptr);
-        // 第 24 轮：轨道头旋钮绑定（旧工程没有这两个字段 = 用默认的 音量/声像）。
+        // 轨道头旋钮绑定（旧工程没有这两个字段 = 用默认的 音量/声像）。
         if (track_var.hasProperty (kPropKnobA))
             track.setProperty (kPropKnobA,
                                track_var.getProperty (kPropKnobA, juce::String()).toString(),
@@ -927,7 +931,7 @@ juce::String ProjectModel::LoadFromFile (const juce::File& file)
                                nullptr);
         if (track_var.hasProperty (kPropModuleId))
             track.setProperty (kPropModuleId, (int) track_var.getProperty (kPropModuleId, 0), nullptr);
-        // 第 103 轮 c：pattern 轨道的关联组 id（旧工程没有该字段 = 0，加载后
+        // c：pattern 轨道的关联组 id（旧工程没有该字段 = 0，加载后
         // CreateGroupForPattern 会按片段属性/轨道名补建）。
         if (track_var.hasProperty (kPropPatternGroupId))
             track.setProperty (kPropPatternGroupId,
@@ -960,7 +964,7 @@ juce::String ProjectModel::LoadFromFile (const juce::File& file)
                 clip.setProperty (kPropClipDrum, (bool) clip_var.getProperty (kPropClipDrum, false), nullptr);
                 if (clip_var.hasProperty (kPropClipFilePath))
                     clip.setProperty (kPropClipFilePath, clip_var.getProperty (kPropClipFilePath, juce::String()).toString(), nullptr);
-                // 【第 31 轮】音频编辑属性读回。
+                // 【】音频编辑属性读回。
                 if (clip_var.hasProperty (kPropClipSourceOffsetBeats))
                     clip.setProperty (kPropClipSourceOffsetBeats,
                                       juce::jmax (0.0, (double) clip_var.getProperty (kPropClipSourceOffsetBeats, 0.0)), nullptr);
@@ -974,7 +978,7 @@ juce::String ProjectModel::LoadFromFile (const juce::File& file)
                     clip.setProperty (kPropClipFadeOutBeats,
                                       juce::jmax (0.0, (double) clip_var.getProperty (kPropClipFadeOutBeats, 0.0)), nullptr);
                 clip.setProperty (kPropClipFileName, clip_var.getProperty (kPropClipFileName, juce::String ("clip")).toString(), nullptr);
-                // 片段音量（第 18 轮）：旧工程无该属性 -> 回退 1.0（原始音量）。
+                // 片段音量：旧工程无该属性 -> 回退 1.0（原始音量）。
                 if (clip_var.hasProperty (kPropClipGain))
                     clip.setProperty (kPropClipGain,
                                       juce::jlimit (kMinClipGain, kMaxClipGain,
@@ -984,7 +988,7 @@ juce::String ProjectModel::LoadFromFile (const juce::File& file)
                     clip.setProperty (kPropClipExpressionCc,
                                       juce::jlimit (0, 127, (int) clip_var.getProperty (kPropClipExpressionCc, 11)),
                                       nullptr);
-                // 第 126 轮：CC 曲线读回（旧工程没有该属性 = 没有曲线）。
+                // CC 曲线读回（旧工程没有该属性 = 没有曲线）。
                 if (clip_var.hasProperty (kPropClipCcLanes))
                     clip.setProperty (kPropClipCcLanes,
                                       clip_var.getProperty (kPropClipCcLanes, juce::String()).toString(),
@@ -993,14 +997,18 @@ juce::String ProjectModel::LoadFromFile (const juce::File& file)
                     clip.setProperty (kPropClipCcModes,
                                       clip_var.getProperty (kPropClipCcModes, juce::String()).toString(),
                                       nullptr);
-                // pattern 单循环长度（第 8 轮；旧工程缺失时回退片段长度）。
+                if (clip_var.hasProperty (kPropClipMpeEvents))
+                    clip.setProperty (kPropClipMpeEvents,
+                                      clip_var.getProperty (kPropClipMpeEvents, juce::String()).toString(),
+                                      nullptr);
+                // pattern 单循环长度（；旧工程缺失时回退片段长度）。
                 if (clip_var.hasProperty (kKeyPatternLength))
                     clip.setProperty (kKeyPatternLength, (double) clip_var.getProperty (kKeyPatternLength, 4.0), nullptr);
-                // 第 100 轮：pattern -> 组关联（旧工程缺失时保持 0 = 未关联）。
+                // pattern -> 组关联（旧工程缺失时保持 0 = 未关联）。
                 if (clip_var.hasProperty (kPropPatternGroupId))
                     clip.setProperty (kPropPatternGroupId,
                                       (int) clip_var.getProperty (kPropPatternGroupId, 0), nullptr);
-                // 第 149 轮：多 take 读回。旧工程缺失 = 没有 take / 播片段本体
+                // 多 take 读回。旧工程缺失 = 没有 take / 播片段本体
                 //（一切照旧）；值异常时按空串/-1 兜底，不抛不炸。
                 if (clip_var.hasProperty (kPropClipTakePaths))
                     clip.setProperty (kPropClipTakePaths,
@@ -1010,7 +1018,7 @@ juce::String ProjectModel::LoadFromFile (const juce::File& file)
                     clip.setProperty (kPropClipActiveTake,
                                       (int) clip_var.getProperty (kPropClipActiveTake, -1),
                                       nullptr);
-                // 第 98 轮遗留缺陷修复（第 148 轮）：变速倍率此前只在保存端写出、
+                // 遗留缺陷修复：变速倍率此前只在保存端写出、
                 // 读回端漏读 —— 手动变速保存重开即丢失。跟随 BPM 的有效伸缩率
                 // 依赖手动倍率，这里一并补上（旧工程缺失 = 1，原速）。
                 if (clip_var.hasProperty (kPropClipStretchRatio))
@@ -1018,7 +1026,7 @@ juce::String ProjectModel::LoadFromFile (const juce::File& file)
                                       juce::jlimit (0.25, 4.0,
                                                     (double) clip_var.getProperty (kPropClipStretchRatio, 1.0)),
                                       nullptr);
-                // 第 148 轮：BPM 跟随标记读回。老工程缺失 = 不跟随（保持"改 BPM
+                // BPM 跟随标记读回。老工程缺失 = 不跟随（保持"改 BPM
                 // 不跟"的原语义）；sourceBpm 缺失 = 未知源速，跟随退化成手动倍率
                 // （与内存中缺属性的处理一致）。
                 if (clip_var.hasProperty (kPropClipFollowTempoLocal))
@@ -1029,7 +1037,7 @@ juce::String ProjectModel::LoadFromFile (const juce::File& file)
                     clip.setProperty (kPropClipSourceBpmLocal,
                                       juce::jmax (0.0, (double) clip_var.getProperty (kPropClipSourceBpmLocal, 0.0)),
                                       nullptr);
-                // 第 150 轮：三模式读回（非法值交给 GetClipAudioMode 的迁移兜底）。
+                // 三模式读回（非法值交给 GetClipAudioMode 的迁移兜底）。
                 if (clip_var.hasProperty (kPropClipAudioModeLocal))
                     clip.setProperty (kPropClipAudioModeLocal,
                                       clip_var.getProperty (kPropClipAudioModeLocal, juce::String()).toString(),
@@ -1052,17 +1060,20 @@ juce::String ProjectModel::LoadFromFile (const juce::File& file)
                         note.setProperty (kPropNoteLengthBeats, (double) ReadNoteProp (note_var, kPropNoteLengthBeats, 0.25), nullptr);
                         note.setProperty (kPropNoteVelocity, (double) ReadNoteProp (note_var, kPropNoteVelocity, 0.8), nullptr);
                         note.setProperty (kPropNotePan, (double) ReadNoteProp (note_var, kPropNotePan, 0.0), nullptr);
-                        // 第 90 轮：老工程里 expression 存成了 null —— 这里按 1.0 修回来（否则 CC11=0 全程静音）。
+                        // 老工程里 expression 存成了 null —— 这里按 1.0 修回来（否则 CC11=0 全程静音）。
                         note.setProperty (kPropNoteExpression, (double) ReadNoteProp (note_var, kPropNoteExpression, 1.0), nullptr);
-                        // 第 115 轮：旧工程没有 oneShot = 普通钢琴窗音符。
+                        // 旧工程没有 oneShot = 普通钢琴窗音符。
                         note.setProperty (kPropNoteOneShot, (bool) ReadNoteProp (note_var, kPropNoteOneShot, false), nullptr);
+                        note.setProperty (kPropNoteChannel,
+                                          juce::jlimit (1, 16, (int) ReadNoteProp (note_var, kPropNoteChannel, 1)),
+                                          nullptr);
                         notes_node.appendChild (note, nullptr);
                     }
                     if (notes_node.getNumChildren() > 0)
                         clip.appendChild (notes_node, nullptr);
                 }
 
-                // pattern 内容（第 7 轮）：PatternData -> Tracks -> Track(Clips/Notes)。
+                // pattern 内容：PatternData -> Tracks -> Track(Clips/Notes)。
                 const auto pattern_var = clip_var.getProperty (kKeyPatternData, juce::var());
                 if (pattern_var.isObject())
                 {
@@ -1083,7 +1094,7 @@ juce::String ProjectModel::LoadFromFile (const juce::File& file)
                             p_track.setProperty (kPropTrackName, p_track_var.getProperty (kPropTrackName, juce::String ("Track")).toString(), nullptr);
                             p_track.setProperty (kPropTrackType, (int) p_track_var.getProperty (kPropTrackType, 0), nullptr);
                             p_track.setProperty (kPropTrackColour, (int) p_track_var.getProperty (kPropTrackColour, juce::var ((juce::int64) 0xffffffff)), nullptr);
-                            // 第 10 轮：pattern 内轨道与外部轨道规格一致。
+                            // pattern 内轨道与外部轨道规格一致。
                             p_track.setProperty (kPropTrackVolume,
                                                  juce::jlimit (0.0, kMaxTrackVolumeGain,
                                                                (double) p_track_var.getProperty (kPropTrackVolume, 0.8)),
@@ -1095,7 +1106,7 @@ juce::String ProjectModel::LoadFromFile (const juce::File& file)
                             p_track.setProperty (kPropTrackCollapsed, (bool) p_track_var.getProperty (kPropTrackCollapsed, false), nullptr);
                             p_track.setProperty (kPropTrackDrumPitch, juce::jlimit (0, 127,
                                 (int) p_track_var.getProperty (kPropTrackDrumPitch, 36)), nullptr);
-                            // pattern 内轨道路由目标组（第 9 轮 P3-8；第 10 轮迁移）。
+                            // pattern 内轨道路由目标组（ P3-8；迁移）。
                             const auto p_targets = p_track_var.getProperty (kKeyTargetGroups, juce::var());
                             if (p_targets.isArray() && p_targets.getArray()->size() > 0)
                                 p_track.setProperty (kKeyTargetGroups, p_targets, nullptr);
@@ -1112,7 +1123,7 @@ juce::String ProjectModel::LoadFromFile (const juce::File& file)
                                     p_clip.setProperty (kPropClipLengthBeats, (double) p_clip_var.getProperty (kPropClipLengthBeats, 1.0), nullptr);
                                     if (p_clip_var.hasProperty (kPropClipFilePath))
                                         p_clip.setProperty (kPropClipFilePath, p_clip_var.getProperty (kPropClipFilePath, juce::String()).toString(), nullptr);
-                                    // 【第 31 轮】音频编辑属性读回。
+                                    // 【】音频编辑属性读回。
                                     if (p_clip_var.hasProperty (kPropClipSourceOffsetBeats))
                                         p_clip.setProperty (kPropClipSourceOffsetBeats,
                                                             juce::jmax (0.0, (double) p_clip_var.getProperty (kPropClipSourceOffsetBeats, 0.0)), nullptr);
@@ -1126,7 +1137,7 @@ juce::String ProjectModel::LoadFromFile (const juce::File& file)
                                         p_clip.setProperty (kPropClipFadeOutBeats,
                                                             juce::jmax (0.0, (double) p_clip_var.getProperty (kPropClipFadeOutBeats, 0.0)), nullptr);
                                     p_clip.setProperty (kPropClipFileName, p_clip_var.getProperty (kPropClipFileName, juce::String ("clip")).toString(), nullptr);
-                                    // 片段音量（第 18 轮）：pattern 内片段。
+                                    // 片段音量：pattern 内片段。
                                     if (p_clip_var.hasProperty (kPropClipGain))
                                         p_clip.setProperty (kPropClipGain,
                                                             juce::jlimit (kMinClipGain, kMaxClipGain,
@@ -1136,7 +1147,11 @@ juce::String ProjectModel::LoadFromFile (const juce::File& file)
                                         p_clip.setProperty (kPropClipExpressionCc,
                                                             juce::jlimit (0, 127, (int) p_clip_var.getProperty (kPropClipExpressionCc, 11)),
                                                             nullptr);
-                                    // 第 148 轮：变速倍率读回（主树读回端已补第 98 轮遗留缺陷，
+                                    if (p_clip_var.hasProperty (kPropClipMpeEvents))
+                                        p_clip.setProperty (kPropClipMpeEvents,
+                                                            p_clip_var.getProperty (kPropClipMpeEvents, juce::String()).toString(),
+                                                            nullptr);
+                                    // 变速倍率读回（主树读回端已补遗留缺陷，
                                     // pattern 内片段同样补齐）+ BPM 跟随标记读回。
                                     if (p_clip_var.hasProperty (kPropClipStretchRatio))
                                         p_clip.setProperty (kPropClipStretchRatio,
@@ -1165,22 +1180,25 @@ juce::String ProjectModel::LoadFromFile (const juce::File& file)
                                             note.setProperty (kPropNoteLengthBeats, (double) ReadNoteProp (p_note_var, kPropNoteLengthBeats, 0.25), nullptr);
                                             note.setProperty (kPropNoteVelocity, (double) ReadNoteProp (p_note_var, kPropNoteVelocity, 0.8), nullptr);
                                             note.setProperty (kPropNotePan, (double) ReadNoteProp (p_note_var, kPropNotePan, 0.0), nullptr);
-                                            // 第 90 轮：pattern 内音符同样容错（null → 1.0）。
+                                            // pattern 内音符同样容错（null → 1.0）。
                                             note.setProperty (kPropNoteExpression, (double) ReadNoteProp (p_note_var, kPropNoteExpression, 1.0), nullptr);
                                             note.setProperty (kPropNoteOneShot, (bool) ReadNoteProp (p_note_var, kPropNoteOneShot, false), nullptr);
+                                            note.setProperty (kPropNoteChannel,
+                                                              juce::jlimit (1, 16, (int) ReadNoteProp (p_note_var, kPropNoteChannel, 1)),
+                                                              nullptr);
                                             p_notes_node.appendChild (note, nullptr);
                                         }
                                         if (p_notes_node.getNumChildren() > 0)
                                             p_clip.appendChild (p_notes_node, nullptr);
                                     }
-                                    // 第 8 轮：乐器轨片段保证有 Notes 子树（pattern 内钢琴窗依赖）。
+                                    // 乐器轨片段保证有 Notes 子树（pattern 内钢琴窗依赖）。
                                     if ((TrackType) (int) p_track.getProperty (kPropTrackType) == TrackType::kInstrument
                                         && ! p_clip.getChildWithName (kNodeNotes).isValid())
                                     {
                                         p_clip.appendChild (juce::ValueTree (kNodeNotes), nullptr);
                                     }
 
-                                    // pattern 内自动化片段（第 10 轮）：与主树一致。
+                                    // pattern 内自动化片段：与主树一致。
                                     if (p_clip_var.hasProperty ("automationTarget"))
                                     {
                                         p_clip.setProperty (kPropAutomationTarget,
@@ -1230,7 +1248,7 @@ juce::String ProjectModel::LoadFromFile (const juce::File& file)
                         clip.appendChild (pattern_data, nullptr);
                 }
 
-                // 自动化（第 9 轮 P2-6）：目标 + 插值模式 + 关键点。
+                // 自动化（ P2-6）：目标 + 插值模式 + 关键点。
                 if (clip_var.hasProperty ("automationTarget"))
                 {
                     clip.setProperty (kPropAutomationTarget,
@@ -1276,7 +1294,7 @@ juce::String ProjectModel::LoadFromFile (const juce::File& file)
         new_tracks.appendChild (track, nullptr);
     }
 
-    // 组（第 8 轮）：组不是轨道。新工程从根节点 groups 数组读取；
+    // 组：组不是轨道。新工程从根节点 groups 数组读取；
     // 旧工程（v1/v2）的 kGroup 轨道迁移为 Groups 条目并从轨道列表移除。
     juce::ValueTree groups_node (kNodeGroups);
     {
@@ -1331,13 +1349,13 @@ juce::String ProjectModel::LoadFromFile (const juce::File& file)
     if (groups_node.getNumChildren() > 0)
         _state.appendChild (groups_node, nullptr);
 
-    // 第 154 轮：旧工程没有 Master 组条目 —— 在恢复组图之前补上，
+    // 旧工程没有 Master 组条目 —— 在恢复组图之前补上，
     // 这样它也有自己的 GroupAudioIn -> GroupAudioOut 图（新工程会从 JSON 恢复）。
     EnsureMasterGroup();
 
     _state.appendChild (new_tracks, nullptr);
 
-    // 模块（第 7 轮）：重建模块定义（轨道 moduleId 已恢复）。
+    // 模块：重建模块定义（轨道 moduleId 已恢复）。
     {
         const auto old_modules = _state.getChildWithName (kNodeModules);
         if (old_modules.isValid())
@@ -1361,7 +1379,7 @@ juce::String ProjectModel::LoadFromFile (const juce::File& file)
         }
     }
 
-    // 加载后轨道图重建（第 7 轮）：旧图（含旧节点 ID/插件信息）作废；
+    // 加载后轨道图重建：旧图（含旧节点 ID/插件信息）作废；
     // 优先按 JSON 恢复节点图（拓扑/插件/广播/目标组），否则懒创建默认图。
     _track_graphs.clear();
     for (const auto& track_var : *tracks_var.getArray())
@@ -1371,7 +1389,7 @@ juce::String ProjectModel::LoadFromFile (const juce::File& file)
         if (graph_var.isObject())
             RebuildGraphFromJson (track_id, graph_var);
     }
-    // 组图（第 8 轮）：从 groups 数组恢复；旧格式迁移的组用懒创建默认图。
+    // 组图：从 groups 数组恢复；旧格式迁移的组用懒创建默认图。
     {
         const auto groups_var = root.getProperty (kKeyGroups, juce::var());
         if (groups_var.isArray())
@@ -1386,8 +1404,8 @@ juce::String ProjectModel::LoadFromFile (const juce::File& file)
         }
     }
 
-    // pattern 内轨道图（第 10 轮）：与外部轨道一致，从嵌套 track 的 graph 块恢复；
-    // 旧工程（第 9 轮）的 targetGroups 属性迁移为节点级路由目标（routeTargets）。
+    // pattern 内轨道图：与外部轨道一致，从嵌套 track 的 graph 块恢复；
+    // 旧工程的 targetGroups 属性迁移为节点级路由目标（routeTargets）。
     for (const auto& track : new_tracks)
     {
         const auto clips = track.getChildWithName (kNodeClips);
@@ -1459,7 +1477,7 @@ juce::String ProjectModel::LoadFromFile (const juce::File& file)
         {
             _next_clip_id = juce::jmax (_next_clip_id, (int) clip.getProperty (kPropClipId) + 1);
 
-            // 自动化关键点（第 9 轮；共用 note id 计数空间）。
+            // 自动化关键点（；共用 note id 计数空间）。
             const auto a_points = clip.getChildWithName (kNodeAutomationPoints);
             for (const auto& point : a_points)
                 _next_note_id = juce::jmax (_next_note_id,
@@ -1472,7 +1490,7 @@ juce::String ProjectModel::LoadFromFile (const juce::File& file)
                 const auto p_tracks = pattern_data.getChildWithName (kNodeTracks);
                 for (const auto& p_track : p_tracks)
                 {
-                    // 第 10 轮：嵌套轨道 id 同样参与全局计数（否则新建轨道撞号）。
+                    // 嵌套轨道 id 同样参与全局计数（否则新建轨道撞号）。
                     _next_track_id = juce::jmax (_next_track_id,
                                                  (int) p_track.getProperty (kPropTrackId) + 1);
                     const auto p_clips = p_track.getChildWithName (kNodeClips);
@@ -1507,7 +1525,7 @@ juce::String ProjectModel::LoadFromFile (const juce::File& file)
 
     // 组 ID 生成器对齐（组定义已在上面恢复；组与轨道共用实体 ID 空间）。
     _next_group_id = 1;
-    // 第 112 轮：宏定义。旧工程没有 "macros" 键 -> FromJson(void) 清空，
+    // 宏定义。旧工程没有 "macros" 键 -> FromJson(void) 清空，
     // 等价于"没有宏"，不报错（可空属性给默认值 + 读取容错）。
     _macros.FromJson (root.getProperty (kKeyMacros, juce::var()));
 
@@ -1522,8 +1540,8 @@ juce::String ProjectModel::LoadFromFile (const juce::File& file)
     _undo_manager.clearUndoHistory();
 
     //==========================================================================
-    // 第 38 轮：**推子节点迁移必须放在最后（第二阶段）**。
-    // 教训（本轮实测：加载真实工程后整轨静音）：如果边恢复图边插入推子节点，新分配的
+    // **推子节点迁移必须放在最后（第二阶段）**。
+    // 教训（实测：加载真实工程后整轨静音）：如果边恢复图边插入推子节点，新分配的
     // 节点 ID 会与"后面还没恢复的图里从文件读出来的 ID"**撞号**（跨图重复），引擎的
     // `_engine_nodes`（按节点 ID 索引）互相覆盖 → 推子在引擎里根本没建出来 → 链路断裂。
     // 所以：恢复阶段只登记"哪张图需要迁移"，等所有图的 ID 都恢复完、`_next_node_id`

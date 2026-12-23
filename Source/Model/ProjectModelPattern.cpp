@@ -1,9 +1,8 @@
 //==============================================================================
-// ProjectModel · 自动化曲线 + Pattern 内容 + 监听器注册（第 23 轮从 ProjectModel.cpp 拆出）
-//
+// ProjectModel · 自动化曲线 + Pattern 内容 + 监听器注册（从 ProjectModel.cpp 拆出）
 // 职责：自动化轨道/曲线/控制点与曲线求值（EvaluateAutomation）、
-//       pattern 片段内部的轨道与内容（AddPattern*Track / SetPattern* 等），
-//       以及 Add/RemoveModelListener 与默认轨道命名。
+// pattern 片段内部的轨道与内容（AddPattern*Track / SetPattern* 等），
+// 以及 Add/RemoveModelListener 与默认轨道命名。
 //==============================================================================
 
 #include "ProjectModelInternal.h"
@@ -11,7 +10,7 @@
 namespace august {
 
 //==============================================================================
-// 自动化曲线（第 9 轮 P2-6，Bug #0）
+// 自动化曲线（ P2-6，Bug #0）
 
 int ProjectModel::AddAutomationTrack()
 {
@@ -48,7 +47,7 @@ int ProjectModel::AddAutomationClip (int track_id, double start_beat, double len
     return _next_clip_id++;
 }
 
-// 嵌套 pattern 内自动化片段（第 10 轮）：仅对 pattern 内自动化轨道生效。
+// 嵌套 pattern 内自动化片段：仅对 pattern 内自动化轨道生效。
 int ProjectModel::AddAutomationClipToPattern (int clip_id, int pattern_track_id,
                                                double start_beat, double length_beats)
 {
@@ -85,7 +84,7 @@ void ProjectModel::SetAutomationTarget (int clip_id, const juce::String& target)
         clip.setProperty (kPropAutomationTarget, target, &_undo_manager);
 }
 
-// 第 47 轮（录制自动化）：按目标串找自动化片段。
+// （录制自动化）：按目标串找自动化片段。
 int ProjectModel::FindAutomationClipForTarget (const juce::String& target) const noexcept
 {
     if (target.isEmpty())
@@ -101,12 +100,12 @@ int ProjectModel::FindAutomationClipForTarget (const juce::String& target) const
     return 0;
 }
 
-// 第 49 轮（录制自动化修正）：把当前值写到该目标"在播放头处所在的"自动化片段里。
-//   · 不新建片段（用户要求：录制只是给已有片段赋值）；
-//   · 只在片段时间范围内写（范围外返回 false，直接不写）；
-//   · 关键点拍位相对**片段起点**存储 —— 与 ApplyAutomationForBlock 的
-//     `relative_beat = block_start_beat - snap.start_beat` 完全一致。旧实现直接把
-//     全局拍位当相对拍位存，导致"片段不在 0 拍时曲线整体错位"。
+// （录制自动化修正）：把当前值写到该目标"在播放头处所在的"自动化片段里。
+// · 不新建片段（用户要求：录制只是给已有片段赋值）；
+// · 只在片段时间范围内写（范围外返回 false，直接不写）；
+// · 关键点拍位相对**片段起点**存储 —— 与 ApplyAutomationForBlock 的
+// `relative_beat = block_start_beat - snap.start_beat` 完全一致。旧实现直接把
+// 全局拍位当相对拍位存，导致"片段不在 0 拍时曲线整体错位"。
 bool ProjectModel::WriteAutomationPointAtBeat (const juce::String& target,
                                                double global_beat, double value)
 {
@@ -164,6 +163,9 @@ int ProjectModel::AddAutomationPoint (int clip_id, double beat, double value)
     // 同一拍已有关键点：先删除旧点（后添加的生效；Bug：此前残留重复点，
     // 求值/命中取到旧点，用户看到"取了高的那个"）。
     const double snapped_beat = juce::jmax (0.0, beat);
+    // 关键点超过片段当前长度时把片段拓宽（像 MIDI 片段一样）。
+    if (snapped_beat > (double) clip.getProperty (kPropClipLengthBeats, 0.0))
+        clip.setProperty (kPropClipLengthBeats, snapped_beat, &_undo_manager);
     for (const auto& old : points)
     {
         if (std::fabs ((double) old.getProperty (kPropAutomationPointBeat) - snapped_beat) < 1e-9)
@@ -226,8 +228,12 @@ void ProjectModel::SetAutomationPoint (int clip_id, int point_id, double beat, d
     {
         if ((int) point.getProperty (kPropAutomationPointId) == point_id)
         {
-            point.setProperty (kPropAutomationPointBeat, juce::jmax (0.0, beat), &_undo_manager);
+            const double new_beat = juce::jmax (0.0, beat);
+            point.setProperty (kPropAutomationPointBeat, new_beat, &_undo_manager);
             point.setProperty (kPropAutomationPointValue, juce::jlimit (0.0, 1.0, value), &_undo_manager);
+            // 把关键点向右拖出时片段跟着拓宽。
+            if (new_beat > (double) clip.getProperty (kPropClipLengthBeats, 0.0))
+                clip.setProperty (kPropClipLengthBeats, new_beat, &_undo_manager);
             return;
         }
     }
@@ -280,7 +286,7 @@ double ProjectModel::EvaluateAutomation (int curve_mode,
                                          const std::vector<std::pair<double, double>>& points,
                                          double beat)
 {
-    // 第 158 轮：旧接口保留（张力按 0 处理 = 与原实现逐点一致），
+    // 旧接口保留（张力按 0 处理 = 与原实现逐点一致），
     // 真正的求值收敛到 august::EvaluateAutomationKeys。
     std::vector<august::AutomationKey> keys;
     keys.reserve (points.size());
@@ -381,7 +387,7 @@ void ProjectModel::SetAutomationPointTension (int clip_id, int point_id, double 
 }
 
 //==============================================================================
-// 监听器（第 8 轮起必须经这里注册：挂在长期存活的 _state 句柄上）
+// 监听器（必须经这里注册：挂在长期存活的 _state 句柄上）
 
 juce::ValueTree ProjectModel::GetPatternData (int clip_id) noexcept
 {
@@ -409,7 +415,7 @@ const juce::ValueTree ProjectModel::GetPatternTracks (int clip_id) const noexcep
     return data.isValid() ? data.getChildWithName (kNodeTracks) : juce::ValueTree();
 }
 
-// 嵌套轨道与主树轨道规格完全一致（第 10 轮）：id/name/type/colour/
+// 嵌套轨道与主树轨道规格完全一致：id/name/type/colour/
 // volume/pan/muted/soloed 全量属性 + 各自独立节点图（混音）。
 
 int ProjectModel::AddPatternAudioTrack (int clip_id)
@@ -425,7 +431,7 @@ int ProjectModel::AddPatternAudioTrack (int clip_id)
     tracks.appendChild (new_track, &_undo_manager);
 
     // pattern 内轨道有独立节点图（AudioIn -> TrackAudioOut，与主树一致）。
-    // 第 103 轮 c：默认出口 = 所在 pattern 的组（不是 MasterBus），之后可随意改。
+    // c：默认出口 = 所在 pattern 的组（不是 MasterBus），之后可随意改。
     GetOrCreateTrackGraph (new_track_id);
     RoutePatternTrackToGroup (clip_id, new_track_id);
     return _next_track_id++;
@@ -444,7 +450,7 @@ int ProjectModel::AddPatternInstrumentTrack (int clip_id)
     tracks.appendChild (new_track, &_undo_manager);
 
     // 乐器轨默认图（MidiIn -> 内置乐器 -> TrackAudioOut，与主树一致）。
-    // 第 103 轮 c：默认出口 = 所在 pattern 的组（不是 MasterBus）。
+    // c：默认出口 = 所在 pattern 的组（不是 MasterBus）。
     GetOrCreateTrackGraph (new_track_id);
     RoutePatternTrackToGroup (clip_id, new_track_id);
     return _next_track_id++;
@@ -616,7 +622,7 @@ int ProjectModel::GetPatternNumTracks (int clip_id) const noexcept
 int ProjectModel::AddAudioClipToPattern (int clip_id, int pattern_track_id, double start_beat,
                                          double length_beats, const juce::File& file_path)
 {
-    // 第 164 轮：与主树 AddAudioClip 走同一份建节点实现（内外一视同仁）。
+    // 与主树 AddAudioClip 走同一份建节点实现（内外一视同仁）。
     return AddClipToTrackTree (GetPatternTrack (clip_id, pattern_track_id),
                                start_beat, length_beats, file_path, false);
 }
@@ -624,14 +630,14 @@ int ProjectModel::AddAudioClipToPattern (int clip_id, int pattern_track_id, doub
 int ProjectModel::AddMIDIClipToPattern (int clip_id, int pattern_track_id, double start_beat,
                                         double length_beats)
 {
-    // 第 164 轮：与主树 AddMIDIClip 同一份实现（Notes 子树等细节不再两处维护）。
+    // 与主树 AddMIDIClip 同一份实现（Notes 子树等细节不再两处维护）。
     return AddClipToTrackTree (GetPatternTrack (clip_id, pattern_track_id),
                                start_beat, length_beats, juce::File(), true);
 }
 
 double ProjectModel::GetPatternLoopLength (int clip_id) const noexcept
 {
-    // 第 8 轮：patternLength = 单个循环长度（与片段长度分离）。
+    // patternLength = 单个循环长度（与片段长度分离）。
     // 旧工程无该属性时回退片段长度（保证 4 拍以上循环可用）。
     auto clip = GetClip (clip_id);
     if (! clip.isValid())

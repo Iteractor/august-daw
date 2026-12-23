@@ -1,22 +1,69 @@
 //==============================================================================
-// ProjectModel · 核心（第 23 轮：本文件原先 3361 行，已按职责拆分）
-//
+// ProjectModel · 核心（本文件原先 3361 行，已按职责拆分）
 // 本文件现在只保留：
-//   · 构造 / 基本工程参数（BPM / 拍号 / 网格）与撤销事务；
-//   · 轨道（Track）的增删位移与查找，轨道节点图的创建/同步/环路熔断；
-//   · 模型变更监听 valueTreePropertyChanged（属性变化 -> 撤销/重算）。
-//
+// · 构造 / 基本工程参数（BPM / 拍号 / 网格）与撤销事务；
+// · 轨道（Track）的增删位移与查找，轨道节点图的创建/同步/环路熔断；
+// · 模型变更监听 valueTreePropertyChanged（属性变化 -> 撤销/重算）。
 // 其余实现已分别搬到同目录下的 ProjectModel*.cpp —— 纯代码搬家，函数体一行未改：
-//   ProjectModelRouting.cpp        组 / 组路由 / 模块 / 轨道属性
-//   ProjectModelClips.cpp          片段与音符编辑
-//   ProjectModelPattern.cpp        自动化 + pattern 内容 + 监听器注册
-//   ProjectModelSerialization.cpp  JSON 读写
+// ProjectModelRouting.cpp        组 / 组路由 / 模块 / 轨道属性
+// ProjectModelClips.cpp          片段与音符编辑
+// ProjectModelPattern.cpp        自动化 + pattern 内容 + 监听器注册
+// ProjectModelSerialization.cpp  JSON 读写
 // 共享的私有常量与纯函数在 ProjectModelInternal.h。
 //==============================================================================
 #include "ProjectModelInternal.h"
 #include "AppLog.h"
 
 namespace august {
+
+namespace
+{
+// 破坏性音频编辑的撤销动作（样本缓冲不在 ValueTree 中，需要
+// 自定义 UndoableAction 把前后两份缓冲重新交给引擎）。
+class AudioBufferUndoAction final : public juce::UndoableAction
+{
+public:
+    AudioBufferUndoAction (int id,
+                           std::shared_ptr<juce::AudioBuffer<float>> before_buffer,
+                           std::shared_ptr<juce::AudioBuffer<float>> after_buffer,
+                           std::function<void (int, std::shared_ptr<juce::AudioBuffer<float>>)> apply_fn)
+        : clip_id (id), before (std::move (before_buffer)), after (std::move (after_buffer)),
+          apply (std::move (apply_fn)) {}
+
+    bool perform() override
+    {
+        if (apply != nullptr && after != nullptr)
+            apply (clip_id, after);
+        return true;
+    }
+    bool undo() override
+    {
+        if (apply != nullptr && before != nullptr)
+            apply (clip_id, before);
+        return true;
+    }
+
+private:
+    int clip_id = 0;
+    std::shared_ptr<juce::AudioBuffer<float>> before, after;
+    std::function<void (int, std::shared_ptr<juce::AudioBuffer<float>>)> apply;
+};
+}
+
+void ProjectModel::PerformAudioClipBufferEdit (
+    int clip_id,
+    std::shared_ptr<juce::AudioBuffer<float>> before,
+    std::shared_ptr<juce::AudioBuffer<float>> after,
+    const juce::String& name,
+    std::function<void (int, std::shared_ptr<juce::AudioBuffer<float>>)> apply)
+{
+    if (clip_id <= 0 || after == nullptr || apply == nullptr)
+        return;
+    _undo_manager.perform (new AudioBufferUndoAction (
+                               clip_id, std::move (before), std::move (after), std::move (apply)),
+                           name);
+    MarkProjectDirty();
+}
 
 ProjectModel::ProjectModel()
 {
@@ -28,10 +75,10 @@ ProjectModel::ProjectModel()
     _state.setProperty (kPropPlaying, _playing.load(), nullptr);
     _state.appendChild (juce::ValueTree (kNodeTracks), nullptr);
     _state.appendChild (juce::ValueTree (kNodeGroups), nullptr);
-    // 第 154 轮：Master 是组 0（固定存在）。放在监听器之前建，避免构造期回调。
+    // Master 是组 0（固定存在）。放在监听器之前建，避免构造期回调。
     EnsureMasterGroup();
     _state.addListener (this);
-    RebuildTempoMap();   // 第 141 轮：没有标记时 map 只有 0 拍一个点
+    RebuildTempoMap();   // 没有标记时 map 只有 0 拍一个点
     august::AppLog::CheckHeap ("02: ProjectModel 构造完成");
 }
 ProjectModel::~ProjectModel()
@@ -41,7 +88,7 @@ ProjectModel::~ProjectModel()
 
 void ProjectModel::SetBpm(double bpm)
 {
-    // 第 12 轮：BPM 范围限制 1-999（此前 30-300）。
+    // BPM 范围限制 1-999（此前 30-300）。
     const double clamped = juce::jlimit (1.0, 999.0, bpm);
     _state.setProperty (kPropBpm, clamped, &_undo_manager);
     _render_bpm.store (clamped);
@@ -65,7 +112,7 @@ void ProjectModel::SetGridDivision (GridDivision division)
 
 double ProjectModel::GetGridUnitBeats() const noexcept
 {
-    // 第 15 轮：音值语义（四分音符 = 1 拍）。
+    // 音值语义（四分音符 = 1 拍）。
     return GetGridUnitBeatsFor (
         (GridDivision) (int) _state.getProperty (kPropGridDivision, (int) _grid_division));
 }
@@ -83,7 +130,7 @@ double ProjectModel::GetGridUnitBeatsFor (GridDivision division) noexcept
         case GridDivision::kGridDotted:   return 0.75;
         case GridDivision::kGrid1_64:     return 0.0625;
         case GridDivision::kGrid1_32T:    return 1.0 / 6.0;
-        // 第 24 轮：更细的三档（用户要求"允许使用更细的网格"）。
+        // 更细的三档（用户要求"允许使用更细的网格"）。
         case GridDivision::kGrid1_128:    return 0.03125;
         case GridDivision::kGrid1_64T:    return 1.0 / 24.0;
         case GridDivision::kGrid1_128T:   return 1.0 / 48.0;
@@ -101,7 +148,7 @@ int ProjectModel::GetNumGridDivisions() noexcept
 
 bool ProjectModel::IsGridDivisionVisible (GridDivision division) noexcept
 {
-    return division != GridDivision::kGridDotted;   // 第 170 轮：菜单不列 swing / 附点档
+    return division != GridDivision::kGridDotted;   // 菜单不列 swing / 附点档
 }
 
 juce::String ProjectModel::GetGridDivisionName (GridDivision division)
@@ -119,7 +166,7 @@ juce::String ProjectModel::GetGridDivisionName (GridDivision division)
         case GridDivision::kGridDotted:   return juce::String (u8"1/8. 附点（=3/4 拍）");
         case GridDivision::kGrid1_64:     return juce::String (u8"1/64（=1/16 拍）");
         case GridDivision::kGrid1_32T:    return juce::String (u8"1/16T 三连音（=1/6 拍）");
-        // 第 24 轮：更细的三档。
+        // 更细的三档。
         case GridDivision::kGrid1_128:    return juce::String (u8"1/128（=1/32 拍）");
         case GridDivision::kGrid1_64T:    return juce::String (u8"1/32T 三连音（=1/24 拍）");
         case GridDivision::kGrid1_128T:   return juce::String (u8"1/64T 三连音（=1/48 拍）");
@@ -146,7 +193,7 @@ void ProjectModel::LoadFromTree()
 }
 
 //==============================================================================
-// 第 147 轮：结构标记（Markers）。
+// 结构标记（Markers）。
 // 存法照抄 TempoMarker（ProjectModelTempo.cpp）：根下 Markers 子节点，
 // 每项一个 Marker 子节点（id / beat / name / colour）。
 //==============================================================================
@@ -292,7 +339,7 @@ int ProjectModel::GetMarkerIdAt (double beat, double tolerance_beats) const
 }
 
 //==============================================================================
-// 第 147 轮：用户循环选区。存根属性（bpm 那一层），老工程没有 = 无选区。
+// 用户循环选区。存根属性（bpm 那一层），老工程没有 = 无选区。
 //==============================================================================
 void ProjectModel::SetUserLoopRegion (double start_beat, double end_beat)
 {
@@ -383,7 +430,7 @@ double ProjectModel::GetContentEndBeat() const
         }
     }
 
-    // 第 147 轮：结构标记也是"内容" —— 用户在 36 拍放了标记，选区/标尺就该能
+    // 结构标记也是"内容" —— 用户在 36 拍放了标记，选区/标尺就该能
     // 到 36 拍。否则选区右端被默默夹短，看起来像"拖了没反应"。
     for (const auto& marker : GetMarkers())
         max_end = juce::jmax (max_end, marker.beat + 0.5);
@@ -412,7 +459,7 @@ juce::ValueTree ProjectModel::GetTrack (int track_id) const noexcept
     return {};
 }
 
-// 递归在 pattern 嵌套轨道中查找（pattern 内轨道 = 完整轨道，第 10 轮）。
+// 递归在 pattern 嵌套轨道中查找（pattern 内轨道 = 完整轨道，）。
 
 juce::ValueTree ProjectModel::GetTrackAnywhere (int track_id) const noexcept
 {
@@ -457,7 +504,7 @@ int ProjectModel::AddTrack (TrackType type)
 {
     auto tracks = _state.getOrCreateChildWithName (kNodeTracks, nullptr);
 
-    // 第 103 轮 c：**先取号再分配**。旧写法在末尾 `return _next_track_id++`，
+    // c：**先取号再分配**。旧写法在末尾 `return _next_track_id++`，
     // 但 pattern 轨道创建时会顺带 AddGroup()（组与轨道共用 ID 空间，也会
     // 消耗 `_next_track_id`）—— 末尾返回的就不是本轨道 id 了。
     const int track_id = _next_track_id++;
@@ -469,7 +516,7 @@ int ProjectModel::AddTrack (TrackType type)
     new_track.setProperty (kPropTrackType, (int) type, nullptr);
 
     //==========================================================================
-    // 第 103 轮 e（用户："让新建轨道初始颜色为没有用过的，可以随机"）：
+    // e（用户："让新建轨道初始颜色为没有用过的，可以随机"）：
     // 旧实现按 `(track_id - 1) % N` 取模 —— 超过 N 条轨就开始重复颜色。
     // 现在先把**工程里已用过的**调色板色标出来（主树轨道 + 组 + pattern
     // 内嵌套轨），然后从随机起点扫一圈，挑第一个没用过的；只有全被占满才
@@ -530,7 +577,7 @@ int ProjectModel::AddTrack (TrackType type)
     GetOrCreateTrackGraph (track_id);
 
     //==========================================================================
-    // 第 103 轮 c（用户："这个组要在 pattern 本体轨道创建时创建，名称跟随
+    // c（用户："这个组要在 pattern 本体轨道创建时创建，名称跟随
     // pattern 轨道，点击 pattern 的 R 会打开它"）：pattern 轨道创建时顺带建
     // 关联组（组不是轨道行，不会多出一行）。组的图 = 输入 -> Fader -> 输出，
     // Fader 就是 pattern 行两个旋钮的落点。
@@ -552,8 +599,7 @@ int ProjectModel::AddTrack (TrackType type)
 }
 
 //==============================================================================
-// 第 156 轮（用户："让我可以复制轨道，会一并复制上面的所有片段和节点图"）。
-//
+// （用户："让我可以复制轨道，会一并复制上面的所有片段和节点图"）。
 // 顺序很关键：**先建空图并拷贝，再把轨道节点插进主树**。
 // 反过来的话 addChild 会先通知引擎，引擎看到"没有图的轨道"就按默认图建一个
 //（AudioIn -> Fader -> TrackOut），随后 CloneInto 又会把源图的节点追加进去，
@@ -599,8 +645,8 @@ int ProjectModel::DuplicateTrack (int track_id)
 
     //--------------------------------------------------------------------------
     // 片段：id 重新分配 + 自动化目标重写。
-    //   "track:<源轨>:volume|pan"      -> "track:<新轨>:volume|pan"
-    //   "plugin:<源轨>:<源节点>:<参数>" -> "plugin:<新轨>:<新节点>:<参数>"
+    // "track:<源轨>:volume|pan"      -> "track:<新轨>:volume|pan"
+    // "plugin:<源轨>:<源节点>:<参数>" -> "plugin:<新轨>:<新节点>:<参数>"
     // 指向**别的轨道**的目标原样保留（用户可能故意跨轨绑定）。
     //--------------------------------------------------------------------------
     auto clips = copy.getChildWithName (kNodeClips);
@@ -646,7 +692,7 @@ int ProjectModel::DuplicateTrack (int track_id)
 }
 
 //==============================================================================
-// 第 161 轮：复制轨道但不带片段（MIDI 循环录音"每圈一条新轨"用）。
+// 复制轨道但不带片段（MIDI 循环录音"每圈一条新轨"用）。
 //==============================================================================
 int ProjectModel::AddTrackCopyWithoutClips (int source_track_id, const juce::String& new_name)
 {
@@ -689,7 +735,7 @@ void ProjectModel::RemoveTrack (int track_id)
     _track_graphs.erase (track_id);
 }
 
-// 第 124 轮（用户："移动时还是会有其他不属于这个组的轨道插进来（右键选项中的移动）"）：
+// （用户："移动时还是会有其他不属于这个组的轨道插进来（右键选项中的移动）"）：
 // 旧实现只把**一条**轨道跟相邻一条交换。如果这条轨属于某个轨道夹，它会被单独
 // 挪出夹子、或把夹外的轨道塞进夹子中间 —— 用户说的"组外轨道插进来"就是这里。
 // 现在把"属于同一轨道夹的连续成员"看成一个块，与相邻的**整块**交换；
@@ -766,9 +812,8 @@ void ProjectModel::MoveTrack (int track_id, int delta)
 
 bool ProjectModel::IsTrackVisible (int track_id) const noexcept
 {
-    // 第 7 轮起：可见性由模块折叠决定（组折叠已由模块取代）。
-    //
-    // 第 20 轮（用户问题 14）：这里只用于**界面显示**（LaneLayout 决定哪些行要画）。
+    // 可见性由模块折叠决定（组折叠已由模块取代）。
+    // （用户问题 14）：这里只用于**界面显示**（LaneLayout 决定哪些行要画）。
     // 它绝不参与播放/自动化判断——折叠起来的轨道照样发声、照样被自动化驱动
     // （AudioEngine 的快照构建已不再看可见性）。历史上曾把可见性当成"可听性"，
     // 于是"折叠轨道不发声、自动化不生效"。
@@ -824,14 +869,14 @@ NodeGraphModel& ProjectModel::CreateTrackGraph (int track_id, bool with_defaults
                                             ? (TrackType) (int) track.getProperty (kPropTrackType)
                                             : TrackType::kAudio);
 
-    // Pattern 轨道是"纯循环容器"（第 10 轮）：不拥有任何混音节点图——
+    // Pattern 轨道是"纯循环容器"：不拥有任何混音节点图——
     // 混音只发生在 pattern 内部轨道（与外部轨道完全一致，各有完整节点图）。
     if (track_type == TrackType::kPattern)
         return graph;
 
     if (track_type == TrackType::kGroup)
     {
-        // 第 103 轮 c（用户："正常组的默认图应该是 group audio in -> audio out，
+        // c（用户："正常组的默认图应该是 group audio in -> audio out，
         // 而现在默认会被加一个 Fader，这是要修的问题"）：
         // 普通组 = 纯求和总线，默认图只有 GroupAudioIn -> GroupAudioOut。
         // pattern 关联组由 EnsurePatternGroupFader() 额外插入一个 Fader
@@ -846,7 +891,7 @@ NodeGraphModel& ProjectModel::CreateTrackGraph (int track_id, bool with_defaults
 
         graph.AddConnection ({ group_in, 1 }, { group_out, 0 });       // 输入 -> 输出
 
-        // 第 103 轮 c：普通组没有默认 Fader → 一个都不保护（用户自己加的都能删）。
+        // c：普通组没有默认 Fader → 一个都不保护（用户自己加的都能删）。
         graph.MarkDefaultFader (kInvalidNodeID);
     }
     else if (track_type == TrackType::kInstrument)
@@ -869,7 +914,7 @@ NodeGraphModel& ProjectModel::CreateTrackGraph (int track_id, bool with_defaults
         graph.SetNodePosition (track_out, 400, 180);
         graph.SetOutputNode (track_out);
 
-        // 第 38 轮：**推子 = 一个普通节点**（音量 + 声像，1 进 1 出），默认插在
+        // **推子 = 一个普通节点**（音量 + 声像，1 进 1 出），默认插在
         // 输出节点之前 —— 这样它能被看到、能被改接、能被删（用户要求）。
         // 参数初值取默认（0 dB / 居中）；真实值由引擎按模型的 track.volume/pan 同步。
         const MixNodeID fader = graph.AddNode (MixNodeType::kFader);
@@ -878,7 +923,7 @@ NodeGraphModel& ProjectModel::CreateTrackGraph (int track_id, bool with_defaults
         graph.AddConnection ({ midi_in, 0 }, { instrument, 0 });       // MidiIn -> 内置乐器
         graph.AddConnection ({ instrument, 1 }, { fader, 0 });         // 内置乐器 -> 推子
         graph.AddConnection ({ fader, 1 }, { track_out, 0 });          // 推子 -> TrackAudioOut
-        graph.MarkDefaultFader (fader);   // 第 103 轮 c：它就是"默认 Fader"（不可删）
+        graph.MarkDefaultFader (fader);   //  c：它就是"默认 Fader"（不可删）
     }
     else
     {
@@ -896,7 +941,7 @@ NodeGraphModel& ProjectModel::CreateTrackGraph (int track_id, bool with_defaults
 
         graph.AddConnection ({ audio_in, 0 }, { fader, 0 });           // AudioIn -> 推子
         graph.AddConnection ({ fader, 1 }, { track_out, 0 });          // 推子 -> TrackAudioOut
-        graph.MarkDefaultFader (fader);   // 第 103 轮 c：默认 Fader（不可删）
+        graph.MarkDefaultFader (fader);   //  c：默认 Fader（不可删）
     }
     return graph;
 }
@@ -909,8 +954,8 @@ NodeGraphModel& ProjectModel::GetOrCreateTrackGraph (int track_id)
     return CreateTrackGraph (track_id, true);
 }
 
-// 从 JSON 重建单条轨道的节点图（第 7 轮）。
-// 第 36 轮（用户报告"有时候加载工程之前绑定的自动化会掉"）：**节点 ID 改为原样恢复**
+// 从 JSON 重建单条轨道的节点图。
+// （用户报告"有时候加载工程之前绑定的自动化会掉"）：**节点 ID 改为原样恢复**
 // （旧实现"全局重新分配并映射"，于是自动化/旋钮绑定串里的节点 ID 变成悬空引用）。
 // 坐标/颜色/标题/广播标签/PreFader/插件描述+状态/引脚仍原样恢复。
 void ProjectModel::RebuildGraphFromJson (int track_id, const juce::var& graph_var)
@@ -931,7 +976,7 @@ void ProjectModel::RebuildGraphFromJson (int track_id, const juce::var& graph_va
             if (nd == nullptr)
                 continue;
 
-            // 第 36 轮（用户报告"有时候加载工程之前绑定的自动化会掉"）：
+            // （用户报告"有时候加载工程之前绑定的自动化会掉"）：
             // 旧实现是 `graph.AddNode(...)` —— **把节点 ID 重新分配**，
             // 而自动化/旋钮绑定的目标串 `plugin:<轨>:<节点ID>:<参数>` 里存的正是
             // 这个 ID，于是加载后目标指向不存在的节点，绑定就掉了。
@@ -939,13 +984,13 @@ void ProjectModel::RebuildGraphFromJson (int track_id, const juce::var& graph_va
             // 旧文件里可能有非法/重复 ID，AddNodeWithId 会退回自动分配）。
             const MixNodeID saved_id = (MixNodeID) node_var.getProperty (kKeyNodeId, 0);
             //======================================================================
-            // 第 112 轮（用户："Delay 语义不对…可以改名来规避歧义，注意迁移"）：
+            // （用户："Delay 语义不对…可以改名来规避歧义，注意迁移"）：
             // 旧工程里的 delay 节点是**回声效果**（Delay/Mix/Feedback 三个参数）。
             // 用户要的语义是"把音频存起来、等一段时间再释放"，已改名 hold。
             // ★ 枚举值不重排（旧文件仍按整数读），在加载时把旧类型显式迁移：
-            //   kDelayMs -> kHoldMs / kDelayBeats -> kHoldBeats
-            //   参数 [Delay, Mix, Feedback] -> [Hold = 原 Delay, Level = 1.0]
-            //   标题 "delay" -> "hold"
+            // kDelayMs -> kHoldMs / kDelayBeats -> kHoldBeats
+            // 参数 [Delay, Mix, Feedback] -> [Hold = 原 Delay, Level = 1.0]
+            // 标题 "delay" -> "hold"
             // 不迁移的话，旧参数 index 1 (Mix=0.35) 会被当成 Level，
             // 音量平白掉到 35%，听起来像"迁移后效果没了"。
             //======================================================================
@@ -979,7 +1024,7 @@ void ProjectModel::RebuildGraphFromJson (int track_id, const juce::var& graph_va
                                          node_var.getProperty (kKeyBroadcastLabel, juce::String()).toString());
             graph.SetNodePreFader (new_id, (bool) node_var.getProperty (kKeyPreFader, true));
 
-            // 第 12 轮：内置 DSP 节点参数值 + 可调引脚数（com/spl）。
+            // 内置 DSP 节点参数值 + 可调引脚数（com/spl）。
             {
                 const int in_pins = (int) node_var.getProperty (kKeyNodeInputPins, 0);
                 const int out_pins = (int) node_var.getProperty (kKeyNodeOutputPins, 0);
@@ -1013,7 +1058,7 @@ void ProjectModel::RebuildGraphFromJson (int track_id, const juce::var& graph_va
                     }
                 }
 
-                // 第 13 轮：env 节点包络关键点恢复。
+                // env 节点包络关键点恢复。
                 const auto env_var = node_var.getProperty (kKeyNodeEnvPoints, juce::var());
                 if (env_var.isArray())
                 {
@@ -1027,8 +1072,8 @@ void ProjectModel::RebuildGraphFromJson (int track_id, const juce::var& graph_va
                         new_id, (int) node_var.getProperty (kKeyNodeEnvCurveMode, 1));
                 }
 
-                // 第 156 轮：Bit Invader 波表恢复（值域夹 -1..+1；长度不限，
-                //   处理器侧会重采样到定长 64 点）。
+                // Bit Invader 波表恢复（值域夹 -1..+1；长度不限，
+                // 处理器侧会重采样到定长 64 点）。
                 const auto wave_var = node_var.getProperty (kKeyNodeWavetable, juce::var());
                 if (wave_var.isArray() && ! wave_var.getArray()->isEmpty())
                 {
@@ -1118,7 +1163,7 @@ void ProjectModel::RebuildGraphFromJson (int track_id, const juce::var& graph_va
     }
     graph.SetTargetGroups (targets);
 
-    // 旧工程兼容（P1-4）：第 8 轮的 Pre-FX 抽头已废除——preFxTargetGroups
+    // 旧工程兼容（P1-4）：的 Pre-FX 抽头已废除——preFxTargetGroups
     // 加载时合并进统一路由列表（旧工程的 Pre-FX 目标 = 完整信号路由，行为一致）。
     const auto prefx_var = graph_var.getProperty (kKeyPreFxTargetGroups, juce::var());
     if (prefx_var.isArray())
@@ -1132,22 +1177,21 @@ void ProjectModel::RebuildGraphFromJson (int track_id, const juce::var& graph_va
     }
 
     //==========================================================================
-    // 第 38 轮：**老工程一次性迁移到"推子节点"**。
+    // **老工程一次性迁移到"推子节点"**。
     // 旧版本里音量/声像在输出节点内部施加，图上没有推子节点；现在推子是普通节点，
     // 所以给这类老图**补一个**推子节点（插在"喂给输出节点的那些节点"与输出节点之间）。
-    //
     // 用 `faderMigrated` 标记区分"老图"与"用户故意删/绕掉推子的新图"：
-    //   · 文件里没有标记 = 老工程 → 迁移（用户一打开就能看到并能改接推子）；
-    //   · 有标记 = 已是推子时代 → 原样尊重用户接线（不再塞回去）。
+    // · 文件里没有标记 = 老工程 → 迁移（用户一打开就能看到并能改接推子）；
+    // · 有标记 = 已是推子时代 → 原样尊重用户接线（不再塞回去）。
     // 迁移后参数取默认（0dB/居中），随后由引擎按模型的 track.volume/pan 同步。
     const bool already_migrated = (bool) graph_var.getProperty (kKeyFaderMigrated, false);
     if (! already_migrated && graph.FindFaderNode() == kInvalidNodeID)
         _graphs_to_migrate_fader.push_back (track_id);   // 第二阶段统一迁移（见 ApplyPendingFaderMigration）
 }
 
-// 第 38 轮：第二阶段迁移 —— 必须在**所有图的节点 ID 都恢复完之后**才插入推子节点。
+// 第二阶段迁移 —— 必须在**所有图的节点 ID 都恢复完之后**才插入推子节点。
 // 否则新分配的 ID 会与后面恢复的图里读出来的 ID 撞号（跨图重复），引擎按 ID 索引的
-// 节点表互相覆盖 → 推子建不出来 → 链路断裂（本轮实测：加载真实工程整轨静音）。
+// 节点表互相覆盖 → 推子建不出来 → 链路断裂（实测：加载真实工程整轨静音）。
 void ProjectModel::ApplyPendingFaderMigration()
 {
     for (const int track_id : _graphs_to_migrate_fader)
@@ -1192,14 +1236,14 @@ void ProjectModel::MigrateGraphToFaderNode (int track_id)
 }
 
 //==============================================================================
-// 环路熔断（第 6 轮）
+// 环路熔断
 bool ProjectModel::BreakTopologyCycle (juce::String& message)
 {
     // 构建全局有向图：节点 = 所有轨道/组图节点；边 = 模型连线 + 组路由（Post/Pre-FX）。
     std::map<MixNodeID, std::vector<MixNodeID>> adjacency;
     std::set<std::pair<MixNodeID, MixNodeID>> edge_set;
 
-    // 第 8 轮起组不再在 Tracks 树：遍历全部图（轨道 + 组）。
+    // 组不再在 Tracks 树：遍历全部图（轨道 + 组）。
     for (const auto& graph_entry : _track_graphs)
     {
         const int track_id = graph_entry.first;
@@ -1349,7 +1393,7 @@ const NodeGraphModel* ProjectModel::GetTrackGraph (int track_id) const noexcept
 }
 
 //==============================================================================
-// 第 83 轮 A4：未保存标记。已脏时不重复通知 —— 加载工程会连续写入几百次，
+// A4：未保存标记。已脏时不重复通知 —— 加载工程会连续写入几百次，
 // 只在状态由"干净 -> 脏"时刷一次标题，避免疯狂 setName。
 //==============================================================================
 void ProjectModel::MarkProjectDirty()
@@ -1372,15 +1416,15 @@ void ProjectModel::ClearProjectDirty()
 
 void ProjectModel::valueTreeChildAdded (juce::ValueTree& parent_tree, juce::ValueTree& child)
 {
-    // 第 143 轮：增删片段 = 索引失效（含 pattern 嵌套里的片段）。
+    // 增删片段 = 索引失效（含 pattern 嵌套里的片段）。
     MarkClipIndexDirty();
-    // 第 141 轮：标记增删 -> 重算扁平地图（音频推进/网格都读它）。
+    // 标记增删 -> 重算扁平地图（音频推进/网格都读它）。
     if (parent_tree.getType() == kNodeTempoMap || child.getType() == kNodeTempoMap)
         RebuildTempoMap();
     else if (child.getType() == kTypeAutomationPoint
              || parent_tree.getType() == kNodeAutomationPoints
              || child.getType() == juce::Identifier ("Clip"))
-        RebuildTempoCurve();   // 第 157 轮：自动化拐点变了，积分曲线必须跟着重算
+        RebuildTempoCurve();   // 自动化拐点变了，积分曲线必须跟着重算
     MarkProjectDirty();
 }
 
@@ -1412,20 +1456,21 @@ void ProjectModel::valueTreePropertyChanged(juce::ValueTree& tree, const juce::I
     // 片段 id 被改写（极少见，但 MCP/导入可能这么做）→ id 索引必须重建。
     if (property == kPropClipId)
         MarkClipIndexDirty();
-    // 第 83 轮 A4：任何工程数据变动都标脏。播放状态是运行时状态
+    // A4：任何工程数据变动都标脏。播放状态是运行时状态
     //（引擎每帧同步 SetPlaying），不算"未保存的改动"，特意排除。
     if (property != kPropPlaying)
         MarkProjectDirty();
 
-    // 第 141 轮：速度/拍号标记的属性也走这里（tree 是那个 Tempo 子节点）。
+    // 速度/拍号标记的属性也走这里（tree 是那个 Tempo 子节点）。
     const bool is_tempo_marker = (tree.getType() == kTypeTempoMarker);
-    // 第 157 轮：BPM 自动化的目标/端点/控制点变更 → 积分曲线重算。
+    // BPM 自动化的目标/端点/控制点变更 → 积分曲线重算。
     const bool is_bpm_automation_edit =
         (tree.getType() == juce::Identifier ("Clip")
          && (property == kPropAutomationTarget || property == kPropAutomationCurveMode
              || property == kPropClipStartBeat || property == kPropClipLengthBeats))
         || (tree.getType() == kTypeAutomationPoint
-            && (property == kPropAutomationPointBeat || property == kPropAutomationPointValue));
+            && (property == kPropAutomationPointBeat || property == kPropAutomationPointValue
+                || property == kPropAutomationPointTension));
     if (is_bpm_automation_edit)
         RebuildTempoCurve();
 

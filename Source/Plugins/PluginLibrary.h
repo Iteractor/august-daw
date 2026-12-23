@@ -8,18 +8,17 @@
 namespace august {
 
 //==============================================================================
-// 第 58 轮（用户要求："让用户可以扫描所有 VST3，并且在文件里可以按照类别列出
+// （用户要求："让用户可以扫描所有 VST3，并且在文件里可以按照类别列出
 // 所有插件（即使不在一个目录）"）。
-//
 // 设计要点：
-//   · **把"找插件"和"显示插件"分开** —— 本文件只做扫描/缓存/分类（纯逻辑，
-//     headless 可测）；界面在 FileBrowserWindow 里。
-//   · **多目录聚合**：插件可能散落在若干标准位置（Program Files / 用户目录 /
-//     第三方安装器自己的目录），这里一次全扫，界面按类别列出 —— 用户不需要知道
-//     它们在哪。
-//   · **缓存**：读元数据要真的把插件加载起来（每个几十毫秒到几百毫秒），
-//     几百个插件要几十秒。所以结果写 JSON 缓存，下次秒开、后台再刷新。
-//   · 扫描**必须在后台线程**（界面线程只读缓存/收结果）。
+// · **把"找插件"和"显示插件"分开** —— 本文件只做扫描/缓存/分类（纯逻辑，
+// headless 可测）；界面在 FileBrowserWindow 里。
+// · **多目录聚合**：插件可能散落在若干标准位置（Program Files / 用户目录 /
+// 第三方安装器自己的目录），这里一次全扫，界面按类别列出 —— 用户不需要知道
+// 它们在哪。
+// · **缓存**：读元数据要真的把插件加载起来（每个几十毫秒到几百毫秒），
+// 几百个插件要几十秒。所以结果写 JSON 缓存，下次秒开、后台再刷新。
+// · 扫描**必须在后台线程**（界面线程只读缓存/收结果）。
 //==============================================================================
 
 struct PluginEntry
@@ -32,7 +31,7 @@ struct PluginEntry
     juce::String path;               // .vst3 包路径
     bool is_instrument = false;
     bool is_vst3 = true;
-    // 第 81 轮（用户："插件库插件大小显示都是 0 bytes"）：
+    // （用户："插件库插件大小显示都是 0 bytes"）：
     // Windows 上 `.vst3` 是**目录**，`File::getSize()` 对目录返回 0 —— 所以界面上
     // 每个插件都显示 "0 bytes"。这里在扫描/读缓存时把包内文件总大小算出来。
     juce::int64 bundle_bytes = 0;
@@ -80,10 +79,10 @@ PluginScanResult ScanAllPlugins (const std::vector<juce::File>& dirs,
 
 // --- 缓存 ---------------------------------------------------------------------
 juce::File GetPluginCacheFile();
-// 第 66 轮：测试用缓存路径覆盖（默认空 = %APPDATA%/August/plugin-cache.json）。
+// 测试用缓存路径覆盖（默认空 = %APPDATA%/August/plugin-cache.json）。
 // ★ 为什么需要：PluginLibraryTest 原本直接写**真实缓存**，把用户扫好的 309 个插件
-//   覆盖成 2 个假条目（AI 的 plugin_list_installed 也跟着看到假数据）。
-//   测试进程改成写临时文件，不再污染用户数据。
+// 覆盖成 2 个假条目（AI 的 plugin_list_installed 也跟着看到假数据）。
+// 测试进程改成写临时文件，不再污染用户数据。
 void SetPluginCacheFileForTest (const juce::File& file);
 bool SavePluginCache (const PluginScanResult& result);
 PluginScanResult LoadPluginCache();

@@ -1,13 +1,11 @@
 //==============================================================================
-// AudioEngine · 冻结 / 冻结轨播放（第 146 轮 · 批次 2）
-//
+// AudioEngine · 冻结 / 冻结轨播放（ · 批次 2）
 // 语义（第一版，保守）：
-//   · 冻结 = 把该轨（乐器 + 插入效果，**推子前**）离线渲染成一个 WAV；
-//   · 冻结后图内该轨"没有声音"：片段源置空（AudioIn）+ MIDI 不调度（乐器），
-//     于是插入效果/乐器都不再产生信号；
-//   · 播放时把冻结 WAV 直接叠加到主输出，并施加**模型推子/声像**；
-//   · 这样"改推子还有效"，但组路由/发送不参与（见文件末尾的降级说明）。
-//
+// · 冻结 = 把该轨（乐器 + 插入效果，**推子前**）离线渲染成一个 WAV；
+// · 冻结后图内该轨"没有声音"：片段源置空（AudioIn）+ MIDI 不调度（乐器），
+// 于是插入效果/乐器都不再产生信号；
+// · 播放时把冻结 WAV 直接叠加到主输出，并施加**模型推子/声像**；
+// · 这样"改推子还有效"，但组路由/发送不参与（见文件末尾的降级说明）。
 // 为什么不用"图内注入"：AudioIn 节点只存在于音频轨（乐器轨默认图里没有），
 // 而 MixEngine 没有节点旁路接口（本批不允许改 Mix/*）。在 AudioEngine 的输出
 // 级叠加是唯一不越界、且与文件试听（AudioFilePreview）同一套已验证路径的做法。
@@ -146,8 +144,8 @@ void AudioEngine::ReleaseFrozenBuffer (int track_id)
 
 //==============================================================================
 // 发布"冻结轨渲染快照"。调用方：
-//   · RebuildPlaybackSnapshot 末尾（持 _snapshot_lock）→ PublishFrozenSnapshotLocked；
-//   · UpdateTrackOutParams / 冻结、解冻操作 → RefreshFrozenSnapshot（自己取锁）。
+// · RebuildPlaybackSnapshot 末尾（持 _snapshot_lock）→ PublishFrozenSnapshotLocked；
+// · UpdateTrackOutParams / 冻结、解冻操作 → RefreshFrozenSnapshot（自己取锁）。
 //==============================================================================
 void AudioEngine::PublishFrozenSnapshotLocked()
 {
@@ -205,9 +203,8 @@ void AudioEngine::RefreshFrozenSnapshot()
 
 //==============================================================================
 // 音频线程：把冻结轨叠加到主输出。
-//
 // 位置换算：冻结 WAV 是从 0 拍整曲渲染的，所以
-//   源采样 = 当前播放头换算成秒 × 冻结文件采样率
+// 源采样 = 当前播放头换算成秒 × 冻结文件采样率
 // 速度地图改变后会有偏差 —— 这正是指纹里带 BPM、失配时显示 "❄?" 的原因。
 //==============================================================================
 void AudioEngine::RenderFrozenTracks (float* const* output_channel_data,
@@ -233,7 +230,7 @@ void AudioEngine::RenderFrozenTracks (float* const* output_channel_data,
     if (! (device_rate > 0.0))
         return;
 
-    const double playhead_beat = _playhead_beats.load (std::memory_order_relaxed)
+    const double playhead_beat = _block_start_beat.load (std::memory_order_relaxed)
                                  + _frozen_beat_offset.load (std::memory_order_relaxed);
     if (! std::isfinite (playhead_beat) || playhead_beat < 0.0)
         return;
@@ -488,11 +485,11 @@ juce::String AudioEngine::UnfreezeTrack (int track_id)
 
 //==============================================================================
 // 降级说明（v1）：
-//   · 冻结轨的播放信号直接进主输出 —— **不经过组路由 / 发送 / 主总线处理**，
-//     推子与声像照常生效（在 RenderFrozenTracks 里按模型值施加）；
-//   · 推子自动化不驱动冻结轨（快照里的 gain 是模型静态值）；
-//   · Bounce in place（在时间线上生成真实音频片段）本批未做 —— 冻结已经覆盖
-//     "省 CPU + 锁定音色"的核心用途，生成片段还牵扯片段/撤销/路径管理。
+// · 冻结轨的播放信号直接进主输出 —— **不经过组路由 / 发送 / 主总线处理**，
+// 推子与声像照常生效（在 RenderFrozenTracks 里按模型值施加）；
+// · 推子自动化不驱动冻结轨（快照里的 gain 是模型静态值）；
+// · Bounce in place（在时间线上生成真实音频片段）本批未做 —— 冻结已经覆盖
+// "省 CPU + 锁定音色"的核心用途，生成片段还牵扯片段/撤销/路径管理。
 //==============================================================================
 
 } // namespace august

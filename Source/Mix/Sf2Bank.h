@@ -1,23 +1,20 @@
 #pragma once
 
 //==============================================================================
-// 第 153 轮：原生 SF2（SoundFont 2）音色库读取。
-//
+// 原生 SF2（SoundFont 2）音色库读取。
 // 目的：外部导入的工程里有轨道使用 sf2player 音色库（大型 .sf2 文件）。
 // 宿主原本没有任何 SF2 能力，只能把每条轨映射成第三方 VSTi —— 那样
 // bank/program 选不进去、也不可批量转换。这里手搓一个只读的 SF2 解析器：
-//
-//   · **只读头部**（pdta 列表 460 KB）→ 132 个预置的名字/bank/program；
-//   · 选定预置后才按 zone 从 sdta 里**精确读区间**（1.8 GB 文件不整体载入）；
-//   · 输出一张扁平的预设数据（单声道 PCM + zone 表），交给音频线程的
-//     UtilityNodeProcessor（kSf2）做多采样复音渲染。
-//
+// · **只读头部**（pdta 列表 460 KB）→ 132 个预置的名字/bank/program；
+// · 选定预置后才按 zone 从 sdta 里**精确读区间**（1.8 GB 文件不整体载入）；
+// · 输出一张扁平的预设数据（单声道 PCM + zone 表），交给音频线程的
+// UtilityNodeProcessor（kSf2）做多采样复音渲染。
 // 支持：keyRange / velRange / overridingRootKey / coarseTune / fineTune /
-//       scaleTuning / initialAttenuation / pan / start(loop, end)AddrsOffset /
-//       sampleModes（循环、循环到释音）/ 音量包络（delay, attack, hold,
-//       decay, sustain, release）。
+// scaleTuning / initialAttenuation / pan / start(loop, end)AddrsOffset /
+// sampleModes（循环、循环到释音）/ 音量包络（delay, attack, hold,
+// decay, sustain, release）。
 // 不支持（记录在文档里）：pmod/imod 调制器矩阵、立体声样本对（当作单声道）、
-//       滤波器包络（initialFilterFc 只用固定低通近似，见 Sf2Bank.cpp）。
+// 滤波器包络（initialFilterFc 只用固定低通近似，见 Sf2Bank.cpp）。
 //==============================================================================
 
 #include <JuceHeader.h>
@@ -136,7 +133,7 @@ private:
     std::vector<int> _ibag_gen;
     std::vector<int> _igen;
     std::vector<Header> _shdr;
-    // 第 153 轮：generator 编号基准 —— 见 Sf2Bank.cpp 的 DetectGeneratorBase()。
+    // generator 编号基准 —— 见 Sf2Bank.cpp 的 DetectGeneratorBase()。
     int _gen_key_range_oper = 42;
 };
 
@@ -147,11 +144,10 @@ bool ParseSf2NodeIdentifier (const juce::String& identifier, juce::String& out_p
 juce::String MakeSf2NodeIdentifier (const juce::String& path, int bank, int program);
 
 //==============================================================================
-// 第 158 轮（用户："内置要真集成，像已有的采样器等等，而不是让用户自己去下"）：
+// （用户："内置要真集成，像已有的采样器等等，而不是让用户自己去下"）：
 // **内置基础音色**。不依赖任何外部 .sf2 文件 —— 在内存里现生成单周期波形样本，
 // 直接组装成 Sf2PresetData，交给与真实 SF2 完全相同的渲染路径（循环、包络、
 // 多复音、力度衰减全部照旧）。这样新建 SF2 节点立刻有声。
-//
 // 标识约定：节点 plugin.identifier 的 path 段写成 "builtin:<序号>"，
 // GetSf2PresetCached 看到这个前缀就走这里，不碰磁盘。
 //==============================================================================

@@ -1,32 +1,27 @@
 //==============================================================================
-// AudioEngine · 输入链路（第 26 轮建立；第 33 轮补全 MIDI 键盘适配）
-//
+// AudioEngine · 输入链路（建立；补全 MIDI 键盘适配）
 // 这一块的设计目标只有一个：**把"输入"这条边接上，同时不破坏音频线程的硬约束**。
-//
 // 铁律：
-//   · 音频线程只读原子量 / 只读预分配缓冲；不加锁、不分配、不碰模型、不碰 UI；
-//   · 系统的 MIDI 回调来自**另一个线程**，它只能写一个无锁 SPSC 环形缓冲；
-//   · 所有开关/参数都是原子量，消息线程随时可改。
-//
-// 第 33 轮补的三件事（原实现的关键缺口）：
-//   ① 设备回调原来是 `openDevice(id, nullptr)` —— 没人接收消息，MIDI 键盘
-//      实际上完全无效。现在 AudioEngine 自己继承 juce::MidiInputCallback；
-//   ② 支持**多设备**（键盘 + 控制器 + 打击垫可同时开），设置界面按需勾选；
-//   ③ 力度曲线（线性/软/硬/固定）+ CC -> 内部参数映射（MIDI Learn）。
-//
+// · 音频线程只读原子量 / 只读预分配缓冲；不加锁、不分配、不碰模型、不碰 UI；
+// · 系统的 MIDI 回调来自**另一个线程**，它只能写一个无锁 SPSC 环形缓冲；
+// · 所有开关/参数都是原子量，消息线程随时可改。
+// 补的三件事（原实现的关键缺口）：
+// ① 设备回调原来是 `openDevice(id, nullptr)` —— 没人接收消息，MIDI 键盘
+// 实际上完全无效。现在 AudioEngine 自己继承 juce::MidiInputCallback；
+// ② 支持**多设备**（键盘 + 控制器 + 打击垫可同时开），设置界面按需勾选；
+// ③ 力度曲线（线性/软/硬/固定）+ CC -> 内部参数映射（MIDI Learn）。
 // 为什么不用 juce::MidiMessageCollector（常见做法）：
-//   它内部用 CriticalSection，等于在音频线程上加锁 —— 本工程明令禁止
-//   （历史上"随机崩溃/卡顿"的根因都出在跨线程共享 + 锁。）
-//
+// 它内部用 CriticalSection，等于在音频线程上加锁 —— 本工程明令禁止
+// （历史上"随机崩溃/卡顿"的根因都出在跨线程共享 + 锁。）
 // 节拍器为什么不做成节点图里的节点：
-//   节点图会被序列化进工程、参与导出，而 click 是"监听辅助"，
-//   不应该出现在导出结果里。直接叠加在设备输出上最干净。
+// 节点图会被序列化进工程、参与导出，而 click 是"监听辅助"，
+// 不应该出现在导出结果里。直接叠加在设备输出上最干净。
 //==============================================================================
 
 #include "AudioEngineInternal.h"
 #include <cmath>   // 力度曲线用的 sqrt/pow/lround
 #include <vector>  // 录制落片段时的临时音符表
-#include <algorithm>  // 第 103 轮 e：MIDI 捕获快照还原时间正序用 std::reverse
+#include <algorithm>  //  e：MIDI 捕获快照还原时间正序用 std::reverse
 
 namespace august {
 
@@ -47,14 +42,14 @@ constexpr int kMaxClicksPerBlock = 16;
 } // namespace
 
 //==============================================================================
-// MIDI 输入设备（消息线程）—— 第 33 轮：多设备 + 真实回调
+// MIDI 输入设备（消息线程）—— 多设备 + 真实回调
 //==============================================================================
-// ★ 第 26 轮遗留的致命缺口：旧实现用
-//     juce::MidiInput::openDevice (identifier, nullptr)
-//   打开设备 —— 回调是 nullptr，等于"设备开着但没人接收消息"，于是
-//   HandleMidiInputMessage 从头到尾一次都没被调用过（MIDI 键盘完全无效）。
-//   现在 AudioEngine 自己继承 juce::MidiInputCallback，打开设备时把自己注册
-//   进去，系统 MIDI 线程会直接回调 handleIncomingMidiMessage。
+// ★ 遗留的致命缺口：旧实现用
+// juce::MidiInput::openDevice (identifier, nullptr)
+// 打开设备 —— 回调是 nullptr，等于"设备开着但没人接收消息"，于是
+// HandleMidiInputMessage 从头到尾一次都没被调用过（MIDI 键盘完全无效）。
+// 现在 AudioEngine 自己继承 juce::MidiInputCallback，打开设备时把自己注册
+// 进去，系统 MIDI 线程会直接回调 handleIncomingMidiMessage。
 juce::StringArray AudioEngine::GetAvailableMidiInputNames() const
 {
     juce::StringArray names;
@@ -172,7 +167,7 @@ void AudioEngine::RescanMidiInputDevices()
 }
 
 //==============================================================================
-// 系统 MIDI 线程回调（第 33 轮：真正被调用的入口）
+// 系统 MIDI 线程回调（真正被调用的入口）
 //==============================================================================
 void AudioEngine::handleIncomingMidiMessage (juce::MidiInput* source,
                                              const juce::MidiMessage& message)
@@ -183,7 +178,7 @@ void AudioEngine::handleIncomingMidiMessage (juce::MidiInput* source,
 }
 
 // 无锁写入环形缓冲（满了丢弃 —— 绝不阻塞系统 MIDI 回调）。
-// 第 47 轮：插件参数被改（可能来自音频线程）——只写一个打包原子量，不碰模型/UI。
+// 插件参数被改（可能来自音频线程）——只写一个打包原子量，不碰模型/UI。
 void AudioEngine::NotifyPluginParamEdited (MixNodeID node, int param_index) noexcept
 {
     const juce::int64 packed = ((juce::int64) node << 32)
@@ -210,7 +205,7 @@ void AudioEngine::PushRawMidi (const juce::MidiMessage& message, double timestam
         return;
 
     //==========================================================================
-    // 第 103 轮 e（用户："即使你没有按录音键，它也会在后台持续记录最近的演奏"）：
+    // e（用户："即使你没有按录音键，它也会在后台持续记录最近的演奏"）：
     // 所有 MIDI 输入（真键盘 / 电脑键盘虚拟 MIDI）都经过这里，所以在这里**无条件**
     // 顺手记一份 note on/off 到独立的捕获环形 —— 不看 _record_enabled、不看 armed、
     // 不看是否在播放。只写预分配的 POD 槽 + 原子索引：不分配、不加锁、不碰模型、不抛。
@@ -265,7 +260,7 @@ int AudioEngine::ApplyMidiVelocityCurve (int raw_velocity) const noexcept
 }
 
 //==============================================================================
-// MIDI 输入消息解析（第 33 轮：力度正确解析 + CC 映射）
+// MIDI 输入消息解析（力度正确解析 + CC 映射）
 //==============================================================================
 void AudioEngine::HandleMidiInputMessage (const juce::MidiMessage& message,
                                           double timestamp_ms) noexcept
@@ -277,21 +272,18 @@ void AudioEngine::HandleMidiInputMessage (const juce::MidiMessage& message,
     ProcessMidiMessageInternal (message, timestamp_ms);
 }
 
-// 第 39 轮：虚拟 MIDI 源（电脑键盘钢琴）——同样的解析链路，但不受设备开关控制。
+// 虚拟 MIDI 源（电脑键盘钢琴）——同样的解析链路，但不受设备开关控制。
 void AudioEngine::SendVirtualMidi (const juce::MidiBuffer& messages) noexcept
 {
     //==========================================================================
-    // 第 56 轮（用户要求"让键盘模拟的 MIDI 也能录制"）：
-    //
+    // （用户要求"让键盘模拟的 MIDI 也能录制"）：
     // 旧实现直接 `ProcessMidiMessageInternal`（同步投递）——发声没问题，但**绕过
     // 了 `_midi_in_ring` 环形缓冲**。而录制采集是在音频线程的
     // `DrainMidiInputToTrack` 里、排空环形缓冲时顺手做的（只有真 MIDI 输入走那条路）。
     // 结果：拿电脑键盘弹的东西**录不进去**，只有真 MIDI 键盘能录。
-    //
     // 修法：设备开着（有音频回调在消费）时，虚拟 MIDI 也**写进同一个环形缓冲** ——
     // 于是它和真 MIDI 输入走**完全同一条**链路（同样的力度曲线、同样的投递、
     // 同样的录制采集），只是来源不同。代价是多一个音频块的延迟（≈5–10ms，与真键盘一致）。
-    //
     // 设备没开时（没有回调来消费环形缓冲）退回直接投递：至少还能发声，
     // 否则"键盘弹琴"会在无设备环境下彻底没声音。
     //==========================================================================
@@ -311,9 +303,25 @@ void AudioEngine::ProcessMidiMessageInternal (const juce::MidiMessage& message,
 {
     _midi_last_activity_ms.store (juce::Time::getMillisecondCounter(), std::memory_order_relaxed);
 
+    // （MPE 数据）：实时输入里跟踪 MPE 区域（设备/文件发来的 RPN 6）。
+    // 成员通道上的弯音是逐音符表情，不改宿主推子参数；主通道/非 MPE 弯音照旧。
+    bool mpe_member_pitch_bend = false;
+    {
+        const juce::ScopedLock lock (_mpe_input_lock);
+        _mpe_input_layout.processNextMidiEvent (message);
+        if (message.isPitchWheel())
+        {
+            const int ch = message.getChannel();
+            const auto lower = _mpe_input_layout.getLowerZone();
+            const auto upper = _mpe_input_layout.getUpperZone();
+            mpe_member_pitch_bend = (lower.isActive() && lower.isUsingChannelAsMemberChannel (ch))
+                                    || (upper.isActive() && upper.isUsingChannelAsMemberChannel (ch));
+        }
+    }
+
     // ① NoteOn（**力度 > 0**）：套力度曲线后转发。
-    //    必须用 isNoteOn(false)：不能把"力度 0 的 NoteOn"（= 标准 NoteOff）
-    //    放进来套曲线，否则会凭空产生一个响音（键盘松键会被当成按键）。
+    // 必须用 isNoteOn(false)：不能把"力度 0 的 NoteOn"（= 标准 NoteOff）
+    // 放进来套曲线，否则会凭空产生一个响音（键盘松键会被当成按键）。
     if (message.isNoteOn (false))
     {
         const int mapped = ApplyMidiVelocityCurve (message.getVelocity());
@@ -347,7 +355,7 @@ void AudioEngine::ProcessMidiMessageInternal (const juce::MidiMessage& message,
         _midi_last_cc_value.store (value, std::memory_order_relaxed);
         _midi_cc_capture_count.fetch_add (1, std::memory_order_relaxed);
 
-        // 第 125 轮：CC7 / CC10 不依赖 MIDI Learn，直接改当前试听轨的参数。
+        // CC7 / CC10 不依赖 MIDI Learn，直接改当前试听轨的参数。
         if (cc == 7)  _pending_cc7.store  (value, std::memory_order_release);
         if (cc == 10) _pending_cc10.store (value, std::memory_order_release);
         DispatchCcToMapping (ch, cc, value);
@@ -356,9 +364,9 @@ void AudioEngine::ProcessMidiMessageInternal (const juce::MidiMessage& message,
     }
 
     // ④ 其它通道消息（弯音 / 通道压力 / 程序变更…）原样转发。
-    // 第 40 轮：弯音轮**另外**记一笔，由消息线程落到推子节点的 Pitch 参数
+    // 弯音轮**另外**记一笔，由消息线程落到推子节点的 Pitch 参数
     //（让"主界面/流程图上的那个节点"真的被弯音轮推动 —— 用户的要求）。
-    if (message.isPitchWheel())
+    if (message.isPitchWheel() && ! mpe_member_pitch_bend)
         _pending_pitch_wheel.store (message.getPitchWheelValue(),
                                     std::memory_order_release);
 
@@ -366,7 +374,7 @@ void AudioEngine::ProcessMidiMessageInternal (const juce::MidiMessage& message,
 }
 
 //==============================================================================
-// CC 映射（第 33 轮）
+// CC 映射
 //==============================================================================
 void AudioEngine::DispatchCcToMapping (int channel, int cc, int value) noexcept
 {
@@ -379,7 +387,7 @@ void AudioEngine::DispatchCcToMapping (int channel, int cc, int value) noexcept
         // **不是音频线程**（系统 MIDI 线程），加锁无碍。
         const juce::ScopedLock lock (_midi_map_lock);
 
-        // 第 51 轮（用户要求"检测最近改变"）：任何 CC 都记进最近列表（去重、最近在前、
+        // （用户要求"检测最近改变"）：任何 CC 都记进最近列表（去重、最近在前、
         // 最多 8 条）。排除 ≥120 的模式消息（All Notes Off / Reset 之类不是"旋钮"）。
         if (cc < 120)
         {
@@ -399,11 +407,11 @@ void AudioEngine::DispatchCcToMapping (int channel, int cc, int value) noexcept
             if (m.channel != 0 && m.channel != channel)
                 continue;
 
-            // 目标串与**自动化**共用一套语法（第 51 轮统一）：
-            //   master_volume / metronome_volume
-            //   track:<id>:volume|pan        （新写法，与自动化一致）
-            //   plugin:<轨>:<节点>:<参数>     （新：内置节点或第三方插件的归一化参数）
-            //   track_volume:<id> / track_pan:<id>（旧写法，老设置文件仍要能用）
+            // 目标串与**自动化**共用一套语法（统一）：
+            // master_volume / metronome_volume
+            // track:<id>:volume|pan        （新写法，与自动化一致）
+            // plugin:<轨>:<节点>:<参数>     （新：内置节点或第三方插件的归一化参数）
+            // track_volume:<id> / track_pan:<id>（旧写法，老设置文件仍要能用）
             if (m.target == "master_volume")         { kind = 0; track_id = 0; }
             else if (m.target == "metronome_volume") { kind = 1; track_id = 0; }
             else if (m.target.startsWith ("track_volume:"))
@@ -450,7 +458,7 @@ void AudioEngine::DispatchCcToMapping (int channel, int cc, int value) noexcept
     _midi_cc_write.store (next_index, std::memory_order_release);
 }
 
-// 第 51 轮：最近推动过的控制器（"检测最近改变"）。消息线程读，MIDI 线程写。
+// 最近推动过的控制器（"检测最近改变"）。消息线程读，MIDI 线程写。
 juce::Array<AudioEngine::RecentMidiControl> AudioEngine::GetRecentMidiControls() const
 {
     const juce::ScopedLock lock (_midi_map_lock);
@@ -501,7 +509,7 @@ void AudioEngine::ProcessMidiCcMappings()
                     UpdateTrackOutParams (ev.track_id);
                 }
                 break;
-            case 4:   // 第 51 轮：节点参数（内置节点 / 第三方插件），归一化 0..1。
+            case 4:   // 节点参数（内置节点 / 第三方插件），归一化 0..1。
                 SetNodeParamNormalized (ev.node_id, ev.param_index, (double) ev.value);
                 break;
             default:
@@ -511,7 +519,7 @@ void AudioEngine::ProcessMidiCcMappings()
     _midi_cc_read.store (read_index, std::memory_order_release);
 
     //==========================================================================
-    // 第 40 轮（用户要求）：弯音轮 -> 推子节点的 Pitch 参数。
+    // （用户要求）：弯音轮 -> 推子节点的 Pitch 参数。
     // 在**消息线程**落地（音频/MIDI 线程只写一个原子量），写的是模型节点参数，
     // 所以它和节点图上那个 Pitch 旋钮是同一个值：推一下轮子，图上的旋钮跟着动。
     //==========================================================================
@@ -521,7 +529,7 @@ void AudioEngine::ProcessMidiCcMappings()
     ApplyPendingCcToTrackParams();
 }
 
-// 第 125 轮（用户："弯音轮、音量等 MIDI 信号直接修改这个轨道的对应参数"）：
+// （用户："弯音轮、音量等 MIDI 信号直接修改这个轨道的对应参数"）：
 // 音频/MIDI 线程只写原子量，这里在消息线程落到模型，避免音频线程碰 ValueTree。
 void AudioEngine::ApplyPendingCcToTrackParams()
 {
@@ -586,11 +594,9 @@ void AudioEngine::ApplyPitchWheelToFader (int wheel_value)
 
 //==============================================================================
 // 音频线程：排空输入环形缓冲 -> 按采样偏移投递到目标轨道
-//
 // 与片段音符调度走同一条 _mix_engine.QueueTrackMidi 通路，于是"实时弹奏"
 // 与"播放工程"对插件而言完全一样（不需要插件侧区分）。
-//
-// 第 34 轮：同一次排空里顺带做**录制采集** —— 投递前先把事件按采样位置记进
+// 同一次排空里顺带做**录制采集** —— 投递前先把事件按采样位置记进
 // 预分配的录制缓冲（只记 NoteOn/NoteOff），于是录下来的就是你听到的那一份
 // （力度已经过曲线映射，与插件收到的完全一致）。
 //==============================================================================
@@ -603,8 +609,8 @@ void AudioEngine::DrainMidiInputToTrack (int num_samples, double block_start_bea
     const int target_track = _midi_input_target_track.load (std::memory_order_relaxed);
 
     //--------------------------------------------------------------------------
-    // 第 34 轮：录制门控（每块只判一次；全部都是原子读）。
-    //   走带运行 && 录音开着 && 目标轨已 armed && 目标轨没被换过 && 不在预备拍。
+    // 录制门控（每块只判一次；全部都是原子读）。
+    // 走带运行 && 录音开着 && 目标轨已 armed && 目标轨没被换过 && 不在预备拍。
     // 预备拍期间播放头是冻结的，录进去会全挤在同一拍上，所以必须排除。
     //--------------------------------------------------------------------------
     const bool record_now =
@@ -689,7 +695,7 @@ void AudioEngine::DrainMidiInputToTrack (int num_samples, double block_start_bea
 }
 
 //==============================================================================
-// 第 34 轮：录制采集（音频线程；只写预分配缓冲，不分配/不加锁/不碰模型）
+// 录制采集（音频线程；只写预分配缓冲，不分配/不加锁/不碰模型）
 //==============================================================================
 void AudioEngine::RecordMidiEvent (const juce::MidiMessage& message, juce::int64 sample_pos) noexcept
 {
@@ -759,22 +765,22 @@ void AudioEngine::FlushRecording() noexcept
 }
 
 //==============================================================================
-// 第 34 轮：录制开关 / 落片段（消息线程）
+// 录制开关 / 落片段（消息线程）
 //==============================================================================
 void AudioEngine::RefreshRecordTargetArmed()
 {
     _record_target_armed.store (GetRecordTargetTrack() > 0, std::memory_order_relaxed);
-    // 第 54 轮：音频录制目标同理（armed 的音频轨）。
+    // 音频录制目标同理（armed 的音频轨）。
     _audio_record_target_armed.store (GetAudioRecordTargetTrack() > 0,
                                       std::memory_order_relaxed);
 }
 
 //==============================================================================
-// 第 54 轮（用户要求"音频录制"）
+// （用户要求"音频录制"）
 //==============================================================================
 int AudioEngine::GetAudioRecordTargetTrack() const
 {
-    // 第 105 轮：音频录制目标 = UI 选中的音频轨；空列表回退旧 armed 逻辑。
+    // 音频录制目标 = UI 选中的音频轨；空列表回退旧 armed 逻辑。
     if (! _record_audio_target_ids.empty())
         return _record_audio_target_ids.front();
     // 第一支"已 armed 且是音频轨"的轨道（按轨道顺序，与 UI 的先后一致）。
@@ -814,8 +820,7 @@ void AudioEngine::RecordAudioInput (const float* const* input, int num_input_cha
     const juce::int64 pos = _audio_record_pos;
 
     //--------------------------------------------------------------------------
-    // 第 149 轮：循环录音圈边界标记（只写预分配 POD 数组 + 原子计数，不分配）。
-    //
+    // 循环录音圈边界标记（只写预分配 POD 数组 + 原子计数，不分配）。
     // 本块的拍区间按"匀速外推"估算（块内速度恒定；有 BPM 自动化时是近似，
     // 精度与 FinalizeAudioRecording 现有的秒->拍换算一致）。播放头已在
     // AdvancePlayhead 里回绕，所以每过一圈，总有一个块从"block_start < 循环尾"
@@ -918,8 +923,8 @@ int AudioEngine::FinalizeAudioRecording()
     const int target = _audio_record_target_track.load (std::memory_order_relaxed);
 
     //==========================================================================
-    // 第 55 轮：失败必须**说得出原因**。
-    // 第 54 轮这里一律静默 `return -1` —— 用户按了录音、录了半天，最后什么都没发生、
+    // 失败必须**说得出原因**。
+    // 这里一律静默 `return -1` —— 用户按了录音、录了半天，最后什么都没发生、
     // 连个提示都没有，只能得出"录音无效"的结论。三种常见原因分别记日志，
     // 并写进 `_last_audio_record_error` 供 UI 弹窗。
     //==========================================================================
@@ -949,7 +954,7 @@ int AudioEngine::FinalizeAudioRecording()
                                    : 44100.0;
     const double start_beat = juce::jmax (0.0, _audio_record_start_beat.load (std::memory_order_relaxed));
     //==========================================================================
-    // 第 158 轮（用户："注意在变 BPM 时录音的适配"）：
+    // （用户："注意在变 BPM 时录音的适配"）：
     // 秒 → 拍**不能**用"录制当时那一个 BPM"乘 —— BPM 自动化在这段时间里变化时，
     // 真实秒数对应的拍数不是线性的（前面快后面慢，等长的 1 秒占的拍就不一样）。
     // 走 TempoCurve：拍长 = BeatAtSeconds(SecondsAt(起点) + 录制秒数) - 起点拍。
@@ -959,7 +964,7 @@ int AudioEngine::FinalizeAudioRecording()
     const double recorded_seconds = (double) length / sample_rate;
     const double record_start_seconds = record_curve.SecondsAt (start_beat);
     //==========================================================================
-    // 第 160 轮（用户："带循环录音时主录音会继续延长"）：
+    // （用户："带循环录音时主录音会继续延长"）：
     // 这里的 length 是**整条采集流**（循环录音时含全部圈）。第 1 圈要落的片段
     // 只应覆盖第 1 圈，否则主片段会随着圈数一直变长（第 2 圈起本来就已经各自
     // 落到新轨了）。下面算完圈区间后用 region_lengths[0] 重算一次。
@@ -969,20 +974,18 @@ int AudioEngine::FinalizeAudioRecording()
         0.05, record_curve.BeatAtSeconds (record_start_seconds + recorded_seconds) - start_beat);
 
     //==========================================================================
-    // 第 57 轮（用户："录音又没录了"）：**修正第 55 轮的过度拦截**。
-    //
-    // 第 55 轮这里检测到全静音就 `return -1`（拒绝落片段）。但用户的真实反馈是
+    // （用户："录音又没录了"）：**修正的过度拦截**。
+    // 这里检测到全静音就 `return -1`（拒绝落片段）。但用户的真实反馈是
     // "录音又没录了" —— 因为他那台机器的默认输入设备（扬声器/空插孔的线路输入）
     // 本身没有信号，于是**每一次录音都被拦掉**，看起来就是"录音功能坏了"。
-    //
     // 要区分两件事：
-    //   · "采集/落片段链路坏了" —— 那是 bug，必须让人看见（仍然报错）；
-    //   · "设备没信号"        —— 那是**环境问题**，但链路是好的：
-    //     必须**照常落片段**（用户能看到录音确实工作了），同时给出明确警告
-    //     告诉他去哪里修（默认输入设备）。
+    // · "采集/落片段链路坏了" —— 那是 bug，必须让人看见（仍然报错）；
+    // · "设备没信号"        —— 那是**环境问题**，但链路是好的：
+    // 必须**照常落片段**（用户能看到录音确实工作了），同时给出明确警告
+    // 告诉他去哪里修（默认输入设备）。
     // 所以这里改成：**记录警告 + 继续落片段**（不再 return）。
     //==========================================================================
-    // 第 59 轮（用户："疑似录不到声音"）：**算出真实峰值并报出来**。
+    // （用户："疑似录不到声音"）：**算出真实峰值并报出来**。
     // 原来一超过 1e-5 就 break，只能回答"有没有信号"；用户看到片段却听不清时，
     // 真正需要知道的是"电平到底多少 dBFS"。完整扫一遍（消息线程，几十万样本，可接受）。
     float recorded_peak = 0.0f;
@@ -1000,7 +1003,7 @@ int AudioEngine::FinalizeAudioRecording()
                  + (all_silent ? " [all silent, still writing the clip]" : ""));
 
     // ---- 写 WAV（放 %APPDATA%/August/recordings/，与导出/恢复快照同一处）----
-    // 第 149 轮：循环录音时这条采集流里可能含多圈 —— 圈边界由音频线程在采集时
+    // 循环录音时这条采集流里可能含多圈 —— 圈边界由音频线程在采集时
     // 顺手标记（_audio_record_lap_bounds，见 RecordAudioInput）。第一圈照旧写
     // "片段本体"；第 2 圈起各写一份 take WAV，追加进片段的 take 列表。
     // 非循环录音（lap_count == 0）时圈区间 = 整段采集，与旧行为逐字节一致。
@@ -1070,7 +1073,7 @@ int AudioEngine::FinalizeAudioRecording()
         ++valid_laps;
     }
 
-    // 第 160 轮：第 1 圈的片段长度只按第 1 圈的真实秒数算（见上面的注释）。
+    // 第 1 圈的片段长度只按第 1 圈的真实秒数算（见上面的注释）。
     if (raw_lap_count > 0 && region_lengths[0] > 0 && region_lengths[0] < length)
     {
         const double first_lap_seconds = (double) region_lengths[0] / sample_rate;
@@ -1086,13 +1089,13 @@ int AudioEngine::FinalizeAudioRecording()
         return -1;
 
     // ---- 落片段 + 解码上轨（与"导入音频文件"完全同一条链路）----
-    // 第 105 轮：逐个选中的音频轨创建**相同内容**的片段（同一份 WAV）。
+    // 逐个选中的音频轨创建**相同内容**的片段（同一份 WAV）。
     _model.BeginUndoTransaction ("audio recording");
     std::vector<int> audio_targets = _record_audio_target_ids;
     if (audio_targets.empty())
         audio_targets.push_back (target);
     int clip_id = -1;
-    int loop_record_takes = 0;   // 第 149 轮：本次循环录音落下的 take 总数（诊断）
+    int loop_record_takes = 0;   // 本次循环录音落下的 take 总数（诊断）
     for (const int rec_target : audio_targets)
     {
     const int target = rec_target;
@@ -1104,13 +1107,13 @@ int AudioEngine::FinalizeAudioRecording()
     }
     clip_id = new_clip;
 
-    // 第 57 轮：录到全静音也要**如实告诉用户**（但片段已经落了，不算失败）。
+    // 录到全静音也要**如实告诉用户**（但片段已经落了，不算失败）。
     if (all_silent)
         _last_audio_record_warning =
             juce::String (u8"这段录音是**静音**的：设备已打开但没有信号。\n")
             + juce::String (u8"请到系统「声音设置」确认默认**输入**设备是麦克风 / 线路输入"
                             u8"（不是扬声器），并检查它是否被静音或被其它程序占用。");
-    // 第 59 轮（用户："疑似录不到声音"）：**录到了但电平很低**时也要说清楚。
+    // （用户："疑似录不到声音"）：**录到了但电平很低**时也要说清楚。
     // 实测这类录音峰值常在 -25 dBFS 上下，回放听起来"几乎没声音"，
     // 但链路是好的 —— 直接给出电平数字与三条可操作建议，别让用户误判成"录音坏了"。
     else if (peak_db < -40.0f)
@@ -1130,13 +1133,13 @@ int AudioEngine::FinalizeAudioRecording()
     }
 
     //----------------------------------------------------------------------
-    // 第 158 轮（用户："让循环录音符合直觉…第二遍开始每次新建一个轨道，把录音
+    // （用户："让循环录音符合直觉…第二遍开始每次新建一个轨道，把录音
     // 放到那个轨道上，防止片段重叠"）：
-    //   旧实现把第 2..N 圈压成**同一个片段的 take**（全部落在同一个位置，
-    //   画面上只有一格，用户完全看不出哪一圈在哪，切口也互相盖住）。
-    //   现在每圈独立成一条新音频轨：轨道名沿用被录轨 + 「录音 N」，
-    //   片段落在**循环区间起点**，长度按这一圈的样本数与 TempoCurve 换算。
-    //   第 1 圈已经在上面落到选中轨了，所以这里从 lap = 1 开始。
+    // 旧实现把第 2..N 圈压成**同一个片段的 take**（全部落在同一个位置，
+    // 画面上只有一格，用户完全看不出哪一圈在哪，切口也互相盖住）。
+    // 现在每圈独立成一条新音频轨：轨道名沿用被录轨 + 「录音 N」，
+    // 片段落在**循环区间起点**，长度按这一圈的样本数与 TempoCurve 换算。
+    // 第 1 圈已经在上面落到选中轨了，所以这里从 lap = 1 开始。
     //----------------------------------------------------------------------
     for (int lap = 1; lap < valid_laps; ++lap)
     {
@@ -1191,13 +1194,14 @@ int AudioEngine::FinalizeAudioRecording()
     }
 
     _last_recorded_clip_id.store (clip_id, std::memory_order_relaxed);
+    _record_result_serial.fetch_add (1, std::memory_order_relaxed);
     AppLog::Log ("audio record: captured " + juce::String (length) + " samples -> clip "
                  + juce::String (clip_id) + " on track " + juce::String (target)
                  + (loop_record_takes > 0
                         ? " (" + juce::String (loop_record_takes) + " loop takes)"
                         : "")
                  + (DidAudioRecordOverflow() ? " (OVERFLOW: buffer was full)" : ""));
-    }   // 第 105 轮：逐音频目标循环结束
+    }   // 逐音频目标循环结束
 
     // 复位，允许下一次录制。
     _record_is_audio = false;
@@ -1205,7 +1209,7 @@ int AudioEngine::FinalizeAudioRecording()
     _audio_record_started.store (false, std::memory_order_relaxed);
     _audio_record_pos = 0;
     _audio_record_length.store (0, std::memory_order_relaxed);
-    // 第 149 轮：循环录音状态复位 + 诊断计数（非循环录音 = 0，语义不变）。
+    // 循环录音状态复位 + 诊断计数（非循环录音 = 0，语义不变）。
     _audio_record_loop_record.store (false, std::memory_order_relaxed);
     _audio_record_lap_count.store (0, std::memory_order_relaxed);
     _last_loop_record_takes.store (loop_record_takes, std::memory_order_relaxed);
@@ -1213,7 +1217,7 @@ int AudioEngine::FinalizeAudioRecording()
 }
 
 //==============================================================================
-// 第 149 轮：多 take 应用 / 升格（消息线程）。
+// 多 take 应用 / 升格（消息线程）。
 // 两者都是"先解码验证，再改模型"—— 解码失败时不做任何改动，用户可重试。
 //==============================================================================
 juce::String AudioEngine::ApplyClipTake (int clip_id, int take_index)
@@ -1251,7 +1255,7 @@ juce::String AudioEngine::CommitClipTake (int clip_id, int take_index)
 
     // 升格后按 take 的实际时长修正片段长度（与工程加载的解码修正同一换算：
     // 用片段起点所在段的速度，有速度标记时不是常量 BPM）。
-    // 第 171 轮：音频鼓机片段的长度是格子循环长度，不能被源采样时长截短。
+    // 音频鼓机片段的长度是格子循环长度，不能被源采样时长截短。
     const auto clip = _model.GetClip (clip_id);
     if (clip.isValid() && ! _model.IsDrumClip (clip_id))
     {
@@ -1264,12 +1268,12 @@ juce::String AudioEngine::CommitClipTake (int clip_id, int take_index)
     return {};
 }
 
-// 第 35 轮：解析"本次要录到哪一轨"（消息线程）。
+// 解析"本次要录到哪一轨"（消息线程）。
 // 优先当前 MIDI 输入目标（若它已 armed），否则兜底到第一支 armed 的乐器轨 ——
 // 这样"点亮 ● 就能录"，不必先点轨道选中它（点 ● 不会选中轨道）。
 int AudioEngine::GetRecordTargetTrack() const
 {
-    // 第 105 轮：录制目标 = UI 选中的乐器轨（开始录音时注入）；空列表回退旧逻辑。
+    // 录制目标 = UI 选中的乐器轨（开始录音时注入）；空列表回退旧逻辑。
     if (! _record_midi_target_ids.empty())
         return _record_midi_target_ids.front();
     const int target = _midi_input_target_track.load (std::memory_order_relaxed);
@@ -1293,7 +1297,7 @@ void AudioEngine::SetRecordEnabled (bool enabled)
         }
 
         //==========================================================================
-        // 第 54 轮：先决定这次"录什么" —— **armed 的是音频轨就录音频**，否则录 MIDI。
+        // 先决定这次"录什么" —— **armed 的是音频轨就录音频**，否则录 MIDI。
         // 这样 UI 不需要第二个按钮（与主流 DAW 一致：点亮的轨道类型决定录什么）。
         // 音频录制没有"排空"阶段（样本在回调里已经写完），所以直接置 _record_flushed。
         //==========================================================================
@@ -1313,13 +1317,13 @@ void AudioEngine::SetRecordEnabled (bool enabled)
             _audio_record_pos = 0;
 
             //------------------------------------------------------------------
-            // 第 149 轮：循环录音快照（本次录制期间冻结，用户中途改循环区不影响）。
+            // 循环录音快照（本次录制期间冻结，用户中途改循环区不影响）。
             // 与下方 MIDI 采集的循环快照同一来源与优先级（用户循环区 > 常驻循环区）；
             // 这些写入发生在 _audio_record_enabled 置 true（release）之前，
             // 音频线程以 acquire 读它，可见性由同一对内存序保证。
             //------------------------------------------------------------------
             _audio_record_lap_count.store (0, std::memory_order_relaxed);
-            // 第 158 轮（用户："不用选择循环录音，在时间轴搞好循环区间，点击录音
+            // （用户："不用选择循环录音，在时间轴搞好循环区间，点击录音
             // 就是循环录"）：循环录音**不再需要一个独立开关** —— 只要时间轴上有
             // 循环区间（用户循环 / 选区循环任一），录音就按圈切。
             // 旧实现要求 _loop_record_enabled 也开着，菜单里那个开关用户根本
@@ -1349,7 +1353,7 @@ void AudioEngine::SetRecordEnabled (bool enabled)
             }
             else
             {
-                // 非循环录音：单 take，行为与第 54 轮以来完全一致。
+                // 非循环录音：单 take，行为与以来完全一致。
                 _audio_record_loop_record.store (false, std::memory_order_relaxed);
                 _audio_record_loop_start_beat.store (0.0, std::memory_order_relaxed);
                 _audio_record_loop_end_beat.store (0.0, std::memory_order_relaxed);
@@ -1360,7 +1364,7 @@ void AudioEngine::SetRecordEnabled (bool enabled)
             _record_flushed.store (true, std::memory_order_relaxed);
             _audio_record_enabled.store (true, std::memory_order_release);
             AppLog::Log ("record: ARMED FOR AUDIO on track " + juce::String (audio_target));
-            // 第 105 轮：不再与 MIDI 采集互斥 —— 两类目标都选了就边录 MIDI 边录音
+            // 不再与 MIDI 采集互斥 —— 两类目标都选了就边录 MIDI 边录音
             //（音频采样在音频回调、MIDI 事件在输入链路，写的是不同的缓冲）。
             if (_record_midi_target_ids.empty())
                 return;
@@ -1429,15 +1433,13 @@ void AudioEngine::SetRecordEnabled (bool enabled)
 void AudioEngine::StopRecording()
 {
     //==========================================================================
-    // 第 55 轮（用户报告"录音根本无效"——**真因就在这三行**）：
-    //
-    // 第 54 轮的音频录制分支只置位了 `_audio_record_enabled`，**没有**置位
+    // （用户报告"录音根本无效"——**真因就在这三行**）：
+    // 的音频录制分支只置位了 `_audio_record_enabled`，**没有**置位
     // `_record_enabled`（那是 MIDI 采集的门控，两条路互斥）。而这里的守卫只看
     // `_record_enabled` —— 于是"停止录音"在音频分支里**直接 return**：
-    //   · 不写 WAV；· 不 AddAudioClip；· 不调度落片段重试。
+    // · 不写 WAV；· 不 AddAudioClip；· 不调度落片段重试。
     // 用户侧看到的就是"按了录音、唱了半天、一点反应都没有"，日志里只有
     // `ARMED FOR AUDIO`、永远没有 `stop requested` / `captured`（实测如此）。
-    //
     // 修法：守卫 = 两条路**都**关着才算"没在录"。
     //==========================================================================
     if (! _record_enabled.load (std::memory_order_relaxed)
@@ -1452,14 +1454,13 @@ void AudioEngine::StopRecording()
     _audio_record_enabled.store (false, std::memory_order_relaxed);
 
     //==========================================================================
-    // 第 55 轮：音频录制**同步落片段**，不走 120ms 的异步重试。
-    //
+    // 音频录制**同步落片段**，不走 120ms 的异步重试。
     // MIDI 录制必须等音频线程"排空"（还按着的音符要收尾），所以走
     // ScheduleRecordRetry 延迟重试 —— 那个异步环节对它是必需的。
     // 音频录制没有这个需求：样本在回调里早就写完了，停止的这一刻数据就是完整的。
     // 走异步反而有两个坏处：
-    //   · 用户按停止到片段出现之间有 120ms 的"什么都没发生"（正是"没反应"的观感）；
-    //   · 多一个异步环节就多一类 bug（消息循环没跑 / 引擎已析构…）。
+    // · 用户按停止到片段出现之间有 120ms 的"什么都没发生"（正是"没反应"的观感）；
+    // · 多一个异步环节就多一类 bug（消息循环没跑 / 引擎已析构…）。
     // 所以这里直接调 FinalizeAudioRecording()：停止即出结果。
     //==========================================================================
     if (_record_is_audio)
@@ -1468,7 +1469,7 @@ void AudioEngine::StopRecording()
         AppLog::Log ("record: stop requested (audio, " + juce::String (_audio_record_length.load (
                          std::memory_order_acquire)) + " samples captured)");
         FinalizeAudioRecording();
-        // 第 105 轮：MIDI+音频同录时，MIDI 的收尾（排空 + 落片段）也要跑。
+        // MIDI+音频同录时，MIDI 的收尾（排空 + 落片段）也要跑。
         if (midi_was_enabled && ! _record_midi_target_ids.empty())
             ScheduleRecordRetry();
         return;
@@ -1481,7 +1482,7 @@ void AudioEngine::StopRecording()
 
 void AudioEngine::ScheduleRecordRetry()
 {
-    // 音频块约 10ms 一块，120ms 足够排空；没排空就再等一轮。
+    // 音频块约 10ms 一块，120ms 足够排空；没排空就再等一次。
     if (_record_retry_alive == nullptr)
         _record_retry_alive = std::make_shared<std::atomic<bool>> (true);
     const auto alive = _record_retry_alive;
@@ -1505,7 +1506,7 @@ void AudioEngine::RecordRetryTick()
         return;
     }
 
-    // ② 停止后落片段：未排空则再等一轮（排空后 FinalizeRecording 会返回 >= 0）。
+    // ② 停止后落片段：未排空则再等一次（排空后 FinalizeRecording 会返回 >= 0）。
     if (! _record_flushed.load (std::memory_order_acquire))
     {
         ScheduleRecordRetry();
@@ -1517,7 +1518,7 @@ void AudioEngine::RecordRetryTick()
 
 int AudioEngine::FinalizeRecording()
 {
-    // 第 105 轮：音频录制已在 StopRecording 里同步落片段（这条路径只收 MIDI）——
+    // 音频录制已在 StopRecording 里同步落片段（这条路径只收 MIDI）——
     // 旧实现"音频优先早退"会在 MIDI+音频同录时把 MIDI 收尾吞掉。
 
     if (! _record_flushed.load (std::memory_order_acquire))
@@ -1580,15 +1581,14 @@ int AudioEngine::FinalizeRecording()
     };
 
     // 逐音符换算成拍；同时求整个采集内容的拍范围（决定片段起止）。
-    //
-    // 第 161 轮（用户 P0-1："MIDI 循环录音仍各圈合并"）：
+    // （用户 P0-1："MIDI 循环录音仍各圈合并"）：
     // 音频已经"每圈一条新轨"，MIDI 也要一样。
     // 判圈**不能**用"未折返的拍位置"去 floor —— `_record_blocks[].beat_pos` 存的是
     // **回绕后**的播放头，回绕那一块的插值斜率是负的（被下面的兜底改成 BPM 折算），
     // 拿它算圈数会算错。这里改用"回绕发生在哪个采样位置"这个事实来判：
-    //   · 扫一遍块标记，`beat_pos` 变小 = 刚刚回绕，记下该块的 sample_pos；
-    //   · 音符的圈号 = 落在它之前的回绕次数（0 = 第 1 圈）；
-    //   · 圈内位置 = 折返后的拍（sample_to_beat 已经折好）− 循环起点。
+    // · 扫一遍块标记，`beat_pos` 变小 = 刚刚回绕，记下该块的 sample_pos；
+    // · 音符的圈号 = 落在它之前的回绕次数（0 = 第 1 圈）；
+    // · 圈内位置 = 折返后的拍（sample_to_beat 已经折好）− 循环起点。
     // 这样与音频侧"按圈切"用的是同一个物理事实，不依赖 BPM 是否恒定。
     const bool loop_split = _record_loop_active
                             && _record_loop_end > _record_loop_start + 1.0e-6;
@@ -1676,14 +1676,14 @@ int AudioEngine::FinalizeRecording()
     _model.BeginUndoTransaction ("MIDI recording");
 
     //==========================================================================
-    // 第 103 轮 d（用户："pattern 内部轨道也要能录制"）：
+    // d（用户："pattern 内部轨道也要能录制"）：
     // target 可能是 pattern 内的嵌套乐器轨 —— 那种轨道不在主树里，
     // AddMIDIClip(track_id) 会直接返回 -1（录制"看起来没反应"）。
     // 改走 AddMIDIClipToPattern，并把时间换算到 **pattern 片段内部坐标**
     //（pattern 内片段用相对 pattern 起点的拍位，且长度不超过一个循环）。
     //==========================================================================
     //==========================================================================
-    // 第 105 轮（用户："允许多个同类型同时录制，只是录到的东西是相同的而已"）：
+    // （用户："允许多个同类型同时录制，只是录到的东西是相同的而已"）：
     // 逐个目标轨创建**相同内容**的片段（同一份 converted 音符表，逐轨落盘）。
     //==========================================================================
     std::vector<int> midi_targets = _record_midi_target_ids;
@@ -1768,14 +1768,14 @@ int AudioEngine::FinalizeRecording()
         added += write_notes_of_lap (clip_id, 0, clip_length, true);
 
     last_clip = clip_id;
-    }   // 第 105 轮：逐目标落片段循环结束
+    }   // 逐目标落片段循环结束
 
     //==========================================================================
-    // 第 161 轮（用户 P0-1）：第 2 圈起**每圈一条新轨**，与音频录音一致。
-    //   · 新轨 = 源轨的完整复制（节点图/乐器/效果器都在），只是没有片段；
-    //   · 片段落在循环起点、长度 = 一圈；音符按圈内相对拍写入；
-    //   · 名字沿用音频那套「原名 · 录音 N」。
-    // 选中多个目标轨时，每一圈给**每个目标**各复制一条（内容相同，与第 105 轮一致）。
+    // （用户 P0-1）：第 2 圈起**每圈一条新轨**，与音频录音一致。
+    // · 新轨 = 源轨的完整复制（节点图/乐器/效果器都在），只是没有片段；
+    // · 片段落在循环起点、长度 = 一圈；音符按圈内相对拍写入；
+    // · 名字沿用音频那套「原名 · 录音 N」。
+    // 选中多个目标轨时，每一圈给**每个目标**各复制一条（内容相同，与一致）。
     //==========================================================================
     if (loop_split && max_lap >= 1)
     {
@@ -1815,6 +1815,7 @@ int AudioEngine::FinalizeRecording()
     _record_block_count.store (0, std::memory_order_relaxed);
     _record_overflow.store (false, std::memory_order_relaxed);
     _last_recorded_clip_id.store (last_clip, std::memory_order_relaxed);
+    _record_result_serial.fetch_add (1, std::memory_order_relaxed);
 
     AppLog::Log ("record: finalized " + juce::String (added) + " note(s) into "
                  + juce::String ((int) midi_targets.size()) + " clip(s); last clip "
@@ -1824,13 +1825,11 @@ int AudioEngine::FinalizeRecording()
 }
 
 //==============================================================================
-// 第 103 轮 e：MIDI 捕获（消息线程）。
+// e：MIDI 捕获（消息线程）。
 // "即使没有按录音键也在后台持续记录，事后一键把刚才弹的乐句回收成片段"。
-//
 // 与正式录制完全解耦：不读 _record_notes / _record_blocks、不改 _record_enabled、
 // 不动 _record_flushed，所以**正在进行的正式录音不受影响**（代理调研里指出的
 // 单例缓冲互抢问题在这里被彻底绕开）。
-//
 // 线程：音频/MIDI 线程只写环形（见 PushRawMidi）；本函数只在消息线程被调用，
 // 读快照时用 seq 双校验（写侧先置 0、填数据、再 release-store 序号），
 // 因此并发写时也不会拿到半写的槽。
@@ -2030,8 +2029,7 @@ void AudioEngine::RenderMetronome (float* const* output_channel_data, int num_ou
     const int click_total = (int) (kClickSeconds * sample_rate);
 
     // 预备拍期间"+1 拍"只响 click、不推进播放头（由回调那边冻结播放头）。
-    //
-    // 第 28 轮：**预备拍时不能用 block_start_beat** —— 播放头被冻结了，它每块
+    // **预备拍时不能用 block_start_beat** —— 播放头被冻结了，它每块
     // 都是同一个值，拍点永远不会前进，click 只会响第一下。这里改用一个
     // 音频线程私有的虚拟游标，每块自己往前走一块的时值。
     const bool counting_in_now = counting_in || count_in_left > 0;
@@ -2055,7 +2053,7 @@ void AudioEngine::RenderMetronome (float* const* output_channel_data, int num_ou
             _metronome_last_beat += 1.0;
             ++clicks;
             const auto beat_index = (juce::int64) std::llround (_metronome_last_beat);
-            // 第 141 轮：重音按"当前拍号段的小节起点"算，不能直接用
+            // 重音按"当前拍号段的小节起点"算，不能直接用
             // `beat % beats_per_bar` —— 拍号在时间轴中途变了以后，那个取模
             // 会把重音落在错的一拍上（6/8 段里本该每 3 拍重音，却继续每 4 拍）。
             {

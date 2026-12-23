@@ -75,7 +75,7 @@ double AutomationTargetDescriptor::SnapNormalized (double normalized) const
 }
 
 //==============================================================================
-// 解析目标规格为物理值域（第 10 轮规格：数值映射安全适配）。
+// 解析目标规格为物理值域（规格：数值映射安全适配）。
 AutomationTargetDescriptor DescribeAutomationTarget (ProjectModel& model, AudioEngine& engine,
                                                      const juce::String& target)
 {
@@ -88,7 +88,7 @@ AutomationTargetDescriptor DescribeAutomationTarget (ProjectModel& model, AudioE
         return desc;
 
     const juce::String kind = tokens[0];
-    // 第 112 轮：宏目标（曲线值 = 宏的值，单位 %）。
+    // 宏目标（曲线值 = 宏的值，单位 %）。
     if (kind == "macro" && tokens.size() >= 2)
     {
         const int macro_id = tokens[1].getIntValue();
@@ -171,7 +171,7 @@ AutomationTargetDescriptor DescribeAutomationTarget (ProjectModel& model, AudioE
     {
         const MixNodeID node_id = (MixNodeID) tokens[2].getLargeIntValue();
         const int param_index = tokens[3].getIntValue();
-        // 第 12 轮：内置 DSP 节点参数也可绑定自动化（回退到通用节点处理器）。
+        // 内置 DSP 节点参数也可绑定自动化（回退到通用节点处理器）。
         auto* plugin = engine.GetMixEngine().GetPluginProcessor (node_id);
         const bool is_utility = plugin == nullptr;
         if (plugin == nullptr)
@@ -194,7 +194,7 @@ AutomationTargetDescriptor DescribeAutomationTarget (ProjectModel& model, AudioE
             desc.unit = def.unit;
             desc.is_integer = def.step >= 1.0;
             desc.display_name = plugin->getName() + ": " + def.name;
-            // 第 13 轮：显示物理值（旧实现显示归一化百分比，无法与参数滑块对账）。
+            // 显示物理值（旧实现显示归一化百分比，无法与参数滑块对账）。
             desc.format_value = [def] (double normalized)
             {
                 const double v = def.min_value
@@ -269,7 +269,7 @@ AutomationEditorWindow::AutomationEditorWindow (ProjectModel& model, AudioEngine
                             juce::DocumentWindow::allButtons, true),
       _on_closed (std::move (on_closed))
 {
-    setUsingNativeTitleBar (false);   // 第 105 轮：统一深色自绘标题栏
+    setUsingNativeTitleBar (false);   // 统一深色自绘标题栏
     setResizable (true, false);
     setContentOwned (new AutomationEditorComponent (model, engine, track_id, clip_id), true);
     centreWithSize (760, 500);
@@ -304,7 +304,7 @@ AutomationEditorWindow::AutomationEditorComponent::AutomationEditorComponent (
     _curve_button.onClick = [this] { ShowCurveModeMenu(); };
     addAndMakeVisible (_curve_button);
 
-    // 第 17 轮（用户问题 12）：网格细分按钮（此前网格只能靠右键菜单改，
+    // （用户问题 12）：网格细分按钮（此前网格只能靠右键菜单改，
     // 而且 _grid_unit_beats 只在用户手动改过之后才与工程设置同步，
     // 打开窗口时可能用的是旧粒度 → 看起来"没法调整关键点网格"）。
     _grid_button.setTooltip (u8"关键点网格细分");
@@ -326,7 +326,7 @@ AutomationEditorWindow::AutomationEditorComponent::AutomationEditorComponent (
                                 if (result >= kGridIdBase
                                     && result < kGridIdBase + ProjectModel::GetNumGridDivisions())
                                 {
-                                    // 第 105 轮：只改本窗口的档位，不写模型。
+                                    // 只改本窗口的档位，不写模型。
                                     _local_grid_division = (GridDivision) (result - kGridIdBase);
                                     _grid_unit_beats = juce::jmax (
                                         1.0e-4, ProjectModel::GetGridUnitBeatsFor (_local_grid_division));
@@ -339,7 +339,7 @@ AutomationEditorWindow::AutomationEditorComponent::AutomationEditorComponent (
 
     // 横向滚动条（缩放后查看全曲）。
     // juce::ScrollBar 需要 Listener 回调（没有 onScroll std::function）。
-    // 第 166 轮（用户："拖动条视觉效果不统一（大小）"）：厚度与
+    // （用户："拖动条视觉效果不统一（大小）"）：厚度与
     // 包络编辑器 / 包络窗一致（12px，原来是 14 会比其他视图粗一圈），
     // 并给滑块一个最小长度 —— 内容很长时滑块不至于被压成一条线。
     _h_scroll.setAutoHide (false);
@@ -348,7 +348,7 @@ AutomationEditorWindow::AutomationEditorComponent::AutomationEditorComponent (
 
     _target_label.setText (juce::String (u8"目标：（未绑定）"), juce::dontSendNotification);
     august::ui::Theme::BindColour (_target_label, juce::Label::textColourId, august::ui::ThemeSlot::accent);
-    // 第 156 轮：目标行颜色随绑定状态变；换主题时按当前状态重算（只注册一次）。
+    // 目标行颜色随绑定状态变；换主题时按当前状态重算（只注册一次）。
     august::ui::Theme::BindRefresh (*this, [this]
     {
         _target_label.setColour (juce::Label::textColourId,
@@ -357,10 +357,10 @@ AutomationEditorWindow::AutomationEditorComponent::AutomationEditorComponent (
     });
     addAndMakeVisible (_target_label);
 
-    // 网格跟随钢琴窗设置（第 10 轮规格：网格细分跟随 Piano Roll 当前设置）。
-    // 第 17 轮（用户问题 12）：构造时就必须从模型同步（旧代码只设了注释没赋值，
+    // 网格跟随钢琴窗设置（规格：网格细分跟随 Piano Roll 当前设置）。
+    // （用户问题 12）：构造时就必须从模型同步（旧代码只设了注释没赋值，
     // 于是窗口打开后用的是成员默认值，网格与工程设置不一致 = "网格没法调"）。
-    // 第 105 轮：初值取自模型（打开那一刻），之后与本窗口之外的网格彻底解耦。
+    // 初值取自模型（打开那一刻），之后与本窗口之外的网格彻底解耦。
     _local_grid_division = model.GetGridDivision();
     _grid_unit_beats = juce::jmax (1.0e-4, ProjectModel::GetGridUnitBeatsFor (_local_grid_division));
     UpdateGridButtonText();
@@ -376,7 +376,7 @@ AutomationEditorWindow::AutomationEditorComponent::~AutomationEditorComponent()
 
 void AutomationEditorWindow::AutomationEditorComponent::resized()
 {
-    // 第 156 轮：目标行从 kAxisHeight+6 上移到 +2 —— 原来的 +6 与纵轴
+    // 目标行从 kAxisHeight+6 上移到 +2 —— 原来的 +6 与纵轴
     // 上限标签（grid_top-16 = kAxisHeight+6）完全重叠，文字互相压住。
     const int top = kAxisHeight + 2;
     _title_label.setBounds (8, 4, 220, 20);
@@ -388,8 +388,8 @@ void AutomationEditorWindow::AutomationEditorComponent::resized()
     _grid_button.setBounds (468, 4, 130, 20);
     _target_label.setBounds (8, top, getWidth() - 16, 18);
 
-    // 第 17 轮（用户问题 12）：底部横向滚动条。
-    // 第 166 轮：厚度 14 → 12（与包络编辑器同规格），视觉上与其它视图一致。
+    // （用户问题 12）：底部横向滚动条。
+    // 厚度 14 → 12（与包络编辑器同规格），视觉上与其它视图一致。
     constexpr int kScrollHeight = 12;
     _h_scroll.setBounds (0, getHeight() - kScrollHeight, getWidth(), kScrollHeight);
     UpdateScrollBarRange();
@@ -407,7 +407,7 @@ void AutomationEditorWindow::AutomationEditorComponent::RefreshTitle()
                           juce::dontSendNotification);
 
     //==========================================================================
-    // 第 156 轮（用户："自动化明明绑定了还是会显示 unbound"）：
+    // （用户："自动化明明绑定了还是会显示 unbound"）：
     // 根因不在标题（标题绑定后会刷新），而是下面这行 `_target_label` ——
     // 它只在构造函数里被写成常量「目标：（未绑定）」，之后**从来没被更新过**。
     // 于是用户绑好目标、标题也变成了 "Automation: Volume: Bass"，
@@ -449,13 +449,13 @@ void AutomationEditorWindow::AutomationEditorComponent::RefreshContentSizes()
     if (! clip.isValid())
         return;
 
-    // 第 17 轮（用户问题 12）：这里以前是 setSize(...) —— 缩放时把**整个窗口**
+    // （用户问题 12）：这里以前是 setSize(...) —— 缩放时把**整个窗口**
     // 越撑越宽（"缩放会导致 windows 窗口变化"）。现在组件始终铺满窗口，
     // 内容宽度超出时靠底部横向滚动条（_h_scroll）查看。
     UpdateScrollBarRange();
 }
 
-// 第 17 轮（用户问题 12）：按"内容总宽 vs 可见宽"更新横向滚动条范围。
+// （用户问题 12）：按"内容总宽 vs 可见宽"更新横向滚动条范围。
 double AutomationEditorWindow::AutomationEditorComponent::ContentWidth() const
 {
     const auto clip = _model.GetClip (_clip_id);
@@ -480,7 +480,7 @@ void AutomationEditorWindow::AutomationEditorComponent::UpdateScrollBarRange()
 
 double AutomationEditorWindow::AutomationEditorComponent::BeatToX (double beat) const noexcept
 {
-    // 第 17 轮（用户问题 12）：减去横向滚动偏移，缩放后可用滚动条查看全曲。
+    // （用户问题 12）：减去横向滚动偏移，缩放后可用滚动条查看全曲。
     return 8.0 + beat * _pixels_per_beat - _scroll_x;
 }
 
@@ -504,7 +504,7 @@ double AutomationEditorWindow::AutomationEditorComponent::SnapBeatToGrid (double
     return std::round (beat / _grid_unit_beats) * _grid_unit_beats;
 }
 
-// 按当前目标控件类型吸附归一化值（Toggle/整数/浮点；第 10 轮规格）。
+// 按当前目标控件类型吸附归一化值（Toggle/整数/浮点；规格）。
 double AutomationEditorWindow::AutomationEditorComponent::SnapValueForTarget (double normalized) const
 {
     const juce::String target = _model.GetAutomationTarget (_clip_id);
@@ -603,7 +603,7 @@ void AutomationEditorWindow::AutomationEditorComponent::paint (juce::Graphics& g
     const double grid_top = kAxisHeight + 22;
     const double grid_bottom = kAxisHeight + 22 + kGridHeight;
 
-    // 纵轴：物理最高/最低值标签（第 10 轮规格：显示真实数值而非百分比）。
+    // 纵轴：物理最高/最低值标签（规格：显示真实数值而非百分比）。
     if (desc.valid)
     {
         g.setColour (august::ui::Theme::Current().dim_text);
@@ -623,7 +623,7 @@ void AutomationEditorWindow::AutomationEditorComponent::paint (juce::Graphics& g
                     juce::Justification::centredLeft);
     }
 
-    // 背景网格：拍线 + 小节线（第 105 轮：合并成单个 Path 一次描边 —— 密网格
+    // 背景网格：拍线 + 小节线（合并成单个 Path 一次描边 —— 密网格
     // 时几千次 fillRect 会把消息线程拖死；现在只在 (档位/长度/缩放/宽度) 变化
     // 时重建 Path，绘制成本与网格密度无关地低）。
     EnsureGridPaths (clip_length);
@@ -640,7 +640,7 @@ void AutomationEditorWindow::AutomationEditorComponent::paint (juce::Graphics& g
         g.fillRect (0.0f, y, (float) getWidth(), 1.0f);
     }
 
-    // 第 156 轮：旧代码在这里又画了一遍「目标：<串>」，与 _target_label 是
+    // 旧代码在这里又画了一遍「目标：<串>」，与 _target_label 是
     // 同一行的两份文字 —— 绑定后两行叠在一起（截图核对发现）。目标行现在
     // 只由 _target_label 负责（带名字 / 量程 / danger 状态），paint 不再画。
     const juce::String mode_text = _model.GetAutomationCurveMode (_clip_id) == 0 ? "Step"
@@ -649,7 +649,7 @@ void AutomationEditorWindow::AutomationEditorComponent::paint (juce::Graphics& g
     _curve_button.setButtonText (juce::String (u8"曲线：") + mode_text);
 
     // 曲线 + 关键点（曲线按归一化值绘制）。
-    // 第 12 轮：片段长度 = 有效时间——曲线只按片段内关键点求值；
+    // 片段长度 = 有效时间——曲线只按片段内关键点求值；
     // 超出片段长度的关键点淡色显示（不生效，拉短片段后可保留数据）。
     const auto all_points = _model.GetAutomationPoints (_clip_id);
     std::vector<std::pair<double, double>> points;
@@ -658,7 +658,7 @@ void AutomationEditorWindow::AutomationEditorComponent::paint (juce::Graphics& g
         if (point.first <= clip_length)
             points.push_back (point);
     }
-    // 第 158 轮：曲线求值要带每段的张力 → 另取一份带 id / tension 的关键点，
+    // 曲线求值要带每段的张力 → 另取一份带 id / tension 的关键点，
     // 并按片段长度裁掉不生效的点（与 points 同序同判据）。
     std::vector<august::AutomationKey> keys;
     std::vector<int> key_ids;
@@ -674,7 +674,7 @@ void AutomationEditorWindow::AutomationEditorComponent::paint (juce::Graphics& g
     {
         const int curve_mode = _model.GetAutomationCurveMode (_clip_id);
 
-        // 第 17 轮（用户问题 3）：Step 模式必须画成**真正的直角阶梯**。
+        // （用户问题 3）：Step 模式必须画成**真正的直角阶梯**。
         // 旧实现统一按 256 个采样点连线，Step 的相邻采样点之间被连成**斜线**
         // ——画面上就出现了"一丢丢上升的过程"，看起来像线性插值。
         // 求值本身（ProjectModel::EvaluateAutomation，curve_mode==0 → return y0）
@@ -740,14 +740,14 @@ void AutomationEditorWindow::AutomationEditorComponent::paint (juce::Graphics& g
                               : august::ui::Theme::Shade (august::ui::Theme::Current().grid_line, 0.5f));
         g.drawEllipse (px - 4.0f, py - 4.0f, 8.0f, 8.0f, 1.5f);
 
-        // 第 129 轮：选中的点套一圈浅蓝环（整组拖动时一眼看出选中了哪些）。
+        // 选中的点套一圈浅蓝环（整组拖动时一眼看出选中了哪些）。
         if (in_range && IsBeatSelected (entry.first))
         {
             g.setColour (august::ui::Theme::Current().accent.withAlpha (0.55f));
             g.drawEllipse (px - 7.0f, py - 7.0f, 14.0f, 14.0f, 1.5f);
         }
 
-        // 关键点物理值标签（第 10 轮规格：实时显示真实数值）。
+        // 关键点物理值标签（规格：实时显示真实数值）。
         if (desc.valid && in_range)
         {
             g.setColour (august::ui::Theme::Current().dim_text);
@@ -758,7 +758,7 @@ void AutomationEditorWindow::AutomationEditorComponent::paint (juce::Graphics& g
         }
     }
 
-    // 第 158 轮：段内渐变控制点（FL 风格）。每两个相邻关键点之间一个菱形手柄，
+    // 段内渐变控制点（FL 风格）。每两个相邻关键点之间一个菱形手柄，
     // 横坐标 = 段中点，纵坐标 = 当前张力下的曲线中点值。上下拖动它把这一段掰弯，
     // 两个端点的值完全不动（张力存在段起点关键点上）。
     {
@@ -800,7 +800,7 @@ void AutomationEditorWindow::AutomationEditorComponent::paint (juce::Graphics& g
         }
     }
 
-    // 第 129 轮：框选矩形
+    // 框选矩形
     if (_marquee)
     {
         const auto r = juce::Rectangle<float> (_marquee_a, _marquee_b);
@@ -817,12 +817,12 @@ void AutomationEditorWindow::AutomationEditorComponent::mouseDown (const juce::M
         return;
 
     const int hit = HitTestPoint (event.position);
-    // 第 158 轮：段中点渐变控制点。优先级低于关键点（重合时先动点），
+    // 段中点渐变控制点。优先级低于关键点（重合时先动点），
     // 高于"在空白处新建点"。
     const int tension_hit = (hit > 0) ? -1 : HitTestTensionHandle (event.position);
     const bool ctrl = event.mods.isCtrlDown() || event.mods.isCommandDown();
 
-    // 第 129 轮：Ctrl 的多选手势（异或框选 / 异或点选）。
+    // Ctrl 的多选手势（异或框选 / 异或点选）。
     if (ctrl)
     {
         if (hit <= 0)
@@ -862,7 +862,7 @@ void AutomationEditorWindow::AutomationEditorComponent::mouseDown (const juce::M
     }
     else if (tension_hit > 0)
     {
-        // 第 158 轮：拖段中点的渐变控制点。记下这一段的两个端点值，
+        // 拖段中点的渐变控制点。记下这一段的两个端点值，
         // 纵向拖动时换算成 t_mid 再反解张力（端点值一个都不动）。
         const auto infos = _model.GetAutomationKeyInfos (_clip_id);
         for (size_t i = 0; i + 1 < infos.size(); ++i)
@@ -878,7 +878,7 @@ void AutomationEditorWindow::AutomationEditorComponent::mouseDown (const juce::M
     }
     else if (event.mods.isRightButtonDown() || event.mods.isAltDown())
     {
-        // 第 158 轮：右键点段中点手柄 = 这一段张力归零（恢复直线），
+        // 右键点段中点手柄 = 这一段张力归零（恢复直线），
         // 不进扫掠擦除（否则会顺手把端点附近的点删掉，手感很糟）。
         if (tension_hit > 0)
         {
@@ -888,7 +888,7 @@ void AutomationEditorWindow::AutomationEditorComponent::mouseDown (const juce::M
             repaint();
             return;
         }
-        // 第 17 轮（用户问题 2）：右键按下 = 进入**扫掠橡皮擦**。
+        // （用户问题 2）：右键按下 = 进入**扫掠橡皮擦**。
         // 旧实现只在按下那一刻删一次（命中点或该拍线），按下后拖动毫无反应，
         // 用户期望的是"按下右键后扫过的所有关键点都被删除"。
         // 现在：按下即删命中点/当前拍线，并进入 kEraseSweep；拖动时沿路径
@@ -904,14 +904,14 @@ void AutomationEditorWindow::AutomationEditorComponent::mouseDown (const juce::M
     else
     {
         // 创建新关键点（随鼠标移动预览值，松开固定；
-        // 第 10 轮规格：拖拽经过的节拍线逐格生成关键点）。
+        // 规格：拖拽经过的节拍线逐格生成关键点）。
         _drag_mode = DragMode::kCreate;
         const double beat = SnapBeatToGrid (XToBeat (event.x));
         const double value = SnapValueForTarget (YToValue (event.y));
         _drag_point_id = _model.AddAutomationPoint (_clip_id, beat, value);
         _model.SetAutomationPoint (_clip_id, _drag_point_id, beat, value);
         _last_created_beat = beat;
-        // 第 18 轮：记住上一个落点的值，供路径插值用。
+        // 记住上一个落点的值，供路径插值用。
         _last_created_value = value;
     }
 }
@@ -923,7 +923,7 @@ void AutomationEditorWindow::AutomationEditorComponent::mouseDrag (const juce::M
     if (event.y < kAxisHeight + 22)
         return;
 
-    // 第 129 轮：框选只更新矩形，松开时才异或结算。
+    // 框选只更新矩形，松开时才异或结算。
     if (_marquee)
     {
         _marquee_b = event.position;
@@ -934,7 +934,7 @@ void AutomationEditorWindow::AutomationEditorComponent::mouseDrag (const juce::M
     const double beat = juce::jmax (0.0, SnapBeatToGrid (XToBeat (event.x)));
     const double value = SnapValueForTarget (YToValue (event.y));
 
-    // 第 158 轮：拖段中点手柄 → 只改张力。这里**不做**值吸附（张力是连续的），
+    // 拖段中点手柄 → 只改张力。这里**不做**值吸附（张力是连续的），
     // 否则拉到一半会一格一格跳。
     if (_drag_mode == DragMode::kTension)
     {
@@ -945,7 +945,7 @@ void AutomationEditorWindow::AutomationEditorComponent::mouseDrag (const juce::M
         return;
     }
 
-    // 第 129 轮：整组移动（先删当前这批，再按位移写回去）。
+    // 整组移动（先删当前这批，再按位移写回去）。
     if (_drag_mode == DragMode::kMove && ! _move_original.empty()
         && _selected_beats.size() > 1)
     {
@@ -978,7 +978,7 @@ void AutomationEditorWindow::AutomationEditorComponent::mouseDrag (const juce::M
 
     if (_drag_mode == DragMode::kCreate)
     {
-        // 第 18 轮（用户要求：把"沿路径逐格补点"用在画曲线上）：
+        // （用户要求：把"沿路径逐格补点"用在画曲线上）：
         // 旧实现只在**事件落点**生成一个关键点，鼠标移动是离散事件，
         // 快速拖动会整段跳过中间的拍线 → 画出来的曲线是断续的点。
         // 现在用共享的 PathFill::Walk 在"上一次落点 → 本次落点"之间逐格补点，
@@ -1017,7 +1017,7 @@ void AutomationEditorWindow::AutomationEditorComponent::mouseDrag (const juce::M
     }
     else if (_drag_mode == DragMode::kEraseSweep)
     {
-        // 第 17 轮（用户问题 2）：扫掠删除。鼠标移动是离散事件，快速拖动会
+        // （用户问题 2）：扫掠删除。鼠标移动是离散事件，快速拖动会
         // 跳过中间的拍线，因此在上次拍与本次拍之间**逐格**补删，
         // 保证"扫过的所有关键点"真的都被删掉（而不是漏掉中间的）。
         const double grid = juce::jmax (1.0e-6, juce::jmax (1.0e-4, ProjectModel::GetGridUnitBeatsFor (_local_grid_division)));
@@ -1042,7 +1042,7 @@ void AutomationEditorWindow::AutomationEditorComponent::mouseDrag (const juce::M
 
 void AutomationEditorWindow::AutomationEditorComponent::mouseUp (const juce::MouseEvent& event)
 {
-    // 第 129 轮：框选结束 = 异或（框到的在选区里的移出，不在的加入）。
+    // 框选结束 = 异或（框到的在选区里的移出，不在的加入）。
     if (_marquee)
     {
         _marquee = false;
@@ -1185,13 +1185,12 @@ void AutomationEditorWindow::AutomationEditorComponent::mouseWheelMove (
     const juce::MouseEvent& event, const juce::MouseWheelDetails& wheel)
 {
     //==========================================================================
-    // 第 166 轮（用户："自动化现在无法用滚轮滚动视口"）。
-    //
+    // （用户："自动化现在无法用滚轮滚动视口"）。
     // 旧实现把滚轮**全部**吃成"改缩放"（纵向增量直接加到每拍像素上），
     // 于是滚轮既不能滚视口、又会让整条曲线在脚下变宽变窄 —— 想找后面几小节
     // 只能去拖底部那根细滚动条。现在的分工与时间线/钢琴窗一致：
-    //   滚轮 / Shift+滚轮 / 触控板横向 → 横向滚动视口（Shift 是 3 倍快滚）
-    //   Ctrl+滚轮                      → 以鼠标所在拍为锚点缩放（那个拍不动）
+    // 滚轮 / Shift+滚轮 / 触控板横向 → 横向滚动视口（Shift 是 3 倍快滚）
+    // Ctrl+滚轮                      → 以鼠标所在拍为锚点缩放（那个拍不动）
     //==========================================================================
     const double content = ContentWidth();
     const double visible = juce::jmax (1.0, (double) getWidth());
@@ -1233,7 +1232,7 @@ void AutomationEditorWindow::AutomationEditorComponent::mouseWheelMove (
 
 void AutomationEditorWindow::AutomationEditorComponent::ShowCurveModeMenu()
 {
-    // 第 10 轮规格：提供两种插值算法（Step / Linear）；
+    // 规格：提供两种插值算法（Step / Linear）；
     // Spline（模式 2）保留在模型/求值中兼容旧工程，不再出现在菜单。
     juce::PopupMenu menu;
     menu.addItem (1, juce::String (u8"阶梯（保持到下一个点）"), true,
@@ -1251,7 +1250,7 @@ void AutomationEditorWindow::AutomationEditorComponent::ShowCurveModeMenu()
 }
 
 //==============================================================================
-// 第 105 轮：网格线 Path 缓存（见成员声明处的说明）。
+// 网格线 Path 缓存（见成员声明处的说明）。
 //==============================================================================
 void AutomationEditorWindow::AutomationEditorComponent::EnsureGridPaths (double clip_length)
 {
@@ -1301,7 +1300,7 @@ void AutomationEditorWindow::AutomationEditorComponent::scrollBarMoved (juce::Sc
     if (scroll_bar != &_h_scroll)
         return;
     _scroll_x = juce::jmax (0.0, new_range_start);
-    // 第 166 轮：网格 Path 的 x 含滚动偏移（缓存键里已加 _scroll_x），
+    // 网格 Path 的 x 含滚动偏移（缓存键里已加 _scroll_x），
     // 这里直接重绘即可让它跟上拖动。
     repaint();
 }
@@ -1310,13 +1309,12 @@ void AutomationEditorWindow::AutomationEditorComponent::valueTreePropertyChanged
     juce::ValueTree& tree, const juce::Identifier& property)
 {
     ignoreUnused (tree);
-    // 第 105 轮：模型 gridDivision 变化不再同步进来 —— 自动化窗口网格
+    // 模型 gridDivision 变化不再同步进来 —— 自动化窗口网格
     // 与主界面/钢琴窗互不影响（用户要求）。
-    //
-    // 第 156 轮：目标串在别处被改（时间线上右键绑最近控件、AI/MCP 写、
+    // 目标串在别处被改（时间线上右键绑最近控件、AI/MCP 写、
     // 撤销/重做）时，本窗口的标题与目标行必须跟着变，否则用户看到的是旧值。
     // ★ 属性名直接写字面量：kPropAutomationTarget 在 ProjectModelInternal.h 里，
-    //   本文件不包含那个内部头（UI 只依赖 ProjectModel.h 的公开接口）。
+    // 本文件不包含那个内部头（UI 只依赖 ProjectModel.h 的公开接口）。
     if (property == juce::Identifier ("target"))
         RefreshTitle();
     repaint();
@@ -1326,7 +1324,7 @@ void AutomationEditorWindow::AutomationEditorComponent::ShowBindTargetMenu()
 {
     juce::PopupMenu menu;
 
-    // 最近操作控件（第 10 轮规格：列出最近 3 个操作过的控件快速绑定）。
+    // 最近操作控件（规格：列出最近 3 个操作过的控件快速绑定）。
     const auto& recent = RecentAutomationTargets::Get();
     if (! recent.empty())
     {
@@ -1338,16 +1336,16 @@ void AutomationEditorWindow::AutomationEditorComponent::ShowBindTargetMenu()
     }
 
     menu.addItem (10, juce::String (u8"速度（BPM）"));
-    // 第 155 轮（用户："Auto 不应该能改拍号"）：拍号从可自动化目标里**撤掉**。
+    // （用户："Auto 不应该能改拍号"）：拍号从可自动化目标里**撤掉**。
     // 拍号是网格/小节线的基准，播放中每块变一次会让时间线、标尺、吸附、片段换算
-    // 全部跟着跳（撤销栈里还会混进实时写入）。BPM 可以自动化（第 150 轮定稿：
+    // 全部跟着跳（撤销栈里还会混进实时写入）。BPM 可以自动化（定稿：
     // BPM 只由自动化决定），拍号只能由拍号标记改。
     // ★ 菜单里不再列这两项（灰条也去掉，免得看起来像"能用但坏了"）；
-    //   旧工程里已存在的 timesig 曲线照常加载、回调分支保留，只是不再驱动拍号。
-    // 第 123 轮：按轨道列出全部插件参数收进「全部参数」，第一层不再铺开。
+    // 旧工程里已存在的 timesig 曲线照常加载、回调分支保留，只是不再驱动拍号。
+    // 按轨道列出全部插件参数收进「全部参数」，第一层不再铺开。
     auto all_params_menu = std::make_shared<juce::PopupMenu>();
 
-    // 第 112 轮：把自动化曲线绑到宏（曲线值就是宏的百分比）。
+    // 把自动化曲线绑到宏（曲线值就是宏的百分比）。
     // id 从 2000 起：插件参数 id 从 200 累加，参数多的工程可能到几百，
     // 用大段避免撞号（回调里先判 >=2000，不会掉进插件分支）。
     {
@@ -1363,7 +1361,7 @@ void AutomationEditorWindow::AutomationEditorComponent::ShowBindTargetMenu()
         }
     }
 
-    // 轨道推子（主树 + pattern 内嵌套轨道；第 10 轮规格一致）。
+    // 轨道推子（主树 + pattern 内嵌套轨道；规格一致）。
     std::vector<std::pair<int, juce::String>> fader_tracks;
     const auto add_fader_track = [&] (const juce::ValueTree& track)
     {
@@ -1407,7 +1405,7 @@ void AutomationEditorWindow::AutomationEditorComponent::ShowBindTargetMenu()
     }
 
     // 插件参数 + 内置 DSP 节点参数（主树 + 嵌套轨道节点图内全部节点；
-    // id 从 200 起，与推子区不冲突）。第 13 轮：内置节点参数也可绑定自动化。
+    // id 从 200 起，与推子区不冲突）。内置节点参数也可绑定自动化。
     int plugin_track_offset = 200;
     const auto add_plugin_params = [&] (int track_id, const juce::String& track_name,
                                         juce::PopupMenu& out_menu, int& out_base)
@@ -1505,7 +1503,7 @@ void AutomationEditorWindow::AutomationEditorComponent::ShowBindTargetMenu()
         }
     }
 
-    // 第 123 轮（用户："不要让我能控制网格毫无意义"）：网格档位不属于"绑定目标"，
+    // （用户："不要让我能控制网格毫无意义"）：网格档位不属于"绑定目标"，
     // 从绑定菜单里移除（窗口里本来就有独立的网格选择器）。
     menu.addSeparator();
     menu.addSubMenu ("Plugins", *all_params_menu);
@@ -1618,7 +1616,7 @@ void AutomationEditorWindow::AutomationEditorComponent::ShowBindTargetMenu()
                                 repaint();
                             };
 
-                            // 第 112 轮：宏 id 段（2000+）先判，绝不会被
+                            // 宏 id 段（2000+）先判，绝不会被
                             // "插件 200+n"或"网格 300+n"这些累加段吃掉。
                             if (result >= 2000)
                             {
@@ -1638,7 +1636,7 @@ void AutomationEditorWindow::AutomationEditorComponent::ShowBindTargetMenu()
                             }
                             else if (result == 10)
                                 bind ("bpm", "BPM (tempo)");
-                            // 第 155 轮：11 / 12 已停用（拍号不再可自动化），
+                            // 11 / 12 已停用（拍号不再可自动化），
                             // 回调保留分支只为兼容旧工程里已存在的 timesig 曲线。
                             else if (result == 11)
                                 bind ("timesig:num", "Time Signature (numerator)");
@@ -1666,7 +1664,7 @@ void AutomationEditorWindow::AutomationEditorComponent::ShowBindTargetMenu()
                             else if (result >= 300
                                      && result < 300 + ProjectModel::GetNumGridDivisions())
                             {
-                                // 第 105 轮：只改本窗口档位，不写模型。
+                                // 只改本窗口档位，不写模型。
                                 _local_grid_division = (GridDivision) (result - 300);
                                 _grid_unit_beats = juce::jmax (
                                     1.0e-4, ProjectModel::GetGridUnitBeatsFor (_local_grid_division));

@@ -7,20 +7,18 @@
 namespace august {
 
 //==============================================================================
-// 第 39 轮（用户要求）：**电脑字母键盘当钢琴键盘**。
-//
+// （用户要求）：**电脑字母键盘当钢琴键盘**。
 // 键位（用户给定的完整方案）：
-//   · 中排白键：A S D F G H J K L ; '  → C4 D4 E4 F4 G4 A4 B4 C5 D5 E5 F5（MIDI 60..77）
-//   · 上排黑键：W E T Y U O P [ ]      → C#4 D#4 F#4 G#4 A#4 C#5 D#5 F#5 G#5
-//   · 下排低八度：Z X C V B N M        → C3 D3 E3 F3 G3 A3 B3（MIDI 48..59）
-//   · F1 降八度 / F2 升八度（切换八度前先把当前按下的音全部 NoteOff）
-//   · Shift + 音符键 = 力度 127（重音），普通按键 = 100
-//   · 回车 = 延音踏板（CC64：按下 127 / 松开 0）（第 46 轮由空格改成回车，
-//     空格归还给播放/停止）
-//   · 上/下箭头 = 调制轮（CC1）；左/右箭头 = 弯音（中心 0x2000，松开回中）
-//   · 所有音符默认走 MIDI 通道 1；同一个键按住不放不重复 NoteOn；
-//     音符编号超出 0..127 就不发（换八度换到边界时按键无效而不是发怪消息）。
-//
+// · 中排白键：A S D F G H J K L ; '  → C4 D4 E4 F4 G4 A4 B4 C5 D5 E5 F5（MIDI 60..77）
+// · 上排黑键：W E T Y U O P [ ]      → C#4 D#4 F#4 G#4 A#4 C#5 D#5 F#5 G#5
+// · 下排低八度：Z X C V B N M        → C3 D3 E3 F3 G3 A3 B3（MIDI 48..59）
+// · F1 降八度 / F2 升八度（切换八度前先把当前按下的音全部 NoteOff）
+// · Shift + 音符键 = 力度 127（重音），普通按键 = 100
+// · 回车 = 延音踏板（CC64：按下 127 / 松开 0）（由空格改成回车，
+// 空格归还给播放/停止）
+// · 上/下箭头 = 调制轮（CC1）；左/右箭头 = 弯音（中心 0x2000，松开回中）
+// · 所有音符默认走 MIDI 通道 1；同一个键按住不放不重复 NoteOn；
+// 音符编号超出 0..127 就不发（换八度换到边界时按键无效而不是发怪消息）。
 // 本类只做「键盘按键 ↔ MIDI 消息」的**纯逻辑**（不碰 UI、不碰音频线程），
 // 便于单元测试；UI 侧（MainComponent）定时轮询物理按键状态后把按键喂进来。
 //==============================================================================
@@ -55,8 +53,8 @@ public:
     bool KeyDown (int key_code, bool shift_down, juce::MidiBuffer& out);
     bool KeyUp (int key_code, juce::MidiBuffer& out);
     bool OctaveKeyDown (int key_code, juce::MidiBuffer& out);   // F1 / F2
-    bool SustainKeyDown (juce::MidiBuffer& out);                // 回车按下（第 46 轮）
-    bool SustainKeyUp (juce::MidiBuffer& out);                  // 回车松开（第 46 轮）
+    bool SustainKeyDown (juce::MidiBuffer& out);                // 回车按下
+    bool SustainKeyUp (juce::MidiBuffer& out);                  // 回车松开
     bool PitchBendKeyDown (int key_code, juce::MidiBuffer& out); // ← / →
     bool PitchBendKeyUp (juce::MidiBuffer& out);                 // 松开回中
     bool ModWheelKeyDown (int key_code, juce::MidiBuffer& out);  // ↑ / ↓

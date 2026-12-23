@@ -7,14 +7,14 @@
 #include "Audio/AudioEngine.h"
 #include "MidiImport.h"
 #include "AutomationEditorWindow.h"
-// 第 22 轮：拖放文件的类型判据（与文件管理器共用同一份）。
+// 拖放文件的类型判据（与文件管理器共用同一份）。
 #include "DroppedFileKinds.h"
 #include <algorithm>
 
 namespace august {
 
 //==============================================================================
-// 第 108 轮（用户："对于各种主题颜色要能正确适配"）：
+// （用户："对于各种主题颜色要能正确适配"）：
 // 这些原来是文件级 `const juce::Colour`（进程启动时定死），选亮色主题时
 // 主界面就会"半黑半白"。改成函数：每次 paint 现取主题槽位。
 //==============================================================================
@@ -66,10 +66,10 @@ juce::Colour kLoopRegionColour()
 
 juce::Colour kLoopMarkerColour()
 {
-    // 第 163 轮（用户："循环标记部分有问题"）：
+    // （用户："循环标记部分有问题"）：
     // 旧实现用 accent —— 和循环区底色（accent 16%）是同一个色相，三角旗画在
     // 被填满的那一段上就等于隐形。改用 warning（橙），与蓝色循环区、白色播放头
-    // 都能一眼分开（与第 142 轮结构标记改用橙的理由相同）。
+    // 都能一眼分开（与结构标记改用橙的理由相同）。
     return august::ui::Theme::Current().warning;
 }
 
@@ -88,7 +88,7 @@ juce::Colour kSelectionBorderColour()
     return august::ui::Theme::Current().selection;
 }
 
-// 第 147 轮：标记识别色板（数据识别色，红橙黄绿蓝紫，与钢琴窗自动化 lane 的
+// 标记识别色板（数据识别色，红橙黄绿蓝紫，与钢琴窗自动化 lane 的
 // kAutoLaneColours 同一套思路）。不用主题 accent —— 那是"选中/播放"语义。
 const juce::Colour kMarkerColours[] = {
     // theme-ok: 标记的多色识别板（数据色，区分不同段落标记）
@@ -97,7 +97,7 @@ const juce::Colour kMarkerColours[] = {
 };
 constexpr int kNumMarkerColours = 6;
 
-// 第 147 轮：用户循环选区在编辑区上的高亮（比标尺循环底色更淡，只做"环境提示"）。
+// 用户循环选区在编辑区上的高亮（比标尺循环底色更淡，只做"环境提示"）。
 juce::Colour kUserLoopRegionColour()
 {
     return august::ui::Theme::Current().accent.withAlpha (0.10f);
@@ -115,7 +115,7 @@ namespace {
 
 
 
-// 循环区间（第 19 轮，用户问题 9）：标尺上的循环头/尾标记与区间底色。
+// 循环区间（，用户问题 9）：标尺上的循环头/尾标记与区间底色。
 
 
 
@@ -137,12 +137,12 @@ const juce::Identifier kNodeClips { "Clips" };
 const juce::Identifier kNodeNotes { "Notes" };
 const juce::Identifier kTypeClip { "Clip" };
 const juce::Identifier kPropGridDivision { "gridDivision" };
-// 第 115 轮：主界面鼓机格子。
+// 主界面鼓机格子。
 const juce::Identifier kPropTrackDrumMode { "drumMode" };
 const juce::Identifier kPropClipDrumLocal { "drumClip" };
 const juce::Identifier kPropNoteOneShot { "oneShot" };
 
-// 第 125 轮：找该乐器轨的鼓机片段。优先显式 drumClip 标记；
+// 找该乐器轨的鼓机片段。优先显式 drumClip 标记；
 // 旧工程没有标记时，退回"轨道 drumMode + 第一条含 Notes 的片段"。
 int FindDrumClipId (const juce::ValueTree& track)
 {
@@ -163,12 +163,12 @@ int FindDrumClipId (const juce::ValueTree& track)
 // 该轨是否处于鼓机模式（= 找得到鼓机片段）。
 bool IsDrumModeTrack (const juce::ValueTree& track)
 {
-    // 第 125 轮：音频片段也能转成鼓机片段，所以不再限定轨道类型 ——
+    // 音频片段也能转成鼓机片段，所以不再限定轨道类型 ——
     // 只要这一轨有带 drumClip 标记的片段就显示格子。
     return track.isValid() && FindDrumClipId (track) > 0;
 }
 
-// 第 115 轮：鼓机音符是 one-shot（一次触发 = 完整采样），引擎不按固定时值发 NoteOff。
+// 鼓机音符是 one-shot（一次触发 = 完整采样），引擎不按固定时值发 NoteOff。
 struct DrumCell
 {
     int note_id = -1;
@@ -186,7 +186,7 @@ std::map<int, DrumCell> CollectDrumCells (const juce::ValueTree& clip, int pitch
         return out;
     for (const auto& note : notes)
     {
-        // 第 126 轮（用户："midi 鼓机的音符要可以自己输入"）：
+        // （用户："midi 鼓机的音符要可以自己输入"）：
         // 鼓机片段里**每个音符就是一格**，不再要求音高等于"当前鼓机音高" ——
         // 否则改过鼓机键、或片段来自别的工程时，音符明明在片段里却一个格子都不显示。
         juce::ignoreUnused (pitch);
@@ -206,9 +206,9 @@ std::map<int, DrumCell> CollectDrumCells (const juce::ValueTree& clip, int pitch
 TimelineComponent::TimelineComponent(ProjectModel& model, AudioEngine& engine)
     : _model (model), _engine (engine), _ruler (*this), _edit_area (*this)
 {
-    // 第 83 轮（用户 1："直接删掉 grid"）：删掉右上角那个点不动的裸标签 "Grid:"。
+    // （用户 1："直接删掉 grid"）：删掉右上角那个点不动的裸标签 "Grid:"。
     // 只保留真正能选网格的下拉框 —— 之前两个东西并排、文案还是英文，用户会去点那个字。
-    // 第 15 轮（用户问题 1）：网格名称改为音值 + 拍数，由模型统一提供。
+    // （用户问题 1）：网格名称改为音值 + 拍数，由模型统一提供。
     for (int i = 0; i < ProjectModel::GetNumGridDivisions(); ++i)
         if (ProjectModel::IsGridDivisionVisible ((GridDivision) i))
             _grid_combo.addItem (ProjectModel::GetGridDivisionName ((GridDivision) i), i + 1);
@@ -220,7 +220,7 @@ TimelineComponent::TimelineComponent(ProjectModel& model, AudioEngine& engine)
     addAndMakeVisible (_grid_combo);
 
     //--------------------------------------------------------------------------
-    // 第 141 轮（用户："让 BPM 和拍号的更改用在时间轴上标记的方法"）：
+    // （用户："让 BPM 和拍号的更改用在时间轴上标记的方法"）：
     // 入口必须是**看得见**的按钮 —— 只在右键菜单里藏着的功能等于没有。
     //--------------------------------------------------------------------------
     _tempo_marker_button.setTooltip (juce::String (u8"在播放头位置放一个速度/拍号标记"
@@ -234,7 +234,7 @@ TimelineComponent::TimelineComponent(ProjectModel& model, AudioEngine& engine)
     _viewport.setViewedComponent (&_edit_area, false);
     _viewport.setScrollBarsShown (true, true);
 
-    // 第 162 轮（用户 #26）：右下角全局概览条，默认隐藏（按 ~ 才出现）。
+    // （用户 #26）：右下角全局概览条，默认隐藏（按 ~ 才出现）。
     _minimap = std::make_unique<TimelineMinimap> (*this);
     addAndMakeVisible (*_minimap);
     _minimap->setVisible (false);
@@ -243,7 +243,7 @@ TimelineComponent::TimelineComponent(ProjectModel& model, AudioEngine& engine)
     _viewport.OnHorizontalScroll = [this] (double x)
     {
         _horizontal_scroll_x = (int) x;
-        // 第 147 轮：重命名弹层贴着标记旗画，滚动会错位 —— 先提交收掉。
+        // 重命名弹层贴着标记旗画，滚动会错位 —— 先提交收掉。
         _ruler.CloseRenameEditor (true);
         _ruler.repaint();
     };
@@ -266,9 +266,9 @@ void TimelineComponent::resized()
     auto area = getLocalBounds();
 
     auto toolbar = area.removeFromTop (kToolbarHeight);
-    // 第 83 轮：裸 "Grid:" 标签已删，网格下拉独占右侧（原来是「标签+下拉」并排）。
+    // 裸 "Grid:" 标签已删，网格下拉独占右侧（原来是「标签+下拉」并排）。
     _grid_combo.setBounds (toolbar.removeFromRight (150).reduced (2, 4));
-    // 第 141 轮：速度/拍号标记按钮放左侧（工具栏左边原本是空的）。
+    // 速度/拍号标记按钮放左侧（工具栏左边原本是空的）。
     _tempo_marker_button.setBounds (toolbar.removeFromLeft (128).reduced (2, 3));
 
     _ruler.setBounds (area.removeFromTop (kRulerHeight));
@@ -276,14 +276,14 @@ void TimelineComponent::resized()
 
     UpdateEditAreaSize();
 
-    // 第 162 轮：minimap 固定贴在时间轴右下角，扁长条（宽高比 ≈ 5:1 以上）。
+    // minimap 固定贴在时间轴右下角，扁长条（宽高比 ≈ 5:1 以上）。
     if (_minimap != nullptr)
     {
         constexpr int kMinimapHeight = 64;
         constexpr int kMinimapMargin = 10;
         const int w = juce::jlimit (240, 720, (int) (getWidth() * 0.42));
         const int h = juce::jmin (kMinimapHeight, juce::jmax (24, getHeight() - kMinimapMargin * 2));
-        // 第 163 轮：再让开底部水平滚动条（约 14px），否则概览条被压在滚动条下面，
+        // 再让开底部水平滚动条（约 14px），否则概览条被压在滚动条下面，
         // 截图里只剩一条缝 —— 用户看到的就是"概览条没出来 / 被裁掉了"。
         constexpr int kScrollbarInset = 16;
         _minimap->setBounds (getWidth() - w - kMinimapMargin,
@@ -302,7 +302,7 @@ void TimelineComponent::ScrollToBeat (double beat)
 
 void TimelineComponent::UpdateEditAreaSize()
 {
-    // 第 19 轮：lane 列表是布局/绘制/命中的共同来源，任何尺寸或模型变化都先重建它。
+    // lane 列表是布局/绘制/命中的共同来源，任何尺寸或模型变化都先重建它。
     RefreshLanes();
 
     // 时间线无限延伸（Bug：主编辑区止于 128 拍/bar 33）：
@@ -334,20 +334,20 @@ void TimelineComponent::UpdateEditAreaSize()
 
 void TimelineComponent::timerCallback()
 {
-    // 第 103 轮 c（用户第 7 项：界面轻微卡顿/掉帧）：窗口不可见时不做任何刷新
+    // c（用户第 7 项：界面轻微卡顿/掉帧）：窗口不可见时不做任何刷新
     // （标签页切走/最小化时 30Hz 的白工全部省掉；重新可见时下一 tick 自然追上）。
     // ★ 判据是「有 peer 且不可见」——离屏探针/嵌入式（没有 peer）必须照常跑，
-    //   否则 isShowing() 恒为 false，所有 timer 逻辑都被跳过（第 103 轮 c 踩过）。
+    // 否则 isShowing() 恒为 false，所有 timer 逻辑都被跳过（ c 踩过）。
     if (getPeer() != nullptr && ! isShowing())
         return;
 
     const bool playing = _model.IsPlaying();
     //==========================================================================
-    // 第 100 轮（用户"暂停/离开后拖尾缓缓消失"）：
-    //   · 播放中照常每帧重绘；
-    //   · 从播放转暂停的那一刻起记 _fx_stop_ms，之后 1.4s 内继续重绘，
-    //     让片段拖影按 exp(-t/700ms) 缓缓淡出（而不是停在最后一帧或瞬间消失）；
-    //   · 重新播放时清零暂停时刻。
+    // （用户"暂停/离开后拖尾缓缓消失"）：
+    // · 播放中照常每帧重绘；
+    // · 从播放转暂停的那一刻起记 _fx_stop_ms，之后 1.4s 内继续重绘，
+    // 让片段拖影按 exp(-t/700ms) 缓缓淡出（而不是停在最后一帧或瞬间消失）；
+    // · 重新播放时清零暂停时刻。
     //==========================================================================
     if (playing)
     {
@@ -368,7 +368,7 @@ void TimelineComponent::timerCallback()
 
 double TimelineComponent::SnapBeatToGrid (double beat) const
 {
-    // 第 15 轮（用户问题 1）：向下取整而不是四舍五入——四舍五入会把点击位置
+    // （用户问题 1）：向下取整而不是四舍五入——四舍五入会把点击位置
     // 之前的网格点当成落点，新建/移动片段与音符的起点会被"往前放"。
     const double unit = _model.GetGridUnitBeats();
     if (unit <= 0.0)
@@ -389,7 +389,7 @@ void TimelineComponent::SeekPlayheadFromRuler (double x_pixel)
 //==============================================================================
 void TimelineComponent::RefreshLanes()
 {
-    // 第 19 轮（用户问题 1/2）：lane 列表 = 与左侧轨道栏共享的唯一布局来源。
+    // （用户问题 1/2）：lane 列表 = 与左侧轨道栏共享的唯一布局来源。
     _lanes = BuildLaneList (_model);
 }
 
@@ -408,7 +408,7 @@ juce::String TimelineComponent::DebugTrackOrderByY() const
 
 std::vector<juce::ValueTree> TimelineComponent::GetVisibleTracks() const
 {
-    // 第 19 轮（用户问题 1/2）：返回**与 lane 列表一一对应**的轨道。
+    // （用户问题 1/2）：返回**与 lane 列表一一对应**的轨道。
     // 折叠的绑定组成员不再出现（它在编辑区的空间彻底取消），
     // 因此本函数返回的元素个数 === _lanes 里 kTrack 行的个数。
     // 需要行高/行 y 时请查 _lanes，不要用下标乘 kLaneHeight。
@@ -426,7 +426,7 @@ std::vector<juce::ValueTree> TimelineComponent::GetVisibleTracks() const
 
 //==============================================================================
 //==============================================================================
-// 循环区间（第 19 轮，用户问题 9）：时间线标尺的循环头/循环尾两个标记。
+// 循环区间（，用户问题 9）：时间线标尺的循环头/循环尾两个标记。
 void TimelineComponent::SetLoopRegion (double start_beat, double end_beat, bool snap)
 {
     double start = juce::jmax (0.0, juce::jmin (start_beat, end_beat));
@@ -440,7 +440,7 @@ void TimelineComponent::SetLoopRegion (double start_beat, double end_beat, bool 
     }
 
     // 两标记重合 = 全曲播放（清掉循环）。
-    // 第 143 轮：判"重合"不能只认精确相等 —— 吸附过的两个标记会差半个格子，
+    // 判"重合"不能只认精确相等 —— 吸附过的两个标记会差半个格子，
     // 于是留下一个 1/16 拍的回绕区间，播放头在里面狂闪（用户："闪现回开头"）。
     // 阈值取"半格"和 0.05 拍的较小值，既容得下吸附误差，又不会吃掉真正的小循环。
     const double unit = juce::jmax (1.0e-6, _model.GetGridUnitBeats());
@@ -452,8 +452,8 @@ void TimelineComponent::SetLoopRegion (double start_beat, double end_beat, bool 
     }
 
     _engine.SetLoopRegion (start, end);
-    // 编曲语义：拖出循环区后让播放头站到循环头（否则按播放要等一轮才听到）。
-    // 第 143 轮：只在播放头**落在新区间之外**时才搬它 —— 拖循环尾时播放头
+    // 编曲语义：拖出循环区后让播放头站到循环头（否则按播放要等一会儿才听到）。
+    // 只在播放头**落在新区间之外**时才搬它 —— 拖循环尾时播放头
     // 本来就在区内，每帧搬一次就是用户看到的"一闪一闪往回跳"。
     if (! _model.IsPlaying())
     {
@@ -473,7 +473,7 @@ void TimelineComponent::ClearLoopRegion()
 }
 
 //==============================================================================
-// 第 147 轮：用户循环选区（持久，模型侧存工程；引擎自己同步 SetLoopRegion，
+// 用户循环选区（持久，模型侧存工程；引擎自己同步 SetLoopRegion，
 // 见 AudioEngine.h "模型 HasUserLoopRegion → SetLoopRegion" 注释）。
 //==============================================================================
 void TimelineComponent::GetDisplayLoopRegion (bool& on, double& start_beat,
@@ -529,7 +529,7 @@ void TimelineComponent::ClearSelectionAndRepaint()
 }
 
 //==============================================================================
-// 第 147 轮：结构标记命中。
+// 结构标记命中。
 //==============================================================================
 bool TimelineComponent::HitTestRulerMarker (double ruler_x, double ruler_y, int& index) const
 {
@@ -567,19 +567,19 @@ void TimelineComponent::OpenMarkerRename (int marker_id, double marker_beat)
 void TimelineComponent::RulerComponent::paint (juce::Graphics& g)
 {
     august::ui::Theme::FillBackground (*this, g, getLocalBounds().toFloat(),
-                                    august::ui::Theme::Current().canvas_bg);   // 第 106 轮：主题画布色
+                                    august::ui::Theme::Current().canvas_bg);   // 主题画布色
 
     // 标尺的绘制原点 = 编辑区内容原点 - 水平滚动偏移，实现滚动同步。
-    // 第 142 轮：可见范围按**时间轴**反算（x → 秒 → 拍）。不再用 scroll_x / px_per_beat，
+    // 可见范围按**时间轴**反算（x → 秒 → 拍）。不再用 scroll_x / px_per_beat，
     // 否则 BPM 一变，反算出来的拍就跟画面对不上（拍线整段偏移）。
     const int scroll_x = _owner.GetHorizontalScrollX();
     const int start_beat = juce::jmax (0, (int) std::floor (_owner.XToBeat ((double) scroll_x)) - 1);
     const int end_beat = (int) std::ceil (_owner.XToBeat ((double) scroll_x + getWidth())) + 1;
-    // 第 141 轮：小节号 / 小节线按速度-拍号地图算（拍号中途变化时小节长度会变）。
+    // 小节号 / 小节线按速度-拍号地图算（拍号中途变化时小节长度会变）。
     const auto& tempo_map = _owner._model.GetTempoMap();
 
     // 循环区间的底色最先画（在最下层），让"现在循环哪一段"一目了然。
-    // 第 147 轮：绘制来源 = 模型选区优先；无选区时保持引擎焦点循环显示（旧行为）。
+    // 绘制来源 = 模型选区优先；无选区时保持引擎焦点循环显示（旧行为）。
     // 拖拽过程中用本地拖拽值实时画（松手才写模型）。
     bool loop_on = false;
     double loop_start = 0.0;
@@ -601,10 +601,10 @@ void TimelineComponent::RulerComponent::paint (juce::Graphics& g)
     }
 
     //==========================================================================
-    // 第 156 轮（用户："现在不能改拍轴/秒轴"）：标尺刻度二选一。
-    //   kBeats   = 拍线 + 小节线 + 小节号（默认，编辑语义）；
-    //   kSeconds = 时间刻度（m:ss 或亚秒小数）—— 看音频素材的绝对时长、
-    //              对视频、估算混响尾巴时比小节号直观。
+    // （用户："现在不能改拍轴/秒轴"）：标尺刻度二选一。
+    // kBeats   = 拍线 + 小节线 + 小节号（默认，编辑语义）；
+    // kSeconds = 时间刻度（m:ss 或亚秒小数）—— 看音频素材的绝对时长、
+    // 对视频、估算混响尾巴时比小节号直观。
     // 只换标尺：编辑区网格与吸附仍按拍（编辑单位不该跟着显示变）。
     //==========================================================================
     const bool seconds_ruler = (_owner.GetRulerScale() == TimelineComponent::RulerScale::kSeconds);
@@ -613,7 +613,7 @@ void TimelineComponent::RulerComponent::paint (juce::Graphics& g)
     {
         const double pps = juce::jmax (1.0, _owner.GetPixelsPerSecond());
 
-        // 第 158 轮（用户："秒轴不要显示多少秒，太乱了"）：
+        // （用户："秒轴不要显示多少秒，太乱了"）：
         // 秒轴**只画小节线和 1 2 3 … 的小节号**，与拍轴长得一样。
         // 秒读数（0:12 / 0.5s）全部去掉 —— 它和"播放头 px/s 恒定"是同一件事，
         // 看小节号就够了；两行数字叠在一起反而看不清哪根线是小节线。
@@ -642,7 +642,7 @@ void TimelineComponent::RulerComponent::paint (juce::Graphics& g)
     {
     g.setColour (kBeatLineColour());
     {
-        // 第 142 轮：横轴是时间，高 BPM 段的一拍可能只剩 2~3 像素。
+        // 横轴是时间，高 BPM 段的一拍可能只剩 2~3 像素。
         // 间距不足 4px 就跳过——"网格变细"不能细成一片黑。
         double last_x = -1.0e9;
         for (int beat = start_beat; beat <= end_beat; ++beat)
@@ -655,7 +655,7 @@ void TimelineComponent::RulerComponent::paint (juce::Graphics& g)
         }
     }
 
-    // 第 141 轮：小节线在标尺上单独加粗加亮。
+    // 小节线在标尺上单独加粗加亮。
     // 拍号中途变化之后，"一小节 4 拍"变成"一小节 3 拍"，如果小节线和拍线长得一样，
     // 用户根本看不出变化 —— 这正是"改了拍号却像没生效"的视觉来源。
     g.setColour (kBeatLineColour().brighter (0.45f));
@@ -673,7 +673,7 @@ void TimelineComponent::RulerComponent::paint (juce::Graphics& g)
     }
 
     g.setColour (august::ui::Theme::Current().dim_text);
-    // 第 147 轮：小节号下移到标尺底部（28..40）—— 上面两层让给标记 lane 和速度点。
+    // 小节号下移到标尺底部（28..40）—— 上面两层让给标记 lane 和速度点。
     g.setFont (august::ui::UiFontOptions (10.5f));
     {
         auto bar = tempo_map.BarAt ((double) start_beat);
@@ -689,18 +689,17 @@ void TimelineComponent::RulerComponent::paint (juce::Graphics& g)
             bar = next;
         }
     }
-    }   // 第 156 轮：else（拍/小节刻度）结束
+    }   // else（拍/小节刻度）结束
 
     //--------------------------------------------------------------------------
-    // 第 142 轮（用户："让标签显示为一个原点，鼠标伸到上面显示详细信息"）：
+    // （用户："让标签显示为一个原点，鼠标伸到上面显示详细信息"）：
     // 标尺上**只画一个小圆点**，鼠标悬停时才在它旁边展开详情气泡。
-    //
     // 旧实现每个标记都画一整条 `120 · 4/4` 文字 —— 两个标记靠近就互相压住，
     // 还会盖掉上排小节号。点 + 悬停之后，标尺在任何密度下都只占 8×8 像素。
     //--------------------------------------------------------------------------
     if (tempo_map.points.size() > 1)
     {
-        // 第 142 轮截图教训：主题 accent 是蓝色，而循环区底色/循环旗也是蓝色 ——
+        // 截图教训：主题 accent 是蓝色，而循环区底色/循环旗也是蓝色 ——
         // 圆点正好落在循环起点时整个糊掉（第一版截图"看不到圆点"）。
         // 标记改用固定的橙：与蓝色循环区、白色播放头都能一眼分开，深浅主题都可读。
         const juce::Colour dot_colour (0xfff0930a);
@@ -735,7 +734,7 @@ void TimelineComponent::RulerComponent::paint (juce::Graphics& g)
     }
 
     //--------------------------------------------------------------------------
-    // 第 147 轮：结构标记 lane（标尺最上方 kMarkerBandTop..Bottom 共 20px）。
+    // 结构标记 lane（标尺最上方 kMarkerBandTop..Bottom 共 20px）。
     // 每个标记 = 识别色小三角旗 + 旗杆（从 lane 顶垂到 lane 底）+ 名字（12px，
     // 放不下时逐字截短补省略号，相邻太挤就只画旗不画名）。
     // 颜色用数据识别色板 kMarkerColours，不用主题 accent（那是"选中/播放"语义）。
@@ -830,7 +829,7 @@ void TimelineComponent::RulerComponent::paint (juce::Graphics& g)
         draw_marker (loop_end, true);
 
         // 区间内顶部细条（明确"这一段在循环"）。
-        // 第 163 轮：细条保持 accent（蓝），只有两端的三角旗改橙 ——
+        // 细条保持 accent（蓝），只有两端的三角旗改橙 ——
         // 整条都橙会让标尺看起来像"被选中了一段"，和播放头抢注意力。
         const double x0 = _owner.BeatToX (loop_start) - scroll_x;
         const double x1 = _owner.BeatToX (loop_end) - scroll_x;
@@ -847,9 +846,9 @@ void TimelineComponent::RulerComponent::paint (juce::Graphics& g)
     }
 
     //--------------------------------------------------------------------------
-    // 第 142 轮：悬停详情气泡**最后画**（盖在循环旗、播放头、其他圆点之上）。
-    //   之前放在圆点循环里，结果被后一个标记的圆点 / 循环三角旗盖住一半，
-    //   截图里读成"第 3 小5"——看着像文字被裁，其实是别的元素压在上面。
+    // 悬停详情气泡**最后画**（盖在循环旗、播放头、其他圆点之上）。
+    // 之前放在圆点循环里，结果被后一个标记的圆点 / 循环三角旗盖住一半，
+    // 截图里读成"第 3 小5"——看着像文字被裁，其实是别的元素压在上面。
     //--------------------------------------------------------------------------
     if (_hover_tempo_index > 0
         && _hover_tempo_index < (int) tempo_map.points.size())
@@ -890,7 +889,7 @@ void TimelineComponent::RulerComponent::paint (juce::Graphics& g)
 }
 
 // 标尺上的循环标记命中（像素容差 6px；只认循环尾/循环头附近的抓取）。
-// 第 147 轮：来源 = 模型选区优先，无选区时引擎焦点循环（与绘制同一来源）。
+// 来源 = 模型选区优先，无选区时引擎焦点循环（与绘制同一来源）。
 bool TimelineComponent::HitTestLoopMarker (double ruler_x, bool& is_end) const
 {
     bool on = false;
@@ -919,7 +918,7 @@ bool TimelineComponent::HitTestLoopMarker (double ruler_x, bool& is_end) const
 
 void TimelineComponent::RulerComponent::mouseMove (const juce::MouseEvent& event)
 {
-    // 第 147 轮：标记 lane 里悬停到标记旗上 = 手型光标。
+    // 标记 lane 里悬停到标记旗上 = 手型光标。
     int marker_index = -1;
     const bool over_marker = event.position.y <= (float) kMarkerBandBottom
                              && _owner.HitTestRulerMarker (event.position.x,
@@ -929,7 +928,7 @@ void TimelineComponent::RulerComponent::mouseMove (const juce::MouseEvent& event
     int tempo_index = -1;
     const bool over_tempo = _owner.HitTestTempoMarker (event.position.x, event.position.y,
                                                        tempo_index);
-    // 第 142 轮：悬停到圆点上就展开详情气泡（只重绘变化的那一次）。
+    // 悬停到圆点上就展开详情气泡（只重绘变化的那一次）。
     const int new_hover = over_tempo ? tempo_index : -1;
     if (new_hover != _hover_tempo_index)
     {
@@ -954,12 +953,12 @@ void TimelineComponent::RulerComponent::mouseExit (const juce::MouseEvent&)
 }
 
 //==============================================================================
-// 第 141 轮：速度/拍号标记的命中、增删改。
+// 速度/拍号标记的命中、增删改。
 //==============================================================================
 bool TimelineComponent::HitTestTempoMarker (double ruler_x, double ruler_y, int& index) const
 {
     index = -1;
-    // 第 142 轮：标记在标尺上是一个半径 4px 的圆点，命中区 = 圆点 + 5px 抓取余量。
+    // 标记在标尺上是一个半径 4px 的圆点，命中区 = 圆点 + 5px 抓取余量。
     // 纵向只认标记带那一层（上半部分是小节号，不要抢走它的点击）。
     const double band_mid = ((double) kTempoMarkerBandTop + (double) kTempoMarkerBandBottom) * 0.5;
     if (std::abs (ruler_y - band_mid) > 11.0)
@@ -982,7 +981,7 @@ bool TimelineComponent::HitTestTempoMarker (double ruler_x, double ruler_y, int&
 
 void TimelineComponent::AddTempoMarkerAtPlayhead()
 {
-    // 第 142 轮（用户："新建那个标签要在那个网格的线上，而不是只能新建在小节起始点"）：
+    // （用户："新建那个标签要在那个网格的线上，而不是只能新建在小节起始点"）：
     // 吸附到**当前网格**（可能是 1/16），落在哪根线上就插在哪一拍。
     const double beat = juce::jmax (0.0, SnapBeatToGrid (_model.GetPlayheadBeats()));
     ShowTempoMarkerDialog (beat, true);
@@ -1039,10 +1038,10 @@ void TimelineComponent::ShowTempoMarkerDialog (double beat, bool is_new)
 }
 
 //==============================================================================
-// 第 154 轮：拍号 / 速度条目的唯一来源（标尺右键与标记 lane 右键共用）。
-//   · 旧实现把这几项关在 ShowTempoMarkerMenu 里，标记 lane 只能通过
-//     "速度 / 拍号设置…" 再开一个二级菜单 —— 用户明确要求并列显示。
-//   · first_id 由调用方给，避免与结构标记条目的 id 撞号。
+// 拍号 / 速度条目的唯一来源（标尺右键与标记 lane 右键共用）。
+// · 旧实现把这几项关在 ShowTempoMarkerMenu 里，标记 lane 只能通过
+// "速度 / 拍号设置…" 再开一个二级菜单 —— 用户明确要求并列显示。
+// · first_id 由调用方给，避免与结构标记条目的 id 撞号。
 //==============================================================================
 int TimelineComponent::AddTempoMarkerMenuItems (juce::PopupMenu& menu, double beat, int first_id)
 {
@@ -1054,9 +1053,9 @@ int TimelineComponent::AddTempoMarkerMenuItems (juce::PopupMenu& menu, double be
         if (std::fabs (points[i].beat - snapped) <= 1.0e-6)
             edit_index = (int) i;
 
-    // 第 155 轮（用户："两种标记新建的提示应该格式统一"）：位置读法收敛到
+    // （用户："两种标记新建的提示应该格式统一"）：位置读法收敛到
     // MarkerPositionText()，结构标记与拍号标记的新建项统一写成
-    //   「新建××标记（第 N 小节第 M 拍）」
+    // 「新建××标记（第 N 小节第 M 拍）」
     const auto pos_text = MarkerPositionText (snapped);
 
     menu.addItem (first_id + 0, juce::String (u8"新建拍号标记（") + pos_text + juce::String (u8"）…"));
@@ -1070,7 +1069,7 @@ int TimelineComponent::AddTempoMarkerMenuItems (juce::PopupMenu& menu, double be
     return first_id + 4;
 }
 
-// 第 155 轮：位置读法的唯一来源（第几小节 + 小节内第几拍；不在整拍上时给小数拍）。
+// 位置读法的唯一来源（第几小节 + 小节内第几拍；不在整拍上时给小数拍）。
 juce::String TimelineComponent::MarkerPositionText (double beat) const
 {
     const double snapped = juce::jmax (0.0, SnapBeatToGrid (beat));
@@ -1106,7 +1105,7 @@ bool TimelineComponent::HandleTempoMarkerMenuResult (int result, double beat, in
             _edit_area.repaint();
             break;
         case 3:
-            // 第 155 轮（用户："给删除全部拍号标记加个确认弹窗"）：不可撤销感很强的
+            // （用户："给删除全部拍号标记加个确认弹窗"）：不可撤销感很强的
             // 批量操作，先问一句。菜单回调里弹异步框，回调再动模型。
             {
                 juce::Component::SafePointer<TimelineComponent> safe (this);
@@ -1144,7 +1143,7 @@ void TimelineComponent::ShowTempoMarkerMenu (double beat)
     menu.addSectionHeader (juce::String (u8"速度 / 拍号标记"));
     AddTempoMarkerMenuItems (menu, beat, 1);
 
-    // 第 156 轮（用户："现在不能改拍轴/秒轴"）：标尺刻度切换。
+    // （用户："现在不能改拍轴/秒轴"）：标尺刻度切换。
     // 放在这个菜单里是因为它是标尺右键的主入口；id 用 20/21，避开标记菜单的 1..4。
     menu.addSeparator();
     menu.addSectionHeader (juce::String (u8"标尺刻度"));
@@ -1178,7 +1177,7 @@ void TimelineComponent::SetRulerScale (RulerScale scale)
     if (_ruler_scale == scale)
         return;
     _ruler_scale = scale;
-    // 第 157 轮：轴切换改变的是**整个横轴映射**（不只是标尺文字）——
+    // 轴切换改变的是**整个横轴映射**（不只是标尺文字）——
     // 片段/网格/播放头都走 BeatToX，编辑区宽度也要按新映射重算。
     UpdateEditAreaSize();
     _ruler.repaint();
@@ -1186,7 +1185,7 @@ void TimelineComponent::SetRulerScale (RulerScale scale)
 }
 
 //==============================================================================
-// 第 147 轮：结构标记右键菜单（重命名 / 换识别色 / 删除）。
+// 结构标记右键菜单（重命名 / 换识别色 / 删除）。
 // showMenuAsync + SafePointer（菜单关闭走异步；回调里写模型，写完只重绘）。
 //==============================================================================
 void TimelineComponent::ShowMarkerContextMenu (int marker_index)
@@ -1241,8 +1240,7 @@ void TimelineComponent::ShowMarkerContextMenu (int marker_index)
 }
 
 //==============================================================================
-// 第 153 轮：标记 lane 空白处右键 —— **结构标记的唯一新建入口**。
-//
+// 标记 lane 空白处右键 —— **结构标记的唯一新建入口**。
 // 用户反馈："想搞循环但老是新建结构标记"。原来标记 lane 里双击就建标记，
 // 而拖循环选区也发生在这条带子上 —— 手一抖双击就多出一个标记，还会弹
 // 重命名浮层，把选区手势整个吃掉。改成：双击只管拖动/定位，新建只走右键。
@@ -1251,12 +1249,12 @@ void TimelineComponent::ShowMarkerBandMenu (double beat)
 {
     const double snapped = juce::jmax (0.0, SnapBeatToGrid (beat));
 
-    // 第 154 轮（用户："拍号标记不用放到二级菜单里，直接和结构标记并列即可"）：
+    // （用户："拍号标记不用放到二级菜单里，直接和结构标记并列即可"）：
     // 两类条目现在平铺在同一层 —— 结构标记一条 + 拍号标记若干条，
     // 不再"点『速度 / 拍号设置…』再开一个菜单"。
     juce::PopupMenu menu;
     menu.addSectionHeader (juce::String (u8"结构标记"));
-    // 第 155 轮：两种标记的新建文案统一成「新建××标记（第 N 小节第 M 拍）」。
+    // 两种标记的新建文案统一成「新建××标记（第 N 小节第 M 拍）」。
     menu.addItem (1, juce::String (u8"新建结构标记（") + MarkerPositionText (snapped)
                          + juce::String (u8"）"));
     menu.addSeparator();
@@ -1284,7 +1282,7 @@ void TimelineComponent::ShowMarkerBandMenu (double beat)
                         });
 }
 
-// 第 147 轮：选区右键菜单（清除选区 / 播放头到选区开头）。
+// 选区右键菜单（清除选区 / 播放头到选区开头）。
 void TimelineComponent::ShowSelectionContextMenu()
 {
     bool on = false;
@@ -1321,7 +1319,7 @@ void TimelineComponent::ShowSelectionContextMenu()
 void TimelineComponent::RulerComponent::mouseDown (const juce::MouseEvent& event)
 {
     //--------------------------------------------------------------------------
-    // 第 147 轮：就地重命名弹层开着时，先提交收层（返回键/失焦路径兜底），
+    // 就地重命名弹层开着时，先提交收层（返回键/失焦路径兜底），
     // 本一次点击不再触发其它手势。
     //--------------------------------------------------------------------------
     if (_rename_editor != nullptr)
@@ -1337,7 +1335,7 @@ void TimelineComponent::RulerComponent::mouseDown (const juce::MouseEvent& event
     //--------------------------------------------------------------------------
     if (event.mods.isPopupMenu())
     {
-        // 第 157 轮：和片段区共用同一份菜单（两份菜单的并集），
+        // 和片段区共用同一份菜单（两份菜单的并集），
         // 不再因为点在"上半/下半"而出现两套不同条目。
         int marker_index = -1;
         _owner.HitTestRulerMarker (event.position.x, event.position.y, marker_index);
@@ -1361,20 +1359,19 @@ void TimelineComponent::RulerComponent::mouseDown (const juce::MouseEvent& event
     }
 
     //--------------------------------------------------------------------------
-    // 第 147 轮：标记 lane（标尺最上方 20px）。
-    //   双击空白 = 该拍新建标记 + 就地命名；
-    //   按下标记 = 跳播放头 + 开撤销事务，按住拖 = MoveMarker（不吸附）；
-    //   空白按下 = 跳播放头（单击语义），按住横向拖 = 拖出选区（松手写模型）。
+    // 标记 lane（标尺最上方 20px）。
+    // 双击空白 = 该拍新建标记 + 就地命名；
+    // 按下标记 = 跳播放头 + 开撤销事务，按住拖 = MoveMarker（不吸附）；
+    // 空白按下 = 跳播放头（单击语义），按住横向拖 = 拖出选区（松手写模型）。
     //--------------------------------------------------------------------------
     if (event.position.y <= (float) kMarkerBandBottom)
     {
         if (event.getNumberOfClicks() >= 2)
         {
-            // 第 153 轮：双击**不再新建标记**（那是拖循环选区最常按下的地方，
+            // 双击**不再新建标记**（那是拖循环选区最常按下的地方，
             // 每次双击都会多一个标记 + 弹出重命名浮层，把选区手势吃掉）。
             // 新建只走右键菜单（ShowMarkerBandMenu）。
-            //
-            // 第 160 轮（用户："双击时间轴不会把循环标记放到那了"）：双击**要**
+            // （用户："双击时间轴不会把循环标记放到那了"）：双击**要**
             // 把循环区间放到这一拍 —— 标记带这是最常按的地方，旧的"只跳播放头"
             // 让这个手势在那里完全失效。这里统一成"双击 = 设循环区间"（与标尺
             // 其它位置一致），仍然不新建标记。
@@ -1389,7 +1386,7 @@ void TimelineComponent::RulerComponent::mouseDown (const juce::MouseEvent& event
         }
 
         //==========================================================================
-        // 第 163 轮（用户："循环标记部分有问题"）：循环头/尾三角旗就画在这一带的
+        // （用户："循环标记部分有问题"）：循环头/尾三角旗就画在这一带的
         // 顶部（y 0..9），而标记 lane 的分支在下面**先 return** —— 结果拖旗子变成了
         // "从这一点重新拖一个选区"，尾巴永远拉不动。这里先认循环端点（细线 ±6px），
         // 再认标记旗；与双击设循环、单击跳播放头都不冲突。
@@ -1446,7 +1443,7 @@ void TimelineComponent::RulerComponent::mouseDown (const juce::MouseEvent& event
     int tempo_index = -1;
     if (_owner.HitTestTempoMarker (event.position.x, event.position.y, tempo_index))
     {
-        // 第 155 轮（用户："让我可以双击变拍标记来直接打开编辑界面"）：
+        // （用户："让我可以双击变拍标记来直接打开编辑界面"）：
         // 双击 = 打开"编辑这个拍号标记"对话框；单击仍然是"按住拖动改位置"。
         if (event.getNumberOfClicks() >= 2)
         {
@@ -1470,7 +1467,7 @@ void TimelineComponent::RulerComponent::mouseDown (const juce::MouseEvent& event
         _owner.XToBeat (event.position.x + _owner.GetHorizontalScrollX()));
 
     // 双击（原行为）：把两个标记一起召唤到该位置，并按推断的小节长度框出一段。
-    // 第 147 轮：现在写**模型选区**（引擎由模型侧同步），不再直接调引擎。
+    // 现在写**模型选区**（引擎由模型侧同步），不再直接调引擎。
     if (event.getNumberOfClicks() >= 2)
     {
         const double bar = _owner._engine.GuessBarLengthBeats();
@@ -1522,13 +1519,13 @@ void TimelineComponent::RulerComponent::mouseDown (const juce::MouseEvent& event
 
 void TimelineComponent::RulerComponent::mouseDrag (const juce::MouseEvent& event)
 {
-    // 第 147 轮：重命名弹层开着时不做任何拖拽。
+    // 重命名弹层开着时不做任何拖拽。
     if (_rename_editor != nullptr)
         return;
 
     const double raw_beat = _owner.XToBeat (event.position.x + _owner.GetHorizontalScrollX());
 
-    // 第 147 轮：拖标记旗 = MoveMarker（直接用 XToBeat 的值，不吸附；下限 0 拍）。
+    // 拖标记旗 = MoveMarker（直接用 XToBeat 的值，不吸附；下限 0 拍）。
     if (_dragging_marker)
     {
         const double new_beat = juce::jmax (0.0, raw_beat);
@@ -1541,7 +1538,7 @@ void TimelineComponent::RulerComponent::mouseDrag (const juce::MouseEvent& event
         return;
     }
 
-    // 第 141 轮：拖速度/拍号标记 = 改它生效的位置（吸附网格，最小 1/64 拍）。
+    // 拖速度/拍号标记 = 改它生效的位置（吸附网格，最小 1/64 拍）。
     if (_dragging_tempo)
     {
         const double snapped = juce::jmax (1.0 / 64.0, _owner.SnapBeatToGrid (raw_beat));
@@ -1549,7 +1546,7 @@ void TimelineComponent::RulerComponent::mouseDrag (const juce::MouseEvent& event
         {
             _owner._model.MoveTempoMarker (_tempo_drag_beat, snapped);
             _tempo_drag_beat = snapped;
-            // 第 142 轮：点移动了，悬停下标跟着重新算，否则详情气泡留在旧位置。
+            // 点移动了，悬停下标跟着重新算，否则详情气泡留在旧位置。
             int idx = -1;
             _owner.HitTestTempoMarker (event.position.x, event.position.y, idx);
             _hover_tempo_index = idx;
@@ -1617,7 +1614,7 @@ void TimelineComponent::RulerComponent::mouseDrag (const juce::MouseEvent& event
 
 void TimelineComponent::RulerComponent::mouseUp (const juce::MouseEvent& event)
 {
-    // 第 147 轮：选区手势收尾 —— 位移 < 3px = 单击（播放头已在按下时跳过），
+    // 选区手势收尾 —— 位移 < 3px = 单击（播放头已在按下时跳过），
     // 不写模型；真正的拖动在这里一次性 CommitSelection（写模型，引擎自动同步）。
     if (_dragging_loop)
     {
@@ -1637,7 +1634,7 @@ void TimelineComponent::RulerComponent::mouseDoubleClick (const juce::MouseEvent
 }
 
 //==============================================================================
-// 第 147 轮：标记就地重命名弹层。
+// 标记就地重命名弹层。
 // 自建 TextEditor 而不是 Label::setEditable —— 后者 enterModalState 在本项目
 // 多次出现冻结问题（轨道名就地重命名踩过的坑）。
 //==============================================================================
@@ -1701,12 +1698,11 @@ void TimelineComponent::RulerComponent::CloseRenameEditor (bool commit)
 }
 
 //==============================================================================
-// 第 22 轮（用户要求）：**把磁盘上的音频文件直接拖到音轨上**。
-//
+// （用户要求）：**把磁盘上的音频文件直接拖到音轨上**。
 // 只接受音频扩展名（IsAudioFilePath，与文件管理器拖出时的判据同一份）。
 // 落到乐器轨 / 组头行 / 空白处 ==> 不高亮、不接收（那里放不了音频片段）。
 // 位置按当前网格吸附（与菜单导入一致），所以拖到哪里就落在哪一小节。
-// 第 83 轮：除音频外也接受 .mid/.midi（落到轨道上生成 MIDI 片段，用户 20）。
+// 除音频外也接受 .mid/.midi（落到轨道上生成 MIDI 片段，用户 20）。
 bool TimelineComponent::EditAreaComponent::isInterestedInFileDrag (const juce::StringArray& files)
 {
     for (const auto& path : files)
@@ -1725,7 +1721,7 @@ void TimelineComponent::EditAreaComponent::fileDragMove (const juce::StringArray
     const auto& lanes = _owner._lanes;
     const int lane_index = LaneIndexAtY (lanes, (double) y);
 
-    // 第 83 轮（用户 20）：拖 .mid 时应该高亮**乐器轨**（原来只接受音频轨，
+    // （用户 20）：拖 .mid 时应该高亮**乐器轨**（原来只接受音频轨，
     // MIDI 拖到乐器轨上完全不亮，看起来像"拖不进来"）。
     bool dragging_midi = false;
     bool dragging_audio = false;
@@ -1795,7 +1791,7 @@ void TimelineComponent::EditAreaComponent::filesDropped (const juce::StringArray
         if (! file.existsAsFile())
             continue;
 
-        // 第 83 轮（用户 20）：音频走解码，MIDI 走 ReadMIDIFile → 建片段 + 音符。
+        // （用户 20）：音频走解码，MIDI 走 ReadMIDIFile → 建片段 + 音符。
         // 两条路都返回片段 id，统一往后排，混着拖也不会互相盖住。
         const int new_clip = is_midi ? _owner.ImportMidiFileAt (track_id, beat, file)
                                      : _owner.AddAudioFileToTrack (track_id, beat, file);
@@ -1810,7 +1806,7 @@ void TimelineComponent::EditAreaComponent::filesDropped (const juce::StringArray
 }
 
 //==============================================================================
-// 第 105 轮：三组网格线的 Path 缓存（key 变化才重建，绘制与密度解耦）。
+// 三组网格线的 Path 缓存（key 变化才重建，绘制与密度解耦）。
 //==============================================================================
 void TimelineComponent::EditAreaComponent::EnsureGridPaths (double grid_unit,
                                                             double px_per_second,
@@ -1818,7 +1814,7 @@ void TimelineComponent::EditAreaComponent::EnsureGridPaths (double grid_unit,
                                                             juce::Rectangle<int> clip)
 {
     const int w = getWidth();
-    // 第 153 轮：只给**当前可视纵向范围**建线段；上下各多留 2px，避免滚动
+    // 只给**当前可视纵向范围**建线段；上下各多留 2px，避免滚动
     // 一像素就重建整个 Path。纵向滚动时 clip 变了 → key 变化 → 自动重建。
     const int y0 = juce::jmax (0, clip.getY() - 2);
     const int y1 = juce::jmin (getHeight(), clip.getBottom() + 2);
@@ -1859,7 +1855,7 @@ void TimelineComponent::EditAreaComponent::EnsureGridPaths (double grid_unit,
     _grid_bar_path.clear();
     const float top = (float) y0, bottom = (float) y1;
     const double limit_px = (double) juce::jmax (1, w * 2);
-    // 第 142 轮：横轴是时间，遍历上限改成"这段像素对应到哪一拍"。
+    // 横轴是时间，遍历上限改成"这段像素对应到哪一拍"。
     const double max_beat = juce::jmax (1.0, _owner.XToBeat (limit_px));
 
     //--------------------------------------------------------------------------
@@ -1889,7 +1885,7 @@ void TimelineComponent::EditAreaComponent::EnsureGridPaths (double grid_unit,
     };
 
     //--------------------------------------------------------------------------
-    // 第 142 轮：网格间距跟着 BPM 走 —— BPM 越高一跳越短，屏幕上一拍越窄。
+    // 网格间距跟着 BPM 走 —— BPM 越高一跳越短，屏幕上一拍越窄。
     // 窄到看不清（< 3px）就跳过这一层，否则高 BPM 段会糊成一片黑；
     // 但**小节线永远画**（上面那一组不受此限），它才是"数小节"的锚点。
     //--------------------------------------------------------------------------
@@ -1920,7 +1916,7 @@ void TimelineComponent::EditAreaComponent::EnsureGridPaths (double grid_unit,
 }
 
 //==============================================================================
-// 第 115 轮：主界面鼓机格子的交互。
+// 主界面鼓机格子的交互。
 //==============================================================================
 bool TimelineComponent::EditAreaComponent::IsDrumLaneEvent (
     const juce::MouseEvent& event, juce::ValueTree& track_out,
@@ -1940,16 +1936,16 @@ bool TimelineComponent::EditAreaComponent::IsDrumLaneEvent (
         return false;
     track_out = track;
     clip_id_out = FindDrumClipId (track);
-    // 第 125 轮：鼓机格子只在鼓机片段的时间范围内生效，片段外面仍是普通时间线。
+    // 鼓机格子只在鼓机片段的时间范围内生效，片段外面仍是普通时间线。
     const auto clip = clip_id_out > 0 ? _owner._model.GetClip (clip_id_out) : juce::ValueTree();
     if (! clip.isValid())
         return false;
     const double clip_start = (double) clip.getProperty (kPropClipStartBeat, 0.0);
     const double clip_end = clip_start + (double) clip.getProperty (kPropClipLengthBeats, 1.0);
-    // 第 127 轮：格子只在片段范围内；片段外（含右侧）回归普通时间线操作。
+    // 格子只在片段范围内；片段外（含右侧）回归普通时间线操作。
     if (abs_beat < clip_start - 1.0e-6 || abs_beat >= clip_end - 1.0e-6)
         return false;
-    // 第 126 轮：头改成片段上方的横条 —— 点在头条上是"拖片段"，不是打格子。
+    // 头改成片段上方的横条 —— 点在头条上是"拖片段"，不是打格子。
     {
         const int head_h = juce::jmin (12, juce::jmax (6, lanes[(size_t) idx].height / 5));
         if (event.position.y < (float) (lanes[(size_t) idx].y + head_h))
@@ -1982,7 +1978,7 @@ bool TimelineComponent::EditAreaComponent::HandleDrumMouseDown (const juce::Mous
     const double clip_len = (double) clip.getProperty (kPropClipLengthBeats, 16.0);
     if (abs_beat < clip_start - 1.0e-6 || abs_beat + step > clip_start + clip_len + 1.0e-6)
         return true;   // 片段范围之外：不打格子，也不自动延长
-    // 第 127 轮（用户："延长鼓机片段应该用拖拽末尾，而不是在后面点亮格子自动延长"）：
+    // （用户："延长鼓机片段应该用拖拽末尾，而不是在后面点亮格子自动延长"）：
     // 旧实现在片段右侧点空格子会把片段自动拉长 —— 那是不可预期的副作用。
     // 现在格子必须在片段内；要变长请拖片段右缘（走 resize 路径）。
 
@@ -1993,7 +1989,7 @@ bool TimelineComponent::EditAreaComponent::HandleDrumMouseDown (const juce::Mous
     if (notes.isValid())
         for (const auto& note : notes)
         {
-            // 第 126 轮（用户："midi 鼓机的音符要可以自己输入"）：
+            // （用户："midi 鼓机的音符要可以自己输入"）：
             // 命中只看**拍位**，不再要求音高正好等于当前鼓机音高 ——
             // 改过"鼓机 MIDI 键"、或片段来自别的工程时，音高对不上会让
             // 点击既不亮格也删不掉，看起来就是"打不进去音符"。
@@ -2026,7 +2022,7 @@ bool TimelineComponent::EditAreaComponent::HandleDrumMouseDown (const juce::Mous
             _drum_gesture.start_y = (int) event.position.y;
             _drum_gesture.start_velocity = 0.8;
 
-            // 第 126 轮（用户："在鼓机上放置音符也要有试听"）：
+            // （用户："在鼓机上放置音符也要有试听"）：
             // 音频鼓机没有乐器收 MIDI，直接播它自己的解码缓冲；MIDI 鼓机走
             // PreviewNoteOn，并在 450ms 后补一条 NoteOff（否则采样器会一直挂着）。
             if (_owner._model.IsAudioClip (clip_id))
@@ -2124,30 +2120,30 @@ bool TimelineComponent::EditAreaComponent::HandleDrumWheel (
 void TimelineComponent::EditAreaComponent::paint (juce::Graphics& g)
 {
     august::ui::Theme::FillBackground (*this, g, getLocalBounds().toFloat(),
-                                    august::ui::Theme::Current().canvas_bg);   // 第 106 轮：主题画布色
+                                    august::ui::Theme::Current().canvas_bg);   // 主题画布色
 
     const double px_per_second = _owner.GetPixelsPerSecond();
-    // 第 97 轮（用户第 5 项）：片段特效用的播放头，整帧只取一次。
+    // （用户第 5 项）：片段特效用的播放头，整帧只取一次。
     const bool song_playing = _owner._model.IsPlaying();
     const double song_playhead = _owner._model.GetPlayheadBeats();
     const double grid_unit = _owner._model.GetGridUnitBeats();
-    // 第 141 轮：小节线按速度/拍号地图画（拍号中途变化时不再等距）。
+    // 小节线按速度/拍号地图画（拍号中途变化时不再等距）。
     const auto& tempo_map = _owner._model.GetTempoMap();
 
-    // 第 19 轮（用户问题 1/2）：lane 的位置/高度一律来自共享的 LaneLayout，
+    // （用户问题 1/2）：lane 的位置/高度一律来自共享的 LaneLayout，
     // 与左侧轨道栏逐行对应。折叠的绑定组成员在两侧都不占位（空间彻底取消，
     // 下面的轨道上移顶到组头下面），组头自己仍占一个半高的行。
     const auto& lanes = _owner._lanes;
     const int lane_count = (int) lanes.size();
 
     // 每行的 y/height（避免下面的绘制循环反复查表）。
-    // 第 153 轮：复用成员缓冲（播放时每帧一次 paint，不再每帧分配）。
+    // 复用成员缓冲（播放时每帧一次 paint，不再每帧分配）。
     auto& lane_rects = _lane_rects_buf;
     lane_rects.clear();
     lane_rects.reserve ((size_t) lane_count);
     for (const auto& lane : lanes)
         lane_rects.push_back (juce::Rectangle<int> (0, lane.y, getWidth(), lane.height));
-    const auto clip = g.getClipBounds();   // 第 153 轮：clip 外 lane 不画
+    const auto clip = g.getClipBounds();   // clip 外 lane 不画
 
     for (int i = 0; i < lane_count; ++i)
     {
@@ -2159,7 +2155,7 @@ void TimelineComponent::EditAreaComponent::paint (juce::Graphics& g)
 
         if (lane.kind == LaneKind::kModuleHeader)
         {
-            // 第 124 轮（用户："让轨道夹不再在编辑区中显示带颜色的长条"）：
+            // （用户："让轨道夹不再在编辑区中显示带颜色的长条"）：
             // 整行组色填充、5px 色条、上下彩色边框全部去掉，只留一行普通 lane
             // 底色 + 组名（左侧轨道头仍然负责显示组归属与组色）。
             const bool folded = _owner._model.IsModuleFolded (lane.module_id);
@@ -2179,13 +2175,13 @@ void TimelineComponent::EditAreaComponent::paint (juce::Graphics& g)
         if (! track.isValid())
             continue;
 
-        // 第 106 轮：lane 交替色走主题
+        // lane 交替色走主题
         august::ui::Theme::FillBackground (*this, g, rect.toFloat(),
                                            shade_a ? august::ui::Theme::Current().lane_a
                                                    : august::ui::Theme::Current().lane_b);
 
         // lane 只保留轨道色条，名称/类型等信息在左侧轨道栏展示。
-        // 模块竖条（第 7 轮）：模块内轨道 lane 前侧显示模块色竖条。
+        // 模块竖条：模块内轨道 lane 前侧显示模块色竖条。
         const int module_id = _owner._model.GetModuleIdOfTrack (lane.track_id);
         if (module_id > 0)
         {
@@ -2205,11 +2201,11 @@ void TimelineComponent::EditAreaComponent::paint (juce::Graphics& g)
     }
 
     //==========================================================================
-    // 第 83 轮（用户："让网格不再遮挡片段"）：网格线画在**片段之下**。
+    // （用户："让网格不再遮挡片段"）：网格线画在**片段之下**。
     // 原来这三组线放在 paint 末尾（片段之后画），于是每条小节线都压在片段上，
     // 波形/迷你音符被竖线切断。现在紧跟 lane 背景之后画，片段自然盖住网格。
     //==========================================================================
-    // 第 105 轮：网格线全部合并成 Path 一次描边 —— 内容宽度大 + 密网格时
+    // 网格线全部合并成 Path 一次描边 —— 内容宽度大 + 密网格时
     // （1/64 档可达数万条线）旧的三层 drawLine 循环会把消息线程拖死。
     EnsureGridPaths (grid_unit, px_per_second, tempo_map, clip);
     g.setColour (august::ui::Theme::Current().grid_line.darker (0.25f));
@@ -2217,13 +2213,13 @@ void TimelineComponent::EditAreaComponent::paint (juce::Graphics& g)
     g.setColour (kBeatLineColour());
     g.strokePath (_grid_beat_path, juce::PathStrokeType (1.0f));
 
-    // 第 141 轮：小节线再亮一档 —— 与拍线区分开，否则拍号变化（一小节 4 拍变 3 拍）
+    // 小节线再亮一档 —— 与拍线区分开，否则拍号变化（一小节 4 拍变 3 拍）
     // 在画面上看不出来。
     g.setColour (kBeatLineColour().brighter (0.45f));
     g.strokePath (_grid_bar_path, juce::PathStrokeType (1.6f));
 
     //--------------------------------------------------------------------------
-    // 第 141 轮：速度/拍号标记的竖线（画在网格之上、片段之下）。
+    // 速度/拍号标记的竖线（画在网格之上、片段之下）。
     // 标尺上那个小标签只能说明"这里有个标记"，真正让人看清"从哪一刀切"的是
     // 这条贯穿所有轨道的线。
     //--------------------------------------------------------------------------
@@ -2248,11 +2244,11 @@ void TimelineComponent::EditAreaComponent::paint (juce::Graphics& g)
         if (! track.isValid())
             continue;
         const auto clips = track.getChildWithName (kNodeClips);
-        // ★ 第 158 轮修正：**不能**在这里 `continue`。
-        //   录音中的目标轨一条片段都还没有（片段要等停止录音才落盘），旧写法
-        //   `if (!clips.isValid()) continue;` 会把整条 lane 跳过 —— 于是本轮新加的
-        //   "虚线临时片段 + 实时波形" 永远画不出来，用户看到的还是"录音时一片空白"。
-        //   现在改成只给下面的片段循环加守卫，lane 其余内容照常绘制。
+        // ★ 修正：**不能**在这里 `continue`。
+        // 录音中的目标轨一条片段都还没有（片段要等停止录音才落盘），旧写法
+        // `if (!clips.isValid()) continue;` 会把整条 lane 跳过 —— 于是新加的
+        // "虚线临时片段 + 实时波形" 永远画不出来，用户看到的还是"录音时一片空白"。
+        // 现在改成只给下面的片段循环加守卫，lane 其余内容照常绘制。
 
         const auto track_colour = juce::Colour ((juce::uint32) (int) track.getProperty (kPropTrackColour));
         // 本 lane 的纵向范围（来自共享 LaneLayout，不再假设均匀行高）。
@@ -2272,11 +2268,11 @@ void TimelineComponent::EditAreaComponent::paint (juce::Graphics& g)
             const int this_clip_id = (int) clip.getProperty (kPropClipId);
             const bool is_audio_clip = _owner._model.IsAudioClip (this_clip_id);
             const int clip_x = (int) _owner.BeatToX (start_beat);
-            // 第 142 轮：宽度跟着时间轴走（不是 length_beats * 每拍像素）。
-            //   · MIDI / pattern / 自动化：起止两点的像素差（跟随速度地图，BPM 高 = 窄）；
-            //   · 音频：按**片段自己起点 BPM** 换算的秒数画。音频不 warp，改后面的
-            //     BPM 标记不该让它变宽变窄 —— 宽度与引擎实际播放时长严格一致，
-            //     这就是用户要的"保证音频显示不出错"。
+            // 宽度跟着时间轴走（不是 length_beats * 每拍像素）。
+            // · MIDI / pattern / 自动化：起止两点的像素差（跟随速度地图，BPM 高 = 窄）；
+            // · 音频：按**片段自己起点 BPM** 换算的秒数画。音频不 warp，改后面的
+            // BPM 标记不该让它变宽变窄 —— 宽度与引擎实际播放时长严格一致，
+            // 这就是用户要的"保证音频显示不出错"。
             double clip_px = _owner.BeatToX (start_beat + length_beats)
                              - _owner.BeatToX (start_beat);
             if (is_audio_clip)
@@ -2284,7 +2280,7 @@ void TimelineComponent::EditAreaComponent::paint (juce::Graphics& g)
             const int clip_w = juce::jmax (8, (int) std::lround (clip_px));
 
             //==========================================================================
-            // 第 45 轮（性能，"主界面有大量片段时卡"）：**视口外的片段直接跳过**。
+            // （性能，"主界面有大量片段时卡"）：**视口外的片段直接跳过**。
             // 旧实现把**每一条**片段都走完整的"取属性 -> 取增益 -> 算不透明度 -> 绘制"，
             // 不管它在不在屏幕上（长工程 + 窄视口时绝大多数都在屏幕外）。
             // 先做一次区间求交，落在视口外的立刻 continue。
@@ -2298,27 +2294,37 @@ void TimelineComponent::EditAreaComponent::paint (juce::Graphics& g)
                                                          clip_w,
                                                          lane_height - 8);
 
-            // 片段音量（第 18 轮，用户问题 2）：片段不透明度直接反映它的音量——
+            // 片段音量（，用户问题 2）：片段不透明度直接反映它的音量——
             // 拉小音量就"变淡"，但永远保留一个最低不透明度（kClipMinOpacity），
             // 绝不会完全透明（否则看不到也点不到，无法再调回来）。
             const double clip_gain = _owner._model.GetClipGain ((int) clip.getProperty (kPropClipId));
             const float clip_opacity = ProjectModel::GainToOpacity (clip_gain);
             const bool gain_adjusted = std::fabs (clip_gain - 1.0) > 1.0e-6;
 
-            // 第 110 轮：亮色主题下把数据色调淡，避免饱和色块压在浅色画布上。
+            // 亮色主题下把数据色调淡，避免饱和色块压在浅色画布上。
             const auto clip_fill = august::ui::Theme::ClipFill (track_colour);
-            g.setColour (clip_fill.withAlpha (clip_fill.getFloatAlpha() * clip_opacity));
-            g.fillRect (clip_rect);
+            // （用户："在主界面，片段做渐变色"）：片段底色从左上稍亮
+            // 过渡到右下稍暗，保留原来的主题数据色和音量透明度语义。
+            {
+                const float a = clip_fill.getFloatAlpha() * clip_opacity;
+                juce::ColourGradient gradient (clip_fill.brighter (0.16f).withAlpha (a),
+                                               (float) clip_rect.getX(), (float) clip_rect.getY(),
+                                               clip_fill.darker (0.28f).withAlpha (a),
+                                               (float) clip_rect.getRight(), (float) clip_rect.getBottom(),
+                                               false);
+                g.setGradientFill (gradient);
+                g.fillRect (clip_rect);
+            }
             g.setColour (track_colour.brighter().withAlpha (clip_opacity));
             g.drawRect (clip_rect);
 
-            // 右缘改长把手（第 8 轮：音频/pattern 片段可拖右缘改长；
-            // 第 12 轮：自动化片段同样可拉长——片段长度 = 有效时间）。
+            // 右缘改长把手（音频/pattern 片段可拖右缘改长；
+            // 自动化片段同样可拉长——片段长度 = 有效时间）。
             const auto track_type = (TrackType) (int) track.getProperty (kPropTrackType);
             if (track_type == TrackType::kAudio || track_type == TrackType::kPattern
                 || track_type == TrackType::kAutomation
-                // 第 163 轮（用户："MIDI 片段也要有音频片段在尾巴的那个提示"）：
-                // 第 125 轮就已经让 MIDI 片段可拖右缘，但把手只画给音频/pattern/
+                // （用户："MIDI 片段也要有音频片段在尾巴的那个提示"）：
+                // 就已经让 MIDI 片段可拖右缘，但把手只画给音频/pattern/
                 // 自动化 —— 用户根本看不出 MIDI 也能拉长。这里补上同一条竖线。
                 || (track_type == TrackType::kInstrument && _owner._model.IsMIDIClip (this_clip_id)))
             {
@@ -2327,13 +2333,13 @@ void TimelineComponent::EditAreaComponent::paint (juce::Graphics& g)
                             clip_rect.getHeight() - 4);
             }
 
-            // 第 92 轮（用户："不要在片段的开头绘制一个橙色竖线"）：删掉这条
+            // （用户："不要在片段的开头绘制一个橙色竖线"）：删掉这条
             // 贯穿整个 lane 的片段起点对齐线。片段左缘本身已经有边线与圆角，
             // 再叠一条橙色竖线只会让每个片段看起来像"被标记过"。
             // （拖动时的吸附引导线保留，见 paint 末尾。）
 
             //==========================================================================
-            // 第 81 轮（用户："让在主轨道也显示音频轨道上音频片段的波形"）：
+            // （用户："让在主轨道也显示音频轨道上音频片段的波形"）：
             // 音频片段原来只画一个色块 + 文件名，完全看不出内容/静音/强弱。
             // 现在在片段内部画**峰值包络**（引擎在解码时算好缓存，这里只查表），
             // 并且与"源内偏移/片段长度"对齐 —— 切开过的右半段画的是它自己那一段。
@@ -2354,9 +2360,9 @@ void TimelineComponent::EditAreaComponent::paint (juce::Graphics& g)
                     // 源缓冲总长（用于把"拍"换算到包络下标）。
                     const double buffer_samples = _owner._engine.GetDecodedClipSampleLength (this_clip_id);
                     const double offset_beats = _owner._model.GetClipSourceOffsetBeats (this_clip_id);
-                    // 第 158 轮（用户定稿）：波形取源的方式也随**音频模式**变 ——
-                    //   · none：读指针走真实秒（与引擎同一公式），波形不能按拍缩放；
-                    //   · wsola/tape：音频被拉满整个拍跨，源位置 = 跨内比例 × 全长。
+                    // （用户定稿）：波形取源的方式也随**音频模式**变 ——
+                    // · none：读指针走真实秒（与引擎同一公式），波形不能按拍缩放；
+                    // · wsola/tape：音频被拉满整个拍跨，源位置 = 跨内比例 × 全长。
                     // 旧实现一律用"拍 × 变速倍率 × 每拍样本"，BPM 一变波形就和
                     // 真实内容错位（用户看到的就是"一听就不是原来那段"）。
                     const juce::String audio_mode_name
@@ -2388,7 +2394,7 @@ void TimelineComponent::EditAreaComponent::paint (juce::Graphics& g)
                             // 屏幕 x -> 片段内拍 -> 源采样 -> 包络列区间。
                             // 一个像素通常盖住多列（包络 2048 列、片段可能只有几十像素），
                             // 取**区间内的极值**才不会画出上下跳的锯齿。
-                            // 第 142 轮：一个像素盖多少拍不再固定（BPM 高 = 少），
+                            // 一个像素盖多少拍不再固定（BPM 高 = 少），
                             // 直接问时间轴这一像素跨到哪一拍。
                             const double abs_a = _owner.XToBeat ((double) px);
                             const double abs_b = _owner.XToBeat ((double) px + 1.0);
@@ -2439,17 +2445,17 @@ void TimelineComponent::EditAreaComponent::paint (juce::Graphics& g)
                 }
             }
 
-            // 第 107 轮（用户："automation 片段上 automation 字样和参数名重叠了，
+            // （用户："automation 片段上 automation 字样和参数名重叠了，
             // 把这个字样删掉"）：
-            //   ★ 真因：自动化片段创建时 kPropClipFileName 被写成固定串 "Automation"，
-            //     这里照常规片段画一遍名字；随后「自动化片段」分支又把**目标参数名**
-            //     画在**同一个** clip_rect.reduced(6,0) + centredLeft 上 —— 两段文字
-            //     完全重叠，看起来就是一堆重影。
-            //   自动化片段的标题 = 目标参数名（下面那个分支负责），所以这里跳过。
+            // ★ 真因：自动化片段创建时 kPropClipFileName 被写成固定串 "Automation"，
+            // 这里照常规片段画一遍名字；随后「自动化片段」分支又把**目标参数名**
+            // 画在**同一个** clip_rect.reduced(6,0) + centredLeft 上 —— 两段文字
+            // 完全重叠，看起来就是一堆重影。
+            // 自动化片段的标题 = 目标参数名（下面那个分支负责），所以这里跳过。
             const int clip_id_for_name = (int) clip.getProperty (kPropClipId);
             const bool is_automation_clip = _owner._model.IsAutomationClip (clip_id_for_name);
 
-            // 第 149 轮：take 信息**提前**算 —— 名字与左上角徽章必须共用同一份几何，
+            // take 信息**提前**算 —— 名字与左上角徽章必须共用同一份几何，
             // 否则名字永远被徽章压住（第一版就是这样：徽章盖掉了文件名的头几个字）。
             const int clip_take_count
                 = is_audio_clip ? _owner._model.GetClipTakeCount (clip_id_for_name) : 0;
@@ -2473,8 +2479,8 @@ void TimelineComponent::EditAreaComponent::paint (juce::Graphics& g)
             if (! is_automation_clip)
             {
                 const auto file_name = clip.getProperty (kPropClipFileName).toString();
-                // 第 149 轮：active take ≠ 主音频时名字前加 ◆（take 已切换的视觉
-                // 提示，颜色不改）—— 照第 146 轮轨道行 ❄ 前缀同一"前缀"模式。
+                // active take ≠ 主音频时名字前加 ◆（take 已切换的视觉
+                // 提示，颜色不改）—— 照轨道行 ❄ 前缀同一"前缀"模式。
                 g.setColour (august::ui::Theme::ReadableTextOn (clip_fill)
                                   .withAlpha (0.9f * clip_opacity));
                 g.setFont (juce::FontOptions (is_audio_clip ? 10.5f : 11.0f));
@@ -2488,7 +2494,7 @@ void TimelineComponent::EditAreaComponent::paint (juce::Graphics& g)
                 g.drawText (shown_name, name_area, juce::Justification::centredLeft);
             }
 
-            // 第 139 轮（用户："在未能成功加载的音频片段右上角标红色感叹号"）：
+            // （用户："在未能成功加载的音频片段右上角标红色感叹号"）：
             // 解码失败的片段（文件被移走/损坏）只显示一片空白，用户无从判断。
             if (is_audio_clip && _owner._engine.IsAudioClipFailedToLoad (clip_id_for_name))
             {
@@ -2504,9 +2510,9 @@ void TimelineComponent::EditAreaComponent::paint (juce::Graphics& g)
             }
 
             //==========================================================================
-            // 第 149 轮：take 角标（comping 前半）。有 take 的音频片段在**左上角**
+            // take 角标（comping 前半）。有 take 的音频片段在**左上角**
             // 画一个小徽章：T2/3 = 当前是第 2 个 take（主音频算第 1 个，共 3 个可
-            // 选项）；active = -1 显示「主 1/3」。照第 146 轮轨道行 ❄ 前缀的
+            // 选项）；active = -1 显示「主 1/3」。照轨道行 ❄ 前缀的
             // "名字前缀/角标"模式：只读模型计数，不造状态。
             // theme-ok：底色/文字全部走 Theme 槽位（accent / ReadableTextOn），
             // 无裸 Colour(0x…)。
@@ -2529,11 +2535,11 @@ void TimelineComponent::EditAreaComponent::paint (juce::Graphics& g)
             }
 
             //==========================================================================
-            // 第 150 轮（用户定稿）：音频片段**右上角**画时间基准模式角标。
-            //   wsola（默认）= 变速不变调 → 不画（每个片段都挂标签太吵）；
-            //   tape = 变速变调 → "变"；none = 不变速 → "原"。
-            // 几何/字体/配色照第 149 轮 take 徽章（左上角）：measure_font 测宽 →
-            //   jmax(18, 字宽+8)；高 14；圆角 4；半透明底 + ReadableTextOn 文字。
+            // （用户定稿）：音频片段**右上角**画时间基准模式角标。
+            // wsola（默认）= 变速不变调 → 不画（每个片段都挂标签太吵）；
+            // tape = 变速变调 → "变"；none = 不变速 → "原"。
+            // 几何/字体/配色照 take 徽章（左上角）：measure_font 测宽 →
+            // jmax(18, 字宽+8)；高 14；圆角 4；半透明底 + ReadableTextOn 文字。
             // 片段太窄/太矮时不画（糊成一团）；解码失败时给右上角红色 "!" 让位。
             //==========================================================================
             int audio_mode_badge_w = 0;
@@ -2580,7 +2586,7 @@ void TimelineComponent::EditAreaComponent::paint (juce::Graphics& g)
                 g.setFont (august::ui::UiFontOptions (10.0f));
                 g.setColour (august::ui::Theme::Current().text.withAlpha (juce::jmax (0.65f, clip_opacity)));
                 auto gain_area = clip_rect.reduced (6, 2);
-                if (audio_mode_badge_w > 0)   // 第 150 轮：给右上角模式角标让位
+                if (audio_mode_badge_w > 0)   // 给右上角模式角标让位
                     gain_area.setRight (gain_area.getRight() - audio_mode_badge_w - 4);
                 g.drawText (gain_text, gain_area, juce::Justification::topRight);
             }
@@ -2615,7 +2621,7 @@ void TimelineComponent::EditAreaComponent::paint (juce::Graphics& g)
                                      + (96.0 - clamped_pitch) * (mini_bottom - mini_top) / 60.0;
 
                     //==========================================================================
-                    // 第 103 轮 d（用户："录制出来的 MIDI 片段主窗口预览不是很正常"）：
+                    // d（用户："录制出来的 MIDI 片段主窗口预览不是很正常"）：
                     // 录音落片段时，最后一个音符可能跨过片段右缘、负拍位的循环残差也可能
                     // 落在片段外 —— 旧实现照原样画，迷你音符会画到片段外面、压到相邻片段上，
                     // 看起来就是"预览乱了"。这里统一夹到片段矩形内（并跳过完全在外的）。
@@ -2623,7 +2629,7 @@ void TimelineComponent::EditAreaComponent::paint (juce::Graphics& g)
                     const auto raw_rect = juce::Rectangle<int> (
                         (int) _owner.BeatToX (note_start),
                         (int) y,
-                        // 第 142 轮：音符宽 = 起止两点的像素差（时间轴不再等距）。
+                        // 音符宽 = 起止两点的像素差（时间轴不再等距）。
                         juce::jmax (2, (int) std::lround (_owner.BeatToX (note_start + note_len)
                                                           - _owner.BeatToX (note_start))),
                         juce::jmax (2, (int) ((mini_bottom - mini_top) / 60.0)));
@@ -2656,8 +2662,8 @@ void TimelineComponent::EditAreaComponent::paint (juce::Graphics& g)
                 }
             }
 
-            // 自动化片段（第 9 轮 P2-6）：绿色 + 曲线预览 + 目标标签。
-            // 第 12 轮：片段长度 = 有效时间——曲线只按片段内关键点求值；
+            // 自动化片段（ P2-6）：绿色 + 曲线预览 + 目标标签。
+            // 片段长度 = 有效时间——曲线只按片段内关键点求值；
             // 超出片段长度的关键点淡色显示（不生效）。
             if (_owner._model.IsAutomationClip ((int) clip.getProperty (kPropClipId)))
             {
@@ -2670,7 +2676,7 @@ void TimelineComponent::EditAreaComponent::paint (juce::Graphics& g)
                     if (point.first <= length_beats)
                         points.push_back (point);
                 }
-                // 第 158 轮：预览曲线要带每段张力（与编辑器/lane 同一套求值）。
+                // 预览曲线要带每段张力（与编辑器/lane 同一套求值）。
                 std::vector<august::AutomationKey> auto_keys;
                 std::vector<int> auto_key_ids;
                 for (const auto& info : _owner._model.GetAutomationKeyInfos (a_clip_id))
@@ -2719,7 +2725,7 @@ void TimelineComponent::EditAreaComponent::paint (juce::Graphics& g)
                     g.fillEllipse (x - 3.0f, y - 3.0f, 6.0f, 6.0f);
                 }
 
-                // 第 158 轮：片段预览里也标出段中点的渐变控制点（纯视觉；
+                // 片段预览里也标出段中点的渐变控制点（纯视觉；
                 // 时间轴上的拖动是"移动片段"，编辑渐变走双击进编辑器）。
                 if (curve_mode != 0 && clip_rect.getWidth() > 48.0f)
                 {
@@ -2752,21 +2758,19 @@ void TimelineComponent::EditAreaComponent::paint (juce::Graphics& g)
             }
 
             //==========================================================================
-            // 第 97 轮（用户第 5 项："给主界面的播放头经过片段加上类似音符的效果"）
-            //
-            //   · 刚碰到开头：整个片段猛地变亮，随后按拍位距离渐回正常；
-            //   · 经过中间：已扫过的部分留白色拖影（越靠播放头越白）；
-            //   · 播放头右侧一小段被"照亮"（40px，远小于拖影）；
-            //   · 离开：拖影按 exp(-超出拍数/0.45) 快速淡出（第 99 轮加快）。
-            //
+            // （用户第 5 项："给主界面的播放头经过片段加上类似音符的效果"）
+            // · 刚碰到开头：整个片段猛地变亮，随后按拍位距离渐回正常；
+            // · 经过中间：已扫过的部分留白色拖影（越靠播放头越白）；
+            // · 播放头右侧一小段被"照亮"（40px，远小于拖影）；
+            // · 离开：拖影按 exp(-超出拍数/0.45) 快速淡出（加快）。
             // ★ 纯几何无状态：时间线播放中每 30Hz 整片重绘，没有"视口裁剪跳过
-            //   状态更新"的问题；快速拖动播放头不会残留旧白影。
-            // ★ ScopedSaveState + reduceClipRegion：与第 95 轮同一条纪律，
-            //   分层绘制绝不污染共用 Graphics 的状态，也不会画到片段外面。
+            // 状态更新"的问题；快速拖动播放头不会残留旧白影。
+            // ★ ScopedSaveState + reduceClipRegion：与同一条纪律，
+            // 分层绘制绝不污染共用 Graphics 的状态，也不会画到片段外面。
             // ★ 性能：只处理播放头附近的片段，每个最多 3 次填充。
             //==========================================================================
             //======================================================================
-            // 第 100 轮（用户"中途暂停/离开片段拖尾不要立即消失"）：
+            // （用户"中途暂停/离开片段拖尾不要立即消失"）：
             // 暂停后特效不再瞬间消失 —— 记下暂停时刻，之后 1.4s 内按 exp(-t/700ms)
             // 继续画并整体淡出。_fx_stop_ms 在 timerCallback 里维护（见下）。
             //======================================================================
@@ -2809,13 +2813,13 @@ void TimelineComponent::EditAreaComponent::paint (juce::Graphics& g)
                     juce::Graphics::ScopedSaveState fx_state (g);
                     g.reduceClipRegion (clip_rect);
 
-                    // 第 176 轮：浅色主题下白色拖影/照亮几乎看不见，改用主题主文字色。
+                    // 浅色主题下白色拖影/照亮几乎看不见，改用主题主文字色。
                     const juce::Colour white (august::ui::Theme::Current().text);
 
-                    // ① 白色拖影：第 99 轮（用户"片段的拖尾有点长了"）——
+                    // ① 白色拖影：（用户"片段的拖尾有点长了"）——
                     // 不再从片段起点一路铺到播放头，只保留播放头**前 3 拍**的渐变
                     // （拖太长会把整条片段糊成一片白，反而看不出"经过"的感觉）。
-                    // 第 142 轮：3 拍在屏幕上有多少像素由**当前播放头处**的 BPM 决定。
+                    // 3 拍在屏幕上有多少像素由**当前播放头处**的 BPM 决定。
                     const int trail_span = juce::jmax (1, (int) std::lround (
                         _owner.BeatToX (song_playhead)
                             - _owner.BeatToX (juce::jmax (0.0, song_playhead - 3.0))));
@@ -2825,7 +2829,7 @@ void TimelineComponent::EditAreaComponent::paint (juce::Graphics& g)
                     const int trail_w = trail_x - trail_left;
                     if (trail_w > 1)
                     {
-                        // 第 100 轮（用户"最边缘 alpha 应该是完全透明"）：
+                        // （用户"最边缘 alpha 应该是完全透明"）：
                         // 远端从 0.05 改成 0.0 —— 渐变两端都全透明，与片段本体无缝。
                         juce::ColourGradient gr (white.withAlpha (0.0f * fade),
                                                  (float) trail_left, 0.0f,
@@ -2858,7 +2862,7 @@ void TimelineComponent::EditAreaComponent::paint (juce::Graphics& g)
         }
 
         //======================================================================
-        // 第 158 轮（用户："录音时要显示一个虚线构成的片段并也显示波形"）：
+        // （用户："录音时要显示一个虚线构成的片段并也显示波形"）：
         // 录音中在目标轨上画一个**虚线框**的临时片段 + 实时峰值波形。
         // 旧实现录完才出现片段 —— 录音途中时间轴一片空白，用户不知道有没有录上、
         // 录到哪了、电平多大。虚线 = "这个片段还没落盘，停止后才会变成实心"。
@@ -2932,7 +2936,7 @@ void TimelineComponent::EditAreaComponent::paint (juce::Graphics& g)
                 }
             }
 
-            // 第 176 轮：读数按录音底色自动取黑/白（原来写死白色，浅色下只有 1.5:1）。
+            // 读数按录音底色自动取黑/白（原来写死白色，浅色下只有 1.5:1）。
             g.setColour (august::ui::Theme::ReadableTextOn (
                 august::ui::Theme::Current().lane_b.interpolatedWith (
                     august::ui::Theme::Current().danger, 0.16f)));
@@ -2942,7 +2946,7 @@ void TimelineComponent::EditAreaComponent::paint (juce::Graphics& g)
         }
     }
 
-    // 第 83 轮：网格已移到片段之前（见 paint 开头），这里只保留覆盖层。
+    // 网格已移到片段之前（见 paint 开头），这里只保留覆盖层。
 
     // 拖拽时的吸附引导线
     if (_owner._drag_state.active)
@@ -2989,7 +2993,7 @@ void TimelineComponent::EditAreaComponent::paint (juce::Graphics& g)
         g.drawRect ((float) left, (float) top, (float) (right - left), (float) (bottom - top));
     }
 
-    // 第 22 轮：拖放高亮（某个音轨会接收这个音频文件时）。
+    // 拖放高亮（某个音轨会接收这个音频文件时）。
     if (_drag_track_id > 0)
     {
         const int lane_index = FindLaneIndexForTrack (lanes, _drag_track_id);
@@ -3007,16 +3011,16 @@ void TimelineComponent::EditAreaComponent::paint (juce::Graphics& g)
     }
 
     //==========================================================================
-    // 第 115 轮：鼓机模式的格子**直接画在主界面 lane 上**（不再开单独窗口）。
+    // 鼓机模式的格子**直接画在主界面 lane 上**（不再开单独窗口）。
     // ★ 缩放小时的性能保护：
-    //   ① 只遍历可视区 [first_col, last_col)，列数上限 6000；
-    //   ② 格宽 < 5px 完全不画空格子/网格线/数字，只画点亮的格子；
-    //   ③ 空格子用 RectangleList 一次批量填充，亮格才逐个画（数量 = 节奏点数）；
-    //   ④ 每帧只读一次 Notes，按可视列裁剪后存进 map。
+    // ① 只遍历可视区 [first_col, last_col)，列数上限 6000；
+    // ② 格宽 < 5px 完全不画空格子/网格线/数字，只画点亮的格子；
+    // ③ 空格子用 RectangleList 一次批量填充，亮格才逐个画（数量 = 节奏点数）；
+    // ④ 每帧只读一次 Notes，按可视列裁剪后存进 map。
     //==========================================================================
     {
         const double step_beats = juce::jmax (0.015625, grid_unit);
-        // 第 142 轮：格子宽不再是常量（BPM 高 = 窄）。这里用 0 拍处估一个值只做
+        // 格子宽不再是常量（BPM 高 = 窄）。这里用 0 拍处估一个值只做
         // "要不要画细节/空格子"的阈值判断，真正的每格宽度按 BeatToX 逐格算。
         const double cell_w = juce::jmax (0.5, _owner.BeatToX (step_beats)
                                                 - _owner.BeatToX (0.0));
@@ -3045,7 +3049,7 @@ void TimelineComponent::EditAreaComponent::paint (juce::Graphics& g)
             const double clip_start = clip.isValid()
                 ? (double) clip.getProperty (kPropClipStartBeat, 0.0) : 0.0;
             const int pitch = _owner._model.GetTrackDrumPitch (lane.track_id);
-            // 第 125 轮：格子只画在鼓机片段范围内，片段之外保留普通片段/空白。
+            // 格子只画在鼓机片段范围内，片段之外保留普通片段/空白。
             const double clip_end = clip.isValid()
                 ? clip_start + (double) clip.getProperty (kPropClipLengthBeats, 1.0) : 0.0;
             const int drum_first_col = clip.isValid()
@@ -3061,15 +3065,15 @@ void TimelineComponent::EditAreaComponent::paint (juce::Graphics& g)
                                     drum_first_col, drum_last_col)
                 : std::map<int, DrumCell>();
 
-            // 第 119 轮（用户："颜色应该跟随轨道颜色"）：格子用轨道色，不再用主题 accent。
+            // （用户："颜色应该跟随轨道颜色"）：格子用轨道色，不再用主题 accent。
             const auto drum_colour = juce::Colour ((juce::uint32) (int)
                 track.getProperty (juce::Identifier ("colour")));
             // 鼓机视图取代片段色块：先铺底，避免空格子透出半透明片段背景。
-            // 第 125 轮：只铺片段那一截，片段外仍是正常 lane 背景。
+            // 只铺片段那一截，片段外仍是正常 lane 背景。
             g.setColour (t.canvas_bg);
             g.fillRect (drum_x0, lane.y, juce::jmax (0, drum_x1 - drum_x0), lane.height);
             //==========================================================================
-            // 第 126 轮（用户："鼓机片段头放在片段上方"）：
+            // （用户："鼓机片段头放在片段上方"）：
             // 头改成片段**上方**的横条（轨道色 + 名称），整条都是拖动片段的手柄；
             // 格子区从头条下方开始。旧实现是左侧 10px 竖条，既挡住第一格、
             // 又看不出来是个"头"。
@@ -3132,7 +3136,7 @@ void TimelineComponent::EditAreaComponent::paint (juce::Graphics& g)
             }
 
             //==========================================================================
-            // 第 126 轮（用户："鼓机也要有闪白效果，在被触发的那个位置上"）：
+            // （用户："鼓机也要有闪白效果，在被触发的那个位置上"）：
             // 播放头落在某一格的时间范围内 → 这一格刷白，越接近格尾越淡
             //（30Hz 定时重绘，看起来就是一次"被触发"的闪）。
             //==========================================================================
@@ -3147,7 +3151,7 @@ void TimelineComponent::EditAreaComponent::paint (juce::Graphics& g)
                     g.fillRect (item.r);
                 if (playing_now)
                 {
-                    // 第 127 轮（用户："让鼓机音符闪白缓出更久一点"）：
+                    // （用户："让鼓机音符闪白缓出更久一点"）：
                     // 衰减窗口从一格放宽到三格，并改用二次曲线渐隐。
                     const double cell_start = (double) item.col * step_beats;
                     const double window = juce::jmax (1.0e-6, step_beats * 3.0);
@@ -3179,7 +3183,7 @@ void TimelineComponent::EditAreaComponent::paint (juce::Graphics& g)
     }
 
     //==========================================================================
-    // 第 117 轮（用户："组展开后下端没有加粗线表示组的范围"）。
+    // （用户："组展开后下端没有加粗线表示组的范围"）。
     // 组的最后一个成员 lane 底部画一条 3px 组色粗线 —— 左侧轨道头早就有这条线，
     // 右侧编辑区一直没有，展开的组看起来"不知道到哪结束"。
     //==========================================================================
@@ -3203,13 +3207,13 @@ void TimelineComponent::EditAreaComponent::paint (juce::Graphics& g)
                 }
             if (has_later_member)
                 continue;
-            // 第 125 轮（用户："让轨道夹的分界线还是用轨道夹的颜色"）：
+            // （用户："让轨道夹的分界线还是用轨道夹的颜色"）：
             // 恢复组色，但保持 1px 细线（不铺整条彩色粗条）。
             g.setColour (juce::Colour ((juce::uint32) _owner._model.GetModuleColour (mid))
                              .withAlpha (0.95f));
             g.fillRect (0, lane.GetBottom() - 1, getWidth(), 1);
 
-            // 第 129 轮（用户："轨道夹上端也要有像下端一样的分界线"）：
+            // （用户："轨道夹上端也要有像下端一样的分界线"）：
             // 再给"第一个成员"的 lane 顶部画同一条线，组的上下边界都看得见。
             bool has_earlier_member = false;
             for (int j = (int) i - 1; j >= 0; --j)
@@ -3225,7 +3229,7 @@ void TimelineComponent::EditAreaComponent::paint (juce::Graphics& g)
     }
 
     //--------------------------------------------------------------------------
-    // 第 147 轮：用户循环选区在编辑区上的高亮 —— 半透明色盖整个时间线高度 +
+    // 用户循环选区在编辑区上的高亮 —— 半透明色盖整个时间线高度 +
     // 两端 2px 竖线。绘制来源与标尺一致（模型选区优先，无选区时引擎焦点循环）。
     // 画在片段之上、播放头之下（0.10 alpha 只做"环境提示"，不挡内容）。
     //--------------------------------------------------------------------------
@@ -3254,7 +3258,7 @@ void TimelineComponent::EditAreaComponent::paint (juce::Graphics& g)
     }
 
     //==============================================================================
-    // 第 149 轮：循环录音提示。第 160 轮改判据：循环录音不再有独立开关，
+    // 循环录音提示。改判据：循环录音不再有独立开关，
     // 只要**本次录音落在循环区间里**（IsAudioLoopRecording）就显示 —— 否则
     // 旧的 IsLoopRecordEnabled()（那个菜单项已删）永远为 false，提示再也不出现。
     //==============================================================================
@@ -3277,7 +3281,7 @@ void TimelineComponent::EditAreaComponent::paint (juce::Graphics& g)
 }
 
 //==============================================================================
-// 第 160 轮：单击空白 lane 建片段的**延后执行**（双击要能被改写成设循环区间）。
+// 单击空白 lane 建片段的**延后执行**（双击要能被改写成设循环区间）。
 //==============================================================================
 void TimelineComponent::EditAreaComponent::ScheduleSpawnClip (int track_id, double beat)
 {
@@ -3326,12 +3330,12 @@ void TimelineComponent::EditAreaComponent::RunScheduledSpawn()
 //==============================================================================
 void TimelineComponent::EditAreaComponent::mouseDown (const juce::MouseEvent& event)
 {
-    // 第 160 轮：任何新的按下都先作废上一次排着的"建片段"延时任务
+    // 任何新的按下都先作废上一次排着的"建片段"延时任务
     //（那时它还来得及跑，说明用户没有双击，是一次普通点击但落在了别处）。
     ++_spawn_token;
     _spawn_pending = false;
 
-    // 第 19 轮（用户问题 1/2）：命中检测按共享 lane 列表（行高不固定）。
+    // （用户问题 1/2）：命中检测按共享 lane 列表（行高不固定）。
     // 多选状态用 lane 下标记录，与绘制/框选保持一致。
     const auto& lanes = _owner._lanes;
     const int lane_index = LaneIndexAtY (lanes, event.position.y);
@@ -3340,16 +3344,16 @@ void TimelineComponent::EditAreaComponent::mouseDown (const juce::MouseEvent& ev
 
     const auto& lane = lanes[(size_t) lane_index];
 
-    // 第 115 轮：鼓机模式轨道的格子优先处理（点亮 / 熄灭 / 起手势）。
+    // 鼓机模式轨道的格子优先处理（点亮 / 熄灭 / 起手势）。
     if (HandleDrumMouseDown (event))
         return;
 
     //==========================================================================
-    // 第 93 轮（用户第 2 项）：切割模式下，左键点片段 = 在此处切开。
+    // （用户第 2 项）：切割模式下，左键点片段 = 在此处切开。
     // 放在所有其它手势之前 —— 切割模式下点片段不应该顺便"选中/拖动"。
     // 切点吸附到网格（与拖动/放置保持同一套吸附规则）。
     //==========================================================================
-    if (_owner._clip_cut_mode && event.mods.isLeftButtonDown()
+    if (_owner.IsCutActive() && event.mods.isLeftButtonDown()
         && lane.kind == LaneKind::kTrack && lane.track_id > 0)
     {
         const auto cut_track = _owner._model.GetTrack (lane.track_id);
@@ -3357,9 +3361,11 @@ void TimelineComponent::EditAreaComponent::mouseDown (const juce::MouseEvent& ev
         const int hit_clip_id = _owner.HitTestClip (cut_track, raw_beat);
         if (hit_clip_id > 0)
         {
-            const double snapped = _owner.SnapBeatToGrid (raw_beat);
-            _owner._model.BeginUndoTransactionIfIdle ("split clip");   // 第 98 轮
-            // 第 174 轮：音频片段"画出来比模型 lengthBeats 长"时，先把长度对齐到
+            // 切割时按住 Shift = 不对齐网格，在指针处精确切。
+            const double snapped = event.mods.isShiftDown() ? raw_beat
+                                                            : _owner.SnapBeatToGrid (raw_beat);
+            _owner._model.BeginUndoTransactionIfIdle ("split clip");
+            // 音频片段"画出来比模型 lengthBeats 长"时，先把长度对齐到
             // 可见长度（含尾音），切割点落在可见范围内才不会被 SplitClipAt 拒绝。
             const double vis_len = _owner.GetClipVisualLengthBeats (hit_clip_id);
             const double cur_len = (double) _owner._model.GetClip (hit_clip_id)
@@ -3369,7 +3375,7 @@ void TimelineComponent::EditAreaComponent::mouseDown (const juce::MouseEvent& ev
             const int right_id = _owner._model.SplitClipAt (hit_clip_id, snapped);
             if (right_id > 0)
             {
-                // 第 103 轮 d：右半段在引擎里没有解码数据（按 clip_id 存）——
+                // d：右半段在引擎里没有解码数据（按 clip_id 存）——
                 // 把源片段的缓冲/采样率/峰值包络共享过去，右半段才有声音和波形。
                 if (_owner._model.IsAudioClip (hit_clip_id))
                     _owner._engine.CopyDecodedClipForSplit (hit_clip_id, right_id);
@@ -3400,7 +3406,7 @@ void TimelineComponent::EditAreaComponent::mouseDown (const juce::MouseEvent& ev
     // 双击 MIDI 片段：打开钢琴窗；双击 Pattern 片段：打开 Pattern 编辑器。
     if (event.mods.isLeftButtonDown() && event.getNumberOfClicks() >= 2)
     {
-        // 第 160 轮：双击到来 → 作废第 1 击排下的"建片段"延时任务。
+        // 双击到来 → 作废第 1 击排下的"建片段"延时任务。
         ++_spawn_token;
         _spawn_pending = false;
 
@@ -3434,7 +3440,7 @@ void TimelineComponent::EditAreaComponent::mouseDown (const juce::MouseEvent& ev
                 _owner.OnOpenPatternEditor (track_id, hit_clip_id);
             return;
         }
-        // 自动化片段（第 9 轮 P2-6）：双击打开自动化曲线编辑器。
+        // 自动化片段（ P2-6）：双击打开自动化曲线编辑器。
         if (track_type == TrackType::kAutomation && hit_clip_id > 0
             && _owner._model.IsAutomationClip (hit_clip_id))
         {
@@ -3442,12 +3448,12 @@ void TimelineComponent::EditAreaComponent::mouseDown (const juce::MouseEvent& ev
                 _owner.OnOpenAutomationEditor (track_id, hit_clip_id);
             return;
         }
-        // 第 125 轮：鼓机片段（含音频鼓机）双击不打开音频编辑器 ——
+        // 鼓机片段（含音频鼓机）双击不打开音频编辑器 ——
         // 它的编辑就是时间线上的格子，打开波形编辑器没有意义。
         if (hit_clip_id > 0 && _owner._model.IsDrumClip (hit_clip_id))
             return;
 
-        // 第 54 轮（用户要求）：双击音频片段打开**音频片段编辑器**
+        // （用户要求）：双击音频片段打开**音频片段编辑器**
         //（波形显示 + 选区 + 相位反转/选区音量/声道/归一化/切开…）。
         if (hit_clip_id > 0 && _owner._model.IsAudioClip (hit_clip_id))
         {
@@ -3486,20 +3492,20 @@ void TimelineComponent::EditAreaComponent::mouseDown (const juce::MouseEvent& ev
         if (hit_clip_id <= 0)
         {
             // 组轨道 lane 不创建片段；Pattern 轨道固定一个片段（已有则不重复创建）；
-            // 自动化轨道：点击空白创建自动化片段（第 9 轮 P2-6）。
+            // 自动化轨道：点击空白创建自动化片段（ P2-6）。
             if (track_type == TrackType::kGroup)
                 return;
-            // 第 160 轮：建片段延后 kSpawnDelayMs —— 让双击有机会改写成"设循环区间"
+            // 建片段延后 kSpawnDelayMs —— 让双击有机会改写成"设循环区间"
             //（见头文件里的说明）。单击体感仍然是"点一下就出来"。
             ScheduleSpawnClip (track_id, click_beat);
             return;
         }
 
         //==========================================================================
-        // 第 163 轮（用户："让我可以在主界面编辑自动化片段"）：
-        //   · 单击已有控制点（8px 内）→ 直接拖它（beat/value）；
-        //   · Alt+单击片段内空白 → 在该处加一个控制点并接着拖；
-        //   · 落在片段上但没点中控制点、也没按 Alt → 保持原语义（拖动整个片段）。
+        // （用户："让我可以在主界面编辑自动化片段"）：
+        // · 单击已有控制点（8px 内）→ 直接拖它（beat/value）；
+        // · Alt+单击片段内空白 → 在该处加一个控制点并接着拖；
+        // · 落在片段上但没点中控制点、也没按 Alt → 保持原语义（拖动整个片段）。
         // Ctrl = 精细模式：鼠标要走 10 倍距离，值/拍只动 1/10（见 mouseDrag）。
         //==========================================================================
         if (track_type == TrackType::kAutomation && hit_clip_id > 0
@@ -3561,8 +3567,15 @@ void TimelineComponent::EditAreaComponent::mouseDown (const juce::MouseEvent& ev
             }
         }
 
+        // Alt + 按下片段并拖动 = 画笔模式（向前/向后头尾相接复制）。
+        if (hit_clip_id > 0 && event.mods.isAltDown())
+        {
+            _owner.StartBrushClone (track_id, hit_clip_id, click_beat);
+            return;
+        }
+
         // 命中片段：开始拖拽（一次拖拽 = 一个可撤销组）。
-        // 第 8 轮：片段右缘 6px 内按下 = 改长（音频/pattern 片段；改长 = 截断/循环扩展）。
+        // 片段右缘 6px 内按下 = 改长（音频/pattern 片段；改长 = 截断/循环扩展）。
         _owner._model.BeginUndoTransaction ("move clip");
         for (const auto& clip : track.getChildWithName (kNodeClips))
         {
@@ -3588,12 +3601,16 @@ void TimelineComponent::EditAreaComponent::mouseDown (const juce::MouseEvent& ev
                 _owner._drag_state.drag_start_beat = click_beat;
                 _owner._drag_state.clip_original_start = start_beat;
                 _owner._drag_state.clip_original_length = length_beats;
+                _owner._drag_state.shift_stretch_active = false;
+                _owner._drag_state.shift_stretch_base_length = 0.0;
+                _owner._drag_state.shift_stretch_base_ratio = 1.0;
+                _owner._drag_state.shift_stretch_start_beat = 0.0;
                 _owner._drag_state.group_drag = was_selected && _owner._selected_clip_ids.size() > 1;
 
                 // 右缘改长：音频 / pattern / 自动化片段（自动化片段长度 = 有效时间，
-                // 第 12 轮；MIDI 片段长度随音符，不截断）。
+                // ；MIDI 片段长度随音符，不截断）。
                 const double edge_beat = start_beat + length_beats;
-                // 第 125 轮：MIDI 片段也能拖右缘拉长（不能短过最后一个音符）。
+                // MIDI 片段也能拖右缘拉长（不能短过最后一个音符）。
                 const bool can_resize = track_type == TrackType::kAudio
                                         || track_type == TrackType::kPattern
                                         || track_type == TrackType::kAutomation
@@ -3601,7 +3618,7 @@ void TimelineComponent::EditAreaComponent::mouseDown (const juce::MouseEvent& ev
                                             && _owner._model.IsMIDIClip (found_clip_id));
                 _owner._drag_state.resizing = can_resize
                                               && click_beat >= edge_beat
-                                                     // 第 142 轮：靠边 6 **像素**，不是 6/每拍像素
+                                                     // 靠边 6 **像素**，不是 6/每拍像素
                                                      // （高 BPM 段那样会变成很宽的拍数，整段都算"抓把手"）。
                                                      - _owner.BeatSpanForPixels (6.0, edge_beat);
 
@@ -3627,7 +3644,7 @@ void TimelineComponent::EditAreaComponent::mouseDown (const juce::MouseEvent& ev
 
 void TimelineComponent::EditAreaComponent::mouseDrag (const juce::MouseEvent& event)
 {
-    // 第 163 轮：拖自动化控制点（Ctrl = 10 倍精细，拍与值都按 1/10 位移）。
+    // 拖自动化控制点（Ctrl = 10 倍精细，拍与值都按 1/10 位移）。
     if (_auto_drag_active && _auto_drag_clip > 0)
     {
         const auto clip = _owner._model.GetClip (_auto_drag_clip);
@@ -3672,9 +3689,15 @@ void TimelineComponent::EditAreaComponent::mouseDrag (const juce::MouseEvent& ev
         return;
     }
 
-    // 第 115 轮：鼓机格子的"按住拖动设音量"。
+    // 鼓机格子的"按住拖动设音量"。
     if (HandleDrumMouseDrag (event))
         return;
+
+    if (_owner._drag_state.brush_active)
+    {
+        _owner.UpdateBrushClone (_owner.XToBeat (event.position.x));
+        return;
+    }
 
     if (_owner._marquee_state.active)
     {
@@ -3712,9 +3735,37 @@ void TimelineComponent::EditAreaComponent::mouseDrag (const juce::MouseEvent& ev
         }
     };
 
-    // 第 8 轮：右缘改长（音频截断 / pattern 按单循环扩展；不倍速）。
+    // 右缘改长（音频截断 / pattern 按单循环扩展；不倍速）。
     if (_owner._drag_state.resizing)
     {
+        // （用户："按住 shift 并拉伸音频结尾会等比拉伸音频（默认变调）"）：
+        // Shift 从"只关吸附"升级为等比变速：拖右缘改变的是 stretchRatio（与长度联动），
+        // 整段音频素材随长度伸缩；none 就默认切成 tape（变调），已有 wsola 则保持
+        // 不变调模式。起点/倍率用按下时的基准，避免逐帧累计漂移。
+        const bool audio_clip = _owner._model.IsAudioClip (_owner._drag_state.clip_id);
+        if (audio_clip && (event.mods.isShiftDown() || _owner._drag_state.shift_stretch_active))
+        {
+            auto& ds = _owner._drag_state;
+            if (! ds.shift_stretch_active)
+            {
+                ds.shift_stretch_active = true;
+                ds.shift_stretch_base_length = (double) _owner._model.GetClip (
+                    ds.clip_id).getProperty (kPropClipLengthBeats, ds.clip_original_length);
+                ds.shift_stretch_base_ratio = _owner._model.GetClipStretchRatio (ds.clip_id);
+                ds.shift_stretch_start_beat = current_beat;
+                if (_owner._model.GetClipAudioMode (ds.clip_id) == "none")
+                    _owner._model.SetClipAudioMode (ds.clip_id, "tape");
+            }
+            const double desired_length = juce::jmax (
+                0.25, ds.shift_stretch_base_length + (current_beat - ds.shift_stretch_start_beat));
+            const double new_ratio = juce::jlimit (
+                0.25, 4.0, ds.shift_stretch_base_ratio * ds.shift_stretch_base_length / desired_length);
+            // SetClipStretchRatio 自己按 旧倍率/新倍率 联动长度，保持撤销同一步。
+            _owner._model.SetClipStretchRatio (ds.clip_id, new_ratio);
+            auto_scroll_right();
+            _owner._edit_area.repaint();
+            return;
+        }
         const bool snap_enabled = ! event.mods.isShiftDown();
         double new_length = juce::jmax (0.25, _owner._drag_state.clip_original_length + delta);
         if (snap_enabled)
@@ -3724,7 +3775,7 @@ void TimelineComponent::EditAreaComponent::mouseDrag (const juce::MouseEvent& ev
                                                             + new_length)
                                          - _owner._drag_state.clip_original_start);
         }
-        // 第 125 轮：MIDI 片段不能短过最后一个音符的末尾。
+        // MIDI 片段不能短过最后一个音符的末尾。
         {
             const int resizing_clip = _owner._drag_state.clip_id;
             const auto clip = _owner._model.GetClip (resizing_clip);
@@ -3749,7 +3800,7 @@ void TimelineComponent::EditAreaComponent::mouseDrag (const juce::MouseEvent& ev
     if (_owner._drag_state.group_drag)
     {
         //==========================================================================
-        // 第 126 轮（用户："多个片段被框选时无法向前移动"）：
+        // （用户："多个片段被框选时无法向前移动"）：
         // 旧实现在**位移量**上调用 SnapBeatToGrid —— 那个函数是给"绝对拍"用的，
         // 内部 floor + jmax(0, ...)：负位移一律变成 0（向左完全动不了），
         // 正位移不足一格也变成 0（向右要拖过半格以上才动）。
@@ -3786,15 +3837,15 @@ void TimelineComponent::EditAreaComponent::mouseDrag (const juce::MouseEvent& ev
     _owner._edit_area.repaint();
 }
 
-// 第 124 轮（用户："统一各种操作逻辑，让各种操作可以通过 delete 完成"）：
+// （用户："统一各种操作逻辑，让各种操作可以通过 delete 完成"）：
 // 时间线选中片段后按 Delete/Backspace 直接删除，整批一步撤销。
 //==============================================================================
-// 第 125 轮（用户："右键一个片段可以把它变成鼓机片段"）：
-//   · 音频片段 -> 换成一段 4 小节的 MIDI 片段（原音频片段被替换）；
-//   · MIDI 片段 -> 长度不变，但**有内容且不是鼓机格式**时拒绝转换
-//     （鼓机格式 = 所有音符都是 oneShot 且音高等于该轨鼓机音高）；
-//   · 空 MIDI 片段 -> 直接转换；
-//   · 再次右键同一片段 = 取消。
+// （用户："右键一个片段可以把它变成鼓机片段"）：
+// · 音频片段 -> 换成一段 4 小节的 MIDI 片段（原音频片段被替换）；
+// · MIDI 片段 -> 长度不变，但**有内容且不是鼓机格式**时拒绝转换
+// （鼓机格式 = 所有音符都是 oneShot 且音高等于该轨鼓机音高）；
+// · 空 MIDI 片段 -> 直接转换；
+// · 再次右键同一片段 = 取消。
 // drumClip 是片段属性；同时把轨道 drumMode 设上，供旧代码 / pattern 编辑器兼容读取。
 //==============================================================================
 void TimelineComponent::ConvertClipToDrum (int track_id, int clip_id)
@@ -3820,7 +3871,7 @@ void TimelineComponent::ConvertClipToDrum (int track_id, int clip_id)
         const double four_bars = (double) _model.GetTimeSigNum() * 4.0
                                  / (double) juce::jmax (1, _model.GetTimeSigDen()) * 4.0;
         _model.BeginUndoTransaction (juce::String (u8"转为鼓机片段"));
-        // 第 125 轮修正：**不卸载**解码数据 —— 音频鼓机要用原音频发声。
+        // 修正：**不卸载**解码数据 —— 音频鼓机要用原音频发声。
         // 保留 id / 起点 / 音频数据，只加触发点与鼓机标记。
         _model.ConvertAudioClipToDrumClip (clip_id, four_bars);
         _model.SetTrackDrumMode (track_id, true);
@@ -3880,7 +3931,7 @@ bool TimelineComponent::DeleteSelectedClips()
 }
 
 //==============================================================================
-// 第 93 轮（用户第 2 项）：切割模式开关。
+// （用户第 2 项）：切割模式开关。
 // 打开时换成十字光标（"这里可以切"的即时反馈），关掉恢复普通光标。
 //==============================================================================
 void TimelineComponent::SetClipCutMode (bool on)
@@ -3889,14 +3940,111 @@ void TimelineComponent::SetClipCutMode (bool on)
         return;
 
     _clip_cut_mode = on;
-    _edit_area.setMouseCursor (on ? juce::MouseCursor::CrosshairCursor
-                                  : juce::MouseCursor::NormalCursor);
+    RefreshModifierCursor (juce::ModifierKeys::getCurrentModifiersRealtime());
     repaint();
+}
+
+void TimelineComponent::SetTabCutHeld (bool held)
+{
+    if (_tab_cut_held == held)
+        return;
+    _tab_cut_held = held;
+    RefreshModifierCursor (juce::ModifierKeys::getCurrentModifiersRealtime());
+    repaint();
+}
+
+// 按住 Alt = 画笔光标；Ctrl = 框选光标；切割/按住 Tab = 十字光标。
+// 光标与实际手势看同一个判据，不会出现“指针像画笔但拖出框选”。
+void TimelineComponent::RefreshModifierCursor (const juce::ModifierKeys& mods)
+{
+    if (IsCutActive() || mods.isAltDown())
+        _edit_area.setMouseCursor (juce::MouseCursor::CrosshairCursor);
+    else if (mods.isCtrlDown())
+        _edit_area.setMouseCursor (juce::MouseCursor::PointingHandCursor);
+    else
+        _edit_area.setMouseCursor (juce::MouseCursor::NormalCursor);
+}
+
+void TimelineComponent::EditAreaComponent::mouseMove (const juce::MouseEvent& event)
+{
+    _owner.RefreshModifierCursor (event.mods);
+}
+
+void TimelineComponent::StartBrushClone (int track_id, int clip_id, double click_beat)
+{
+    ignoreUnused (click_beat);
+    const auto clip = _model.GetClip (clip_id);
+    if (! clip.isValid())
+        return;
+    auto& ds = _drag_state;
+    ds = DragState {};
+    ds.brush_active = true;
+    ds.brush_track = track_id;
+    ds.brush_source = clip_id;
+    ds.brush_source_start = (double) clip.getProperty (kPropClipStartBeat, 0.0);
+    ds.brush_source_len = juce::jmax (0.25, GetClipVisualLengthBeats (clip_id));
+    ds.brush_last_slot = 0;
+    _selected_clip_ids.clear();
+    _selected_clip_ids.push_back (clip_id);
+    _model.BeginUndoTransaction (juce::String (u8"画笔复制片段"));
+    _edit_area.repaint();
+}
+
+void TimelineComponent::UpdateBrushClone (double pointer_beat)
+{
+    auto& ds = _drag_state;
+    if (! ds.brush_active || ds.brush_source_len <= 1.0e-6 || ds.brush_source <= 0)
+        return;
+    const double rel = (pointer_beat - ds.brush_source_start) / ds.brush_source_len;
+    const int slot = (int) std::floor (rel);
+    if (slot == 0 || slot == ds.brush_last_slot)
+        return;
+    const auto track = _model.GetTrack (ds.brush_track);
+    if (! track.isValid())
+        return;
+
+    auto make_slot = [this, &ds] (int s)
+    {
+        if (s == 0)
+            return;
+        const double target_start = ds.brush_source_start + (double) s * ds.brush_source_len;
+        if (target_start < 0.0)
+            return;
+        const auto tr = _model.GetTrack (ds.brush_track);
+        if (! tr.isValid())
+            return;
+        // 只在空白区域复制（头尾相接位被占就不覆盖）。
+        for (const auto& c : tr.getChildWithName (kNodeClips))
+        {
+            const int cid = (int) c.getProperty (kPropClipId);
+            const double cs = (double) c.getProperty (kPropClipStartBeat, 0.0);
+            const double cl = GetClipVisualLengthBeats (cid);
+            if (target_start < cs + cl - 1.0e-6 && target_start + ds.brush_source_len > cs + 1.0e-6)
+                return;
+        }
+        DuplicateClipAt (ds.brush_track, ds.brush_source, target_start);
+    };
+
+    if (slot > ds.brush_last_slot)
+        for (int s = ds.brush_last_slot + 1; s <= slot; ++s)
+            make_slot (s);
+    else
+        for (int s = ds.brush_last_slot - 1; s >= slot; --s)
+            make_slot (s);
+    ds.brush_last_slot = slot;
+    _edit_area.repaint();
 }
 
 void TimelineComponent::EditAreaComponent::mouseUp (const juce::MouseEvent& event)
 {
-    ignoreUnused (event);
+    if (_owner._drag_state.brush_active)
+    {
+        _owner._drag_state.brush_active = false;
+        _owner._drag_state.brush_last_slot = 0;
+        _owner.RefreshModifierCursor (event.mods);
+        _owner._edit_area.repaint();
+        return;
+    }
     if (_auto_drag_active)
     {
         _auto_drag_active = false;
@@ -3905,7 +4053,7 @@ void TimelineComponent::EditAreaComponent::mouseUp (const juce::MouseEvent& even
         return;
     }
 
-    // 第 115 轮：收掉鼓机手势（试听 NoteOff）。
+    // 收掉鼓机手势（试听 NoteOff）。
     if (_drum_gesture.active)
     {
         HandleDrumMouseUp();
@@ -3914,13 +4062,15 @@ void TimelineComponent::EditAreaComponent::mouseUp (const juce::MouseEvent& even
 
     if (_owner._marquee_state.active)
     {
-        // 框选结束：选中与矩形相交的片段。
-        _owner._selected_clip_ids.clear();
+        // 与笔记本一样的异或框选（已选中 → 取消；未选中 → 选中）；
+        // 空框选（没碰到任何片段）则取消当前所有选中。
         const double left = juce::jmin (_owner._marquee_state.start_beat, _owner._marquee_state.current_beat);
         const double right = juce::jmax (_owner._marquee_state.start_beat, _owner._marquee_state.current_beat);
         const int top_lane = juce::jmin (_owner._marquee_state.start_lane, _owner._marquee_state.current_lane);
         const int bottom_lane = juce::jmax (_owner._marquee_state.start_lane, _owner._marquee_state.current_lane);
 
+        std::vector<int> selection = _owner._selected_clip_ids;
+        bool hit_any = false;
         const auto& lanes = _owner._lanes;
         for (int i = 0; i < (int) lanes.size(); ++i)
         {
@@ -3938,9 +4088,19 @@ void TimelineComponent::EditAreaComponent::mouseUp (const juce::MouseEvent& even
                 const double start_beat = (double) clip.getProperty (kPropClipStartBeat);
                 const double length_beats = _owner.GetClipVisualLengthBeats (sel_clip_id);
                 if (start_beat < right && start_beat + length_beats > left)
-                    _owner._selected_clip_ids.push_back (sel_clip_id);
+                {
+                    hit_any = true;
+                    const auto it = std::find (selection.begin(), selection.end(), sel_clip_id);
+                    if (it != selection.end())
+                        selection.erase (it);
+                    else
+                        selection.push_back (sel_clip_id);
+                }
             }
         }
+        if (! hit_any)
+            selection.clear();
+        _owner._selected_clip_ids = std::move (selection);
 
         _owner._marquee_state.active = false;
         _owner._edit_area.repaint();
@@ -3971,11 +4131,11 @@ void TimelineComponent::EditAreaComponent::mouseUp (const juce::MouseEvent& even
 void TimelineComponent::EditAreaComponent::mouseWheelMove (const juce::MouseEvent& event,
                                                           const juce::MouseWheelDetails& wheel)
 {
-    // 第 115 轮：鼓机亮格滚轮调音量（优先于片段音量 / 视图滚动）。
+    // 鼓机亮格滚轮调音量（优先于片段音量 / 视图滚动）。
     if (HandleDrumWheel (event, wheel))
         return;
 
-    // 第 18 轮（用户问题 2）：鼠标**悬停在音频片段上**时，滚轮调整该片段的音量
+    // （用户问题 2）：鼠标**悬停在音频片段上**时，滚轮调整该片段的音量
     // （要有透明度视觉反馈）。Ctrl+滚轮仍然保留给"水平缩放"，
     // 这样"调音量"和"缩视图"不会互相抢。
     if (! event.mods.isCtrlDown() && ! event.mods.isAltDown())
@@ -3987,7 +4147,7 @@ void TimelineComponent::EditAreaComponent::mouseWheelMove (const juce::MouseEven
         {
             const auto track = _owner._model.GetTrack (lanes[(size_t) lane_index].track_id);
             const int hit_clip_id = _owner.HitTestClip (track, _owner.XToBeat (event.position.x));
-            // 第 83 轮（用户 14："让 midi 片段不能通过滚轮调音量（这是音频专属，现在有误导性）"）：
+            // （用户 14："让 midi 片段不能通过滚轮调音量（这是音频专属，现在有误导性）"）：
             // 只有**音频片段**才响应滚轮音量。MIDI/Pattern/自动化片段上滚滚轮，
             // 以前也会悄悄改 clip.gain（虽然渲染上不影响 MIDI 发声），把人误导成"调了没用"。
             // 现在直接不消费这个滚轮事件，让它继续走下面的视图滚动。
@@ -4004,7 +4164,7 @@ void TimelineComponent::EditAreaComponent::mouseWheelMove (const juce::MouseEven
     }
 
     //==========================================================================
-    // 第 163 轮（用户："让 ctrl 时可以微调控制点/滚轮（所需路程变为十倍）"）：
+    // （用户："让 ctrl 时可以微调控制点/滚轮（所需路程变为十倍）"）：
     // Ctrl + 滚轮**悬停在音频片段上** = 1/10 步长调片段音量（精细）；
     // 不在片段上时 Ctrl+滚轮仍是水平缩放 —— 两个手势按"指针位置"分开，不抢。
     //==========================================================================
@@ -4044,7 +4204,7 @@ void TimelineComponent::EditAreaComponent::mouseWheelMove (const juce::MouseEven
 
     // 保持鼠标下的拍不变：content_x = scroll_x + mouse_x；鼠标位置是内容坐标（含滚动偏移），
     // 缩放后按视口内相对位置重算滚动值（P3-7 修复：滚动后缩放不再跳回起始位置）。
-    // 第 142 轮：缩放后 BeatToX 变的是"秒 → 像素"，所以用 BeatToX 反推内容坐标，
+    // 缩放后 BeatToX 变的是"秒 → 像素"，所以用 BeatToX 反推内容坐标，
     // 不能再用 mouse_beat * ppb（那是等距拍的算法，缩放锚点会漂）。
     const int scroll_x = _owner._viewport.getViewPositionX();
     const double mouse_beat = _owner.XToBeat (event.position.x);
@@ -4071,8 +4231,7 @@ int TimelineComponent::HitTestClip (const juce::ValueTree& track, double beat) c
 }
 
 //==============================================================================
-// 片段音量（第 18 轮，用户问题 2）。
-//
+// 片段音量（，用户问题 2）。
 // 滚轮：线性增益步进（每格 0.05，约 0.4dB），钳到 [0, kMaxClipGain]。
 // 一次滚轮手势 = 一个可撤销操作（BeginUndoTransaction），所以 Ctrl+Z 一次撤销
 // 整段滚轮调整，而不是逐格撤销。
@@ -4096,7 +4255,7 @@ bool TimelineComponent::AdjustClipGain (int clip_id, double delta_gain)
     return true;
 }
 
-// 【第 31 轮】右键 "淡入/淡出..."：输入拍数（0 = 关闭）。线性淡变，
+// 【】右键 "淡入/淡出..."：输入拍数（0 = 关闭）。线性淡变，
 // 播放时由 MixClipIntoBuffer 按片段内相对位置应用。
 void TimelineComponent::ShowClipFadeDialog (int clip_id, bool is_fade_in)
 {
@@ -4139,7 +4298,7 @@ void TimelineComponent::ShowClipFadeDialog (int clip_id, bool is_fade_in)
 
 // 右键 "Clip Volume..."：输入 dB 值精确设置（同时给出当前值作为默认文本）。
 //==============================================================================
-// 第 127 轮：鼓机 MIDI 键自由输入（0~127）。改键时把已有格子一起迁移 ——
+// 鼓机 MIDI 键自由输入（0~127）。改键时把已有格子一起迁移 ——
 // 鼓机片段是"单音色"的，音符音高换了，格子还是原来那些格子。
 //==============================================================================
 void TimelineComponent::ShowDrumKeyDialog (int track_id, int clip_id)
@@ -4237,19 +4396,37 @@ void TimelineComponent::ShowClipContextMenu (int track_id, int clip_id, double c
 
     if (clip_id > 0)
     {
-        // 第 117 轮（用户："pattern 片段删不掉"）：pattern 片段也能删。
+        // （用户："pattern 片段删不掉"）：pattern 片段也能删。
         // （旧实现写死"pattern 片段固定存在"，菜单里压根没有删除项。）
+        const bool clip_in_sel = std::find (_selected_clip_ids.begin(), _selected_clip_ids.end(),
+                                           clip_id) != _selected_clip_ids.end();
+        const bool multi_sel = clip_in_sel && _selected_clip_ids.size() > 1;
+        const juce::String sel_suffix = multi_sel
+            ? (juce::String (u8"（") + juce::String ((int) _selected_clip_ids.size())
+               + juce::String (u8" 个）"))
+            : juce::String();
         menu.addItem (3, juce::String (u8"删除片段"));
-        menu.addItem (4, juce::String (u8"复制片段"));
-        menu.addItem (6, juce::String (u8"复制片段副本"));   // 第 9 轮 P3-9：原片段右侧复制一份
-        // 第 125 轮：鼓机不再由轨道头开关，而是把**这一个片段**转成鼓机片段。
+        menu.addItem (4, juce::String (u8"复制片段") + sel_suffix);
+        menu.addItem (6, juce::String (u8"复制片段副本") + sel_suffix);
+        // 在片段上新建一条绑定自动化轨道（接到本轨默认推子）。
+        if (track_type != TrackType::kAutomation && ! _model.IsAutomationClip (clip_id))
+        {
+            juce::PopupMenu bind_menu;
+            bind_menu.addItem (700, juce::String (u8"音量（接到本轨默认推子）"));
+            bind_menu.addItem (701, juce::String (u8"声像（接到本轨默认推子）"));
+            bind_menu.addItem (702, juce::String (u8"音高（接到本轨默认推子）"));
+            bind_menu.addSeparator();
+            bind_menu.addItem (703, juce::String (u8"空（新建自动化曲线）"));
+            menu.addSubMenu (juce::String (u8"新建绑定自动化轨道"), bind_menu);
+        }
+        // 鼓机不再由轨道头开关，而是把**这一个片段**转成鼓机片段。
         if (track_type == TrackType::kInstrument || track_type == TrackType::kAudio)
         {
             const bool is_drum = _model.IsDrumClip (clip_id);
             menu.addSeparator();
             menu.addItem (50, is_drum ? juce::String (u8"取消鼓机片段")
                                       : juce::String (u8"转为鼓机片段"));
-            // 第 125 轮：鼓机片段右键设置触发的 MIDI 键（audio 鼓机没有 MIDI 键）。
+            // 鼓机片段右键设置触发的 MIDI 键（audio 鼓机没有 MIDI 键）。
             if (is_drum && _model.IsMIDIClip (clip_id) && ! _model.IsAudioClip (clip_id))
             {
                 static const std::pair<int, const char*> kDrumKeys[] = {
@@ -4262,7 +4439,7 @@ void TimelineComponent::ShowClipContextMenu (int track_id, int clip_id, double c
                 for (int i = 0; i < (int) juce::numElementsInArray (kDrumKeys); ++i)
                     key_menu.addItem (60 + i, kDrumKeys[i].second, true,
                                       kDrumKeys[i].first == cur);
-                // 第 127 轮（用户："MIDI 键不能局限于那几个鼓，键要让用户能自己输"）
+                // （用户："MIDI 键不能局限于那几个鼓，键要让用户能自己输"）
                 key_menu.addSeparator();
                 key_menu.addItem (68, juce::String (u8"输入 MIDI 键…   ")
                                        + juce::String (cur));
@@ -4272,12 +4449,12 @@ void TimelineComponent::ShowClipContextMenu (int track_id, int clip_id, double c
         if (track_type == TrackType::kAudio)
         {
             menu.addItem (7, juce::String (u8"替换音频文件…"));   // P3-9：换文件并重新解码
-            // 第 18 轮（用户问题 2）：右键输入数值调整片段音量。
+            // （用户问题 2）：右键输入数值调整片段音量。
             menu.addSeparator();
             menu.addItem (30, juce::String (u8"片段音量 (Clip Volume)...  ")
                               + ProjectModel::GainToDbText (_model.GetClipGain (clip_id)));
             menu.addItem (31, juce::String (u8"片段音量重置为 0 dB"));
-            // 【第 31 轮】音频片段基础编辑（切开 / 相位反转 / 淡入淡出）。
+            // 【】音频片段基础编辑（切开 / 相位反转 / 淡入淡出）。
             // 切点 = 右键点击的位置（click_beat）；必须落在片段内部才能切开。
             menu.addSeparator();
             const double clip_start_beat =
@@ -4303,11 +4480,11 @@ void TimelineComponent::ShowClipContextMenu (int track_id, int clip_id, double c
                                      : juce::String (u8"关闭")));
 
             //======================================================================
-            // 第 149 轮：take 选择（comping 前半）。有 take 的音频片段才出现这一节。
+            // take 选择（comping 前半）。有 take 的音频片段才出现这一节。
             // 序号约定：主音频算第 1 个，take_index i（0 基）显示为 "Take i+2"；
             // 总数 = GetClipTakeCount() + 1（主音频不计入 take 数）。
             //======================================================================
-            // 第 150 轮（用户定稿）：音频片段时间基准三模式。
+            // （用户定稿）：音频片段时间基准三模式。
             // wsola = 变速不变调（默认，占拍数恒定）；tape = 变速变调；
             // none = 不变速（一个采样不扭，长度随 BPM 拉长/缩短）。
             {
@@ -4345,7 +4522,7 @@ void TimelineComponent::ShowClipContextMenu (int track_id, int clip_id, double c
         menu.addItem (5, juce::String (u8"在此粘贴片段"));
     }
 
-    // 自动化片段（第 10 轮规格）：菜单顶部列出最近操作过的 3 个控件快速绑定。
+    // 自动化片段（规格）：菜单顶部列出最近操作过的 3 个控件快速绑定。
     if (track_type == TrackType::kAutomation && clip_id > 0)
     {
         menu.addSeparator();
@@ -4364,12 +4541,12 @@ void TimelineComponent::ShowClipContextMenu (int track_id, int clip_id, double c
         }
     }
 
-    // 第 160 轮（用户："时间轴现在不需要一个'循环Take'"）：
-    // 第 158 轮起循环录音不再需要开关 —— 时间轴上有循环区间、按下录音就是循环录，
+    // （用户："时间轴现在不需要一个'循环Take'"）：
+    // 循环录音不再需要开关 —— 时间轴上有循环区间、按下录音就是循环录，
     // 第 2 圈起自动新建轨道。旧的「循环录音（每圈一个 take）」菜单项既与这套语义
     // 冲突，又会让人以为要手动打开，已删除。
 
-    // 第 155 轮（用户："右键时间轴下半部分不显示结构标记新建"）：
+    // （用户："右键时间轴下半部分不显示结构标记新建"）：
     // 片段区（标尺以下）以前只有片段菜单，想新建标记必须跑去顶部那条细带子。
     // 现在把**同一组**标记条目挂到片段右键菜单末尾：结构标记 + 拍号标记，
     // 文案与顶部标记带完全一致（都带"第 N 小节第 M 拍"）。
@@ -4381,7 +4558,7 @@ void TimelineComponent::ShowClipContextMenu (int track_id, int clip_id, double c
     AddTempoMarkerMenuItems (menu, click_beat, 510);
 
     //==========================================================================
-    // 第 157 轮（用户："时间轴不应该分上下半，右键哪里显示的菜单应该一样"）：
+    // （用户："时间轴不应该分上下半，右键哪里显示的菜单应该一样"）：
     // 下面这几组原来只在标尺右键出现（标尺刻度 / 标记自身编辑 / 选区），
     // 现在并进同一份菜单 —— 标尺和片段区调用同一个 ShowClipContextMenu。
     // id 600+ 避开了片段菜单的 1..510。
@@ -4420,7 +4597,7 @@ void TimelineComponent::ShowClipContextMenu (int track_id, int clip_id, double c
                         [this, track_id, clip_id, click_beat, track_type,
                          marker_index, loop_a] (int result)
                         {
-                            // 第 157 轮：上下半共用的视图 / 标记 / 选区条目。
+                            // 上下半共用的视图 / 标记 / 选区条目。
                             if (result == 600 || result == 601)
                             {
                                 SetRulerScale (result == 600 ? RulerScale::kBeats
@@ -4467,7 +4644,7 @@ void TimelineComponent::ShowClipContextMenu (int track_id, int clip_id, double c
                                 }
                                 return;
                             }
-                            // 第 155 轮：标记条目先处理并返回，不参与下面那串片段动作。
+                            // 标记条目先处理并返回，不参与下面那串片段动作。
                             if (result == 500)
                             {
                                 const double at = juce::jmax (0.0, SnapBeatToGrid (click_beat));
@@ -4502,7 +4679,13 @@ void TimelineComponent::ShowClipContextMenu (int track_id, int clip_id, double c
                             }
                             else if (result == 4 && clip_id > 0)
                             {
-                                CopyClipToClipboard (clip_id);
+                                const bool multi = _selected_clip_ids.size() > 1
+                                    && std::find (_selected_clip_ids.begin(), _selected_clip_ids.end(),
+                                                 clip_id) != _selected_clip_ids.end();
+                                if (multi)
+                                    CopySelectedClips();
+                                else
+                                    CopyClipToClipboard (clip_id);
                             }
                             else if (result == 5)
                             {
@@ -4510,7 +4693,17 @@ void TimelineComponent::ShowClipContextMenu (int track_id, int clip_id, double c
                             }
                             else if (result == 6 && clip_id > 0)
                             {
-                                DuplicateClip (track_id, clip_id);
+                                const bool multi = _selected_clip_ids.size() > 1
+                                    && std::find (_selected_clip_ids.begin(), _selected_clip_ids.end(),
+                                                 clip_id) != _selected_clip_ids.end();
+                                if (multi)
+                                    DuplicateSelectedClips();
+                                else
+                                    DuplicateClip (track_id, clip_id);
+                            }
+                            else if (result >= 700 && result <= 703 && clip_id > 0)
+                            {
+                                CreateBoundAutomationTrack (track_id, clip_id, result - 700);
                             }
                             else if (result == 7 && clip_id > 0)
                             {
@@ -4519,7 +4712,7 @@ void TimelineComponent::ShowClipContextMenu (int track_id, int clip_id, double c
                             else if ((result == 400 || result == 401 || result == 402)
                                      && clip_id > 0)
                             {
-                                // 第 150 轮：音频模式三选一（SetClipAudioMode 自带 undo）。
+                                // 音频模式三选一（SetClipAudioMode 自带 undo）。
                                 if (result == 400)
                                     _model.SetClipAudioMode (clip_id, "tape");
                                 else if (result == 401)
@@ -4553,7 +4746,7 @@ void TimelineComponent::ShowClipContextMenu (int track_id, int clip_id, double c
                             }
                             else if (result == 30 && clip_id > 0)
                             {
-                                // 第 18 轮（用户问题 2）：输入 dB 数值设置片段音量。
+                                // （用户问题 2）：输入 dB 数值设置片段音量。
                                 ShowClipGainDialog (clip_id);
                             }
                             else if (result == 31 && clip_id > 0)
@@ -4562,7 +4755,7 @@ void TimelineComponent::ShowClipContextMenu (int track_id, int clip_id, double c
                                 _model.SetClipGain (clip_id, 1.0);
                                 _edit_area.repaint();
                             }
-                            // 【第 31 轮】音频片段基础编辑。
+                            // 【】音频片段基础编辑。
                             else if (result == 40 && clip_id > 0)
                             {
                                 // 在右键点击的位置切开（右段源内偏移自动接续）。
@@ -4587,7 +4780,7 @@ void TimelineComponent::ShowClipContextMenu (int track_id, int clip_id, double c
                                 ShowClipFadeDialog (clip_id, false);
                             }
                             //==================================================================
-                            // 第 160 轮：菜单项 90（旧的「循环录音（每圈一个 take）」）已删除。
+                            // 菜单项 90（旧的「循环录音（每圈一个 take）」）已删除。
                             // 分支保留成显式空操作，只为让旧版布局里残留在回调里的 id 不会
                             // 掉进下面的 take 选择分支（id 空间重叠时最怕"点了没反应还改了别的"）。
                             //==================================================================
@@ -4598,8 +4791,8 @@ void TimelineComponent::ShowClipContextMenu (int track_id, int clip_id, double c
                             {
                                 // 选 take：主音频 = -1，Take i+2 = result - 201（0 基 take_index）。
                                 // ★ 必须走**引擎**的 ApplyClipTake：它解码 take 文件再写
-                                //   activeTake。只改模型属性的话，播放和波形都不会变
-                                //   （切 take 看起来"没反应"），这是第 149 轮实测踩到的坑。
+                                // activeTake。只改模型属性的话，播放和波形都不会变
+                                // （切 take 看起来"没反应"），这是实测踩到的坑。
                                 const int want_take = result == 200 ? -1 : result - 201;
                                 const juce::String take_error
                                     = _engine.ApplyClipTake (clip_id, want_take);
@@ -4649,74 +4842,95 @@ void TimelineComponent::ShowClipContextMenu (int track_id, int clip_id, double c
                         });
 }
 
-// 复制片段到原片段右侧（P3-9）：音频片段重新解码；MIDI 片段复制音符。
+// 复制片段到原片段右侧（单个）。
 void TimelineComponent::DuplicateClip (int track_id, int clip_id)
 {
     const auto clip = _model.GetClip (clip_id);
     if (! clip.isValid())
         return;
-
     const double start_beat = (double) clip.getProperty (kPropClipStartBeat);
-    const double length_beats = (double) clip.getProperty (kPropClipLengthBeats);
-    const juce::String file_path = clip.getProperty (juce::Identifier ("filePath")).toString();
+    DuplicateClipAt (track_id, clip_id, start_beat + GetClipVisualLengthBeats (clip_id));
+}
 
-    // 自动化片段（第 10 轮）：复制目标/插值模式/关键点。
-    if (_model.IsAutomationClip (clip_id))
+// 复制片段副本（多选 = 整组复制，第一个复本片段头挨着来源选区的尾巴）。
+void TimelineComponent::DuplicateSelectedClips()
+{
+    struct Item { ClipboardClip entry; double len = 0.0; };
+    std::vector<Item> items;
+    double min_start = 1.0e30, max_end = 0.0;
+    for (const int id : _selected_clip_ids)
     {
-        const int new_id = _model.AddAutomationClip (track_id, start_beat + length_beats,
-                                                     length_beats);
-        if (new_id <= 0)
-            return;
-        _model.SetAutomationTarget (new_id, _model.GetAutomationTarget (clip_id));
-        _model.SetAutomationCurveMode (new_id, _model.GetAutomationCurveMode (clip_id));
-        // 第 158 轮：重复片段时把每段张力一起带过去（否则副本会变成直线）。
-        for (const auto& info : _model.GetAutomationKeyInfos (clip_id))
-        {
-            const int point_id = _model.AddAutomationPoint (new_id, info.beat, info.value);
-            if (point_id > 0 && std::abs (info.tension) > 1.0e-6)
-                _model.SetAutomationPointTension (new_id, point_id, info.tension);
-        }
-        return;
+        const auto clip = _model.GetClip (id);
+        if (! clip.isValid())
+            continue;
+        Item it;
+        it.entry = MakeClipboardEntry (clip);
+        it.len = GetClipVisualLengthBeats (id);
+        min_start = juce::jmin (min_start, it.entry.start_beat);
+        max_end = juce::jmax (max_end, it.entry.start_beat + it.len);
+        items.push_back (std::move (it));
     }
-
-    if (_model.IsMIDIClip (clip_id))
-    {
-        const int new_id = _model.AddMIDIClip (track_id, start_beat + length_beats, length_beats);
-        if (new_id <= 0)
-            return;
-        const auto notes = _model.GetNotesTree (clip_id);
-        if (notes.isValid())
-        {
-            for (const auto& note : notes)
-            {
-                _model.AddNote (new_id,
-                                (int) note.getProperty (kPropNotePitch),
-                                (double) note.getProperty (kPropNoteStartBeat),
-                                (double) note.getProperty (kPropNoteLengthBeats),
-                                (double) note.getProperty (kPropNoteVelocity));
-            }
-        }
+    if (items.empty())
         return;
-    }
-
-    if (file_path.isNotEmpty())
+    _model.BeginUndoTransaction (juce::String (u8"复制片段副本"));
+    std::vector<int> new_selection;
+    for (const auto& it : items)
     {
-        const int new_id = _model.AddAudioClip (track_id, start_beat + length_beats,
-                                                length_beats, juce::File (file_path));
+        if (it.entry.track_id <= 0)
+            continue;
+        const int new_id = CreateClipCopyFromEntry (it.entry, it.entry.track_id,
+                                                    max_end + (it.entry.start_beat - min_start));
         if (new_id > 0)
-        {
-            const double length_seconds = _engine.LoadAudioClip (new_id, file_path);
-            if (length_seconds > 0.0)
-                // 第 141 轮：秒 -> 拍按**落点所在段**的速度换算（时间轴上有速度标记时，
-                // 用 0 拍那个速度会把片段长度算错，后面的片段全部错位）。
-                _model.SetClipLengthBeats (new_id,
-                                           _model.BeatsForSecondsAtBeat (start_beat + length_beats,
-                                                                         length_seconds),
-                                           false);
-            // 第 18 轮：片段音量随复制带走。
-            _model.SetClipGain (new_id, _model.GetClipGain (clip_id), false);
-        }
+            new_selection.push_back (new_id);
     }
+    if (! new_selection.empty())
+        _selected_clip_ids = std::move (new_selection);
+    _edit_area.repaint();
+}
+
+int TimelineComponent::DuplicateClipAt (int track_id, int clip_id, double start_beat)
+{
+    const auto clip = _model.GetClip (clip_id);
+    if (! clip.isValid() || track_id <= 0)
+        return 0;
+    return CreateClipCopyFromEntry (MakeClipboardEntry (clip), track_id, start_beat);
+}
+
+// 在源片段上新建绑定自动化轨道。
+// kind: 0 = 音量，1 = 声像，2 = 音高（都指向源轨默认推子），3 = 空自动化曲线。
+void TimelineComponent::CreateBoundAutomationTrack (int track_id, int clip_id, int kind)
+{
+    const auto src_track = _model.GetTrack (track_id);
+    const auto src_clip = _model.GetClip (clip_id);
+    if (! src_track.isValid() || ! src_clip.isValid())
+        return;
+    const double start_beat = (double) src_clip.getProperty (kPropClipStartBeat, 0.0);
+    const double length_beats = juce::jmax (0.25, GetClipVisualLengthBeats (clip_id));
+    _model.BeginUndoTransaction (juce::String (u8"新建绑定自动化轨道"));
+    const int auto_track = _model.AddAutomationTrack();
+    if (auto_track <= 0)
+        return;
+    const juce::String src_name = src_track.getProperty (juce::Identifier ("name")).toString();
+    static const char* kPrefix[] = { "音量自动化 · ", "声像自动化 · ",
+                                    "音高自动化 · ", "自动化 · " };
+    _model.SetTrackName (auto_track,
+        juce::String::fromUTF8 (kPrefix[juce::jlimit (0, 3, kind)]) + src_name);
+    const int new_clip = _model.AddAutomationClip (auto_track, start_beat, length_beats);
+    if (new_clip <= 0)
+        return;
+    juce::String target;
+    if (kind == 0)
+        target = "track:" + juce::String (track_id) + ":volume";
+    else if (kind == 1)
+        target = "track:" + juce::String (track_id) + ":pan";
+    else if (kind == 2)
+        target = "track:" + juce::String (track_id) + ":pitch";
+    if (target.isNotEmpty())
+        _model.SetAutomationTarget (new_clip, target);
+    _model.SetAutomationCurveMode (new_clip, 1);
+    _selected_clip_ids.clear();
+    _selected_clip_ids.push_back (new_clip);
+    repaint();
 }
 
 // 更换音频片段文件（P3-9）：重新解码并修正长度。
@@ -4746,12 +4960,12 @@ void TimelineComponent::ReplaceAudioClipFile (int, int clip_id)
                                   clip.setProperty (kPropClipFileName, file.getFileName (), nullptr);
                                   const double length_seconds =
                                       _engine.LoadAudioClip (clip_id, file.getFullPathName());
-                                  // 第 171 轮：音频鼓机片段换音频只换发声采样，
+                                  // 音频鼓机片段换音频只换发声采样，
                                   // 格子循环长度保持原样（否则 1 秒采样会把 4 小节
                                   // 片段截短，后面的格子全丢）。
                                   if (length_seconds > 0.0 && ! _model.IsDrumClip (clip_id))
                                   {
-                                      // 第 141 轮：按片段起点所在段的速度换算。
+                                      // 按片段起点所在段的速度换算。
                                       const double clip_start_beat =
                                           (double) clip.getProperty (kPropClipStartBeat, 0.0);
                                       const double length_beats =
@@ -4761,7 +4975,7 @@ void TimelineComponent::ReplaceAudioClipFile (int, int clip_id)
                               });
 }
 
-// 第 22 轮（用户要求）：把磁盘上的音频文件放到指定轨道/拍位置。
+// （用户要求）：把磁盘上的音频文件放到指定轨道/拍位置。
 // 菜单导入（ChooseAndAddAudioClip）与**拖放**（EditAreaComponent::filesDropped）
 // 共用这一条链路，保证两条路径行为完全一致（含"解码失败就移除片段"的兜底）。
 int TimelineComponent::AddAudioFileToTrack (int track_id, double click_beat, const juce::File& file)
@@ -4779,7 +4993,7 @@ int TimelineComponent::AddAudioFileToTrack (int track_id, double click_beat, con
     const double length_seconds = _engine.LoadAudioClip (new_clip_id, file.getFullPathName());
     if (length_seconds > 0.0)
     {
-        // 第 141/174 轮：按落点所在段的速度曲线换算秒 -> 拍。
+        // 按落点所在段的速度曲线换算秒 -> 拍。
         const double length_beats = _model.BeatsForSecondsAtBeat (snapped_beat, length_seconds);
         auto clip = _model.GetClip (new_clip_id);
         if (clip.isValid())
@@ -4803,7 +5017,7 @@ int TimelineComponent::ImportAudioFileAt (int track_id, double beat, const juce:
 }
 
 //==============================================================================
-// 第 83 轮（用户 20："支持拖入 midi 生成片段"）：菜单里本来就有这段逻辑，
+// （用户 20："支持拖入 midi 生成片段"）：菜单里本来就有这段逻辑，
 // 但写在 FileChooser 的 lambda 里，拖放路径调不到。抽成同步函数让两者共用。
 //==============================================================================
 int TimelineComponent::ImportMidiFileAt (int track_id, double beat, const juce::File& file)
@@ -4828,7 +5042,9 @@ int TimelineComponent::ImportMidiFileAt (int track_id, double beat, const juce::
 
     for (const auto& note : data.notes)
         _model.AddNote (new_clip_id, note.pitch, note.start_beat,
-                        note.length_beats, note.velocity);
+                        note.length_beats, note.velocity, false, note.channel);
+    if (! data.mpe_events.empty())
+        _model.SetClipMpeData (new_clip_id, august::SerializeMpeEvents (data.mpe_events));
     return new_clip_id;
 }
 
@@ -4855,7 +5071,7 @@ void TimelineComponent::ChooseAndAddAudioClip (int track_id, double click_beat)
 void TimelineComponent::AddMIDIClipAt (int track_id, double click_beat)
 {
     const double snapped_beat = SnapBeatToGrid (click_beat);
-    // 第 141 轮：新片段长度按**落点所在小节**的小节长算（4 小节）——
+    // 新片段长度按**落点所在小节**的小节长算（4 小节）——
     // 拍号中途变化后，仍用 0 那段的小节长会让片段正好卡在半个小节上。
     const double length_beats = 4.0 * _model.GetBeatsPerBarAt (snapped_beat);
     _model.AddMIDIClip (track_id, snapped_beat, length_beats);
@@ -4863,13 +5079,13 @@ void TimelineComponent::AddMIDIClipAt (int track_id, double click_beat)
 
 void TimelineComponent::AddPatternClipAt (int track_id, double click_beat)
 {
-    // 第 4 轮：pattern 固定一个片段（固定长度），已有片段不再重复创建。
+    // pattern 固定一个片段（固定长度），已有片段不再重复创建。
     if (_model.GetNumClips (track_id) > 0)
         return;
 
     const double snapped_beat = SnapBeatToGrid (click_beat);
     const double length_beats = 16.0;   // 固定长度（用户可在 pattern 编辑器中修改）
-    // 第 100 轮（用户第 8 项）：新建 pattern 自动建同名"组"，
+    // （用户第 8 项）：新建 pattern 自动建同名"组"，
     // 之后 pattern 内轨道的默认出口就是它（见 PatternEditorWindow::AddTrack）。
     if (const int pattern_clip_id = _model.AddPatternClip (track_id, snapped_beat, length_beats);
         pattern_clip_id > 0)
@@ -4878,7 +5094,7 @@ void TimelineComponent::AddPatternClipAt (int track_id, double click_beat)
     }
 }
 
-// 自动化片段（第 9 轮 P2-6）：点击自动化轨道空白处创建（16 拍默认长度，
+// 自动化片段（ P2-6）：点击自动化轨道空白处创建（16 拍默认长度，
 // 目标未绑定前不发声；双击片段打开曲线编辑器）。
 void TimelineComponent::AddAutomationClipAt (int track_id, double click_beat)
 {
@@ -4905,7 +5121,7 @@ void TimelineComponent::ImportMIDIFile (int track_id, double click_beat)
                               [this, track_id, click_beat] (const juce::FileChooser& fc)
                               {
                                   const auto file = fc.getResult();
-                                  // 第 83 轮：与拖放共用同一段导入逻辑。
+                                  // 与拖放共用同一段导入逻辑。
                                   if (file.existsAsFile())
                                       ImportMidiFileAt (track_id, click_beat, file);
                                   august::ClearChoosersLater (this, _pending_choosers);
@@ -4926,7 +5142,7 @@ void TimelineComponent::CopySelectedClips()
 
 TimelineComponent::ClipboardClip TimelineComponent::MakeClipboardEntry (const juce::ValueTree& clip)
 {
-    // 第 164 轮：字段读法只有一处实现 —— ClipClipboard::MakeEntry
+    // 字段读法只有一处实现 —— ClipClipboard::MakeEntry
     //（pattern 编辑器复制时用的是同一个函数，不会再出现"这边少带鼓机标记"）。
     return ClipClipboard::MakeEntry (_model, clip);
 }
@@ -4948,13 +5164,73 @@ void TimelineComponent::PasteClipsAt (int track_id, double beat)
 }
 
 //==============================================================================
-// 第 164 轮（用户："这些说明你还是没有真的把 pattern 内和 pattern 外一视同仁"）：
+// （用户："这些说明你还是没有真的把 pattern 内和 pattern 外一视同仁"）：
 // 粘贴的唯一实现。`fallback_track_id > 0` = 粘到指定轨道（右键菜单）；
 // `<= 0` = 用条目自己的来源轨道（Ctrl+V）。
-//
 // 旧实现里"右键粘贴"和"Ctrl+V 粘贴"是两份复制粘贴的代码：加一个新属性
 //（比如鼓机标记）必须记得两边都写，忘一处就变成"某种粘贴方式丢东西"。
 //==============================================================================
+// 按一个剪贴板条目在指定轨道/起点生成一个副本。
+int TimelineComponent::CreateClipCopyFromEntry (const ClipboardClip& entry, int target_track,
+                                                double start_beat)
+{
+    if (target_track <= 0)
+        return 0;
+    const double at = juce::jmax (0.0, start_beat);
+
+    // 自动化片段：与音频/MIDI 片段同样支持复制粘贴。
+    if (entry.automation_target.isNotEmpty() || ! entry.automation_points.empty())
+    {
+        const int new_clip_id = _model.AddAutomationClip (target_track, at, entry.length_beats);
+        if (new_clip_id <= 0)
+            return 0;
+        _model.SetAutomationTarget (new_clip_id, entry.automation_target);
+        _model.SetAutomationCurveMode (new_clip_id, entry.automation_curve_mode);
+        for (size_t pi = 0; pi < entry.automation_points.size(); ++pi)
+        {
+            const int point_id = _model.AddAutomationPoint (
+                new_clip_id, entry.automation_points[pi].first,
+                entry.automation_points[pi].second);
+            if (point_id > 0 && pi < entry.automation_tensions.size()
+                && std::abs (entry.automation_tensions[pi]) > 1.0e-6)
+                _model.SetAutomationPointTension (new_clip_id, point_id,
+                                                  entry.automation_tensions[pi]);
+        }
+        return new_clip_id;
+    }
+
+    if (entry.file_path.isNotEmpty())
+    {
+        const int new_clip_id = _model.AddAudioClip (
+            target_track, at, entry.length_beats, juce::File (entry.file_path));
+        if (new_clip_id <= 0)
+            return 0;
+        _engine.LoadAudioClip (new_clip_id, entry.file_path);
+        _model.SetClipGain (new_clip_id, entry.gain, false);
+        if (entry.is_drum)
+        {
+            _model.SetClipDrum (new_clip_id, true);
+            for (const auto& note : entry.notes)
+                _model.AddNote (new_clip_id, std::get<0> (note), std::get<1> (note),
+                                std::get<2> (note), std::get<3> (note), true);
+        }
+        return new_clip_id;
+    }
+
+    const int new_clip_id = _model.AddMIDIClip (target_track, at, entry.length_beats);
+    if (new_clip_id <= 0)
+        return 0;
+    for (const auto& note : entry.notes)
+    {
+        _model.AddNote (new_clip_id, std::get<0> (note), std::get<1> (note),
+                        std::get<2> (note), std::get<3> (note),
+                        entry.is_drum, std::get<4> (note));
+    }
+    if (entry.mpe_data.isNotEmpty())
+        _model.SetClipMpeData (new_clip_id, entry.mpe_data);
+    return new_clip_id;
+}
+
 void TimelineComponent::PasteClipboardAt (int fallback_track_id, double beat)
 {
     auto& clipboard = ClipClipboard::Items();
@@ -4973,85 +5249,11 @@ void TimelineComponent::PasteClipboardAt (int fallback_track_id, double beat)
     {
         const double offset = entry.start_beat - min_start;
         const int target_track = fallback_track_id > 0 ? fallback_track_id : entry.track_id;
-        if (target_track <= 0)
-            continue;
-
-        // 自动化片段（第 10 轮）：与音频/MIDI 片段同样支持复制粘贴。
-        if (entry.automation_target.isNotEmpty() || ! entry.automation_points.empty())
-        {
-            const int new_clip_id = _model.AddAutomationClip (
-                target_track, paste_base + offset, entry.length_beats);
-            if (new_clip_id > 0)
-            {
-                ++pasted;
-                _model.SetAutomationTarget (new_clip_id, entry.automation_target);
-                _model.SetAutomationCurveMode (new_clip_id, entry.automation_curve_mode);
-                for (size_t pi = 0; pi < entry.automation_points.size(); ++pi)
-                {
-                    const int point_id = _model.AddAutomationPoint (
-                        new_clip_id, entry.automation_points[pi].first,
-                        entry.automation_points[pi].second);
-                    // 第 158 轮：段内张力一起恢复（缺失按 0 = 直线）。
-                    if (point_id > 0 && pi < entry.automation_tensions.size()
-                        && std::abs (entry.automation_tensions[pi]) > 1.0e-6)
-                        _model.SetAutomationPointTension (new_clip_id, point_id,
-                                                          entry.automation_tensions[pi]);
-                }
-            }
-            continue;
-        }
-
-        if (entry.file_path.isNotEmpty())
-        {
-            const int new_clip_id = _model.AddAudioClip (
-                target_track, paste_base + offset, entry.length_beats,
-                juce::File (entry.file_path));
-            if (new_clip_id > 0)
-            {
-                ++pasted;
-                _engine.LoadAudioClip (new_clip_id, entry.file_path);
-                // 第 18 轮：片段音量随粘贴恢复。
-                _model.SetClipGain (new_clip_id, entry.gain, false);
-                //--------------------------------------------------------------------------
-                // 第 164 轮：鼓机片段要把**标记 + 格子**一起恢复。
-                // 旧实现只搬 filePath，粘出来的是一整段连续音频 —— 用户看到的是
-                // "复制了鼓机，粘过去却变成了普通音频片段"。
-                //--------------------------------------------------------------------------
-                if (entry.is_drum)
-                {
-                    _model.SetClipDrum (new_clip_id, true);
-                    for (const auto& note : entry.notes)
-                        _model.AddNote (new_clip_id,
-                                        std::get<0> (note),
-                                        std::get<1> (note),
-                                        std::get<2> (note),
-                                        std::get<3> (note),
-                                        true);
-                }
-            }
-        }
-        else
-        {
-            const int new_clip_id = _model.AddMIDIClip (
-                target_track, paste_base + offset, entry.length_beats);
-            if (new_clip_id > 0)
-            {
-                ++pasted;
-                for (const auto& note : entry.notes)
-                {
-                    _model.AddNote (new_clip_id,
-                                    std::get<0> (note),
-                                    std::get<1> (note),
-                                    std::get<2> (note),
-                                    std::get<3> (note),
-                                    entry.is_drum);
-                }
-            }
-        }
+        if (CreateClipCopyFromEntry (entry, target_track, paste_base + offset) > 0)
+            ++pasted;
     }
 
-    // 一条都没粘上（例如剪贴板来自 pattern 内轨道、而当前主树没有那条轨道）：
-    // 明确告知，而不是"点了没反应"。
+    // 一条都没粘上：明确告知。
     if (pasted == 0)
     {
         juce::AlertWindow::showMessageBoxAsync (
@@ -5064,8 +5266,35 @@ void TimelineComponent::PasteClipboardAt (int fallback_track_id, double beat)
 
 void TimelineComponent::PasteClips()
 {
-    // Ctrl+V：粘到条目自己的来源轨道；粘贴点 = 播放头。
-    PasteClipboardAt (-1, _model.GetPlayheadBeats());
+    // Ctrl+V = “复制片段副本”——放在来源选区尾巴之后，
+    // 第一个片段头挨着来源尾巴（不再贴到播放头）。
+    auto& clipboard = ClipClipboard::Items();
+    if (clipboard.empty())
+        return;
+    double min_start = clipboard[0].start_beat;
+    double max_end = 0.0;
+    for (const auto& entry : clipboard)
+    {
+        min_start = juce::jmin (min_start, entry.start_beat);
+        max_end = juce::jmax (max_end, entry.start_beat + entry.length_beats);
+    }
+    _model.BeginUndoTransaction (juce::String (u8"粘贴片段副本"));
+    int pasted = 0;
+    for (const auto& entry : clipboard)
+    {
+        if (entry.track_id <= 0)
+            continue;
+        const double start = max_end + (entry.start_beat - min_start);
+        if (CreateClipCopyFromEntry (entry, entry.track_id, start) > 0)
+            ++pasted;
+    }
+    if (pasted == 0)
+    {
+        juce::AlertWindow::showMessageBoxAsync (
+            juce::MessageBoxIconType::InfoIcon,
+            juce::String (u8"粘贴失败"),
+            juce::String (u8"剪贴板里的片段找不到对应轨道。"));
+    }
 }
 
 bool TimelineComponent::keyPressed (const juce::KeyPress& key)
@@ -5104,12 +5333,11 @@ bool TimelineComponent::keyPressed (const juce::KeyPress& key)
     }
 
     //--------------------------------------------------------------------------
-    // 第 147 轮：数字键跳标记；**第 163 轮改成 Ctrl+数字**。
-    //
+    // 数字键跳标记；**改成 Ctrl+数字**。
     // 原因：用户要求把**裸数字键**做成全局视图快捷（1 选择 / 2 切割 / 3 节拍器 …）。
     // 时间线通常拿着键盘焦点，如果这里继续吃掉裸数字，主界面那套永远轮不到。
     // 跳标记是很常用的导航，保留但加 Ctrl：
-    //   Ctrl+1..9 = 跳到第 N 个标记（按 beat 升序），Ctrl+0 = 回到开头。
+    // Ctrl+1..9 = 跳到第 N 个标记（按 beat 升序），Ctrl+0 = 回到开头。
     //--------------------------------------------------------------------------
     if (modifiers.isCommandDown() && ! modifiers.isAltDown()
         && code >= (int) '0' && code <= (int) '9')
@@ -5144,11 +5372,11 @@ void TimelineComponent::NotifyModelChanged()
 
 void TimelineComponent::valueTreeChildAdded (juce::ValueTree& parentTree, juce::ValueTree& childWhichHasBeenAdded)
 {
-    // 第 141 轮：标记增删只重绘（同上：不要为一次点击重建整条 lane 列表）。
+    // 标记增删只重绘（同上：不要为一次点击重建整条 lane 列表）。
     if (parentTree.getType() == juce::Identifier ("TempoMap")
         || childWhichHasBeenAdded.getType() == juce::Identifier ("TempoMap")
         || childWhichHasBeenAdded.getType() == juce::Identifier ("Tempo")
-        // 第 147 轮：结构标记增删同样只重绘（标记不占 lane，不需要重建布局）。
+        // 结构标记增删同样只重绘（标记不占 lane，不需要重建布局）。
         || parentTree.getType() == juce::Identifier ("Markers")
         || childWhichHasBeenAdded.getType() == juce::Identifier ("Marker"))
     {
@@ -5166,7 +5394,7 @@ void TimelineComponent::valueTreeChildRemoved (juce::ValueTree& parentTree,
     if (parentTree.getType() == juce::Identifier ("TempoMap")
         || childWhichHasBeenRemoved.getType() == juce::Identifier ("TempoMap")
         || childWhichHasBeenRemoved.getType() == juce::Identifier ("Tempo")
-        // 第 147 轮：结构标记删除同样只重绘。
+        // 结构标记删除同样只重绘。
         || parentTree.getType() == juce::Identifier ("Markers")
         || childWhichHasBeenRemoved.getType() == juce::Identifier ("Marker"))
     {
@@ -5182,7 +5410,7 @@ void TimelineComponent::valueTreeChildOrderChanged (juce::ValueTree& parentTree,
                                                      int newIndex)
 {
     ignoreUnused (parentTree, oldIndex, newIndex);
-    // 第 47 轮：轨道顺序变了 -> lane 顺序也变了，必须重建 + 重新布局 + 重绘。
+    // 轨道顺序变了 -> lane 顺序也变了，必须重建 + 重新布局 + 重绘。
     RefreshLanes();
     resized();
     NotifyModelChanged();
@@ -5191,13 +5419,13 @@ void TimelineComponent::valueTreeChildOrderChanged (juce::ValueTree& parentTree,
 void TimelineComponent::valueTreePropertyChanged (juce::ValueTree& tree, const juce::Identifier& property)
 {
     //--------------------------------------------------------------------------
-    // 第 141 轮：拖速度/拍号标记会连续改属性。这里只重绘，不走
+    // 拖速度/拍号标记会连续改属性。这里只重绘，不走
     // NotifyModelChanged()（那会重建 lane 列表 + 重算内容宽度），
     // 否则拖动时每一步都在做全量布局，手感直接卡住。
     //--------------------------------------------------------------------------
     if (tree.getType() == juce::Identifier ("Tempo")
         || tree.getType() == juce::Identifier ("TempoMap")
-        // 第 147 轮：拖标记旗 / 改名 / 换色连续改属性，只重绘（不重建 lane 列表）。
+        // 拖标记旗 / 改名 / 换色连续改属性，只重绘（不重建 lane 列表）。
         || tree.getType() == juce::Identifier ("Marker"))
     {
         _ruler.repaint();
@@ -5210,12 +5438,16 @@ void TimelineComponent::valueTreePropertyChanged (juce::ValueTree& tree, const j
         _grid_combo.setSelectedId ((int) _model.GetGridDivision() + 1, juce::dontSendNotification);
         NotifyModelChanged();
     }
-    // 第 158 轮（用户："秒轴时，编辑区节拍线修改不实时"）：
+    // （用户："秒轴时，编辑区节拍线修改不实时"）：
     // BPM 自动化的拐点改动会重算积分曲线 → 秒轴下每一根拍线/小节线的横坐标都变。
     // 旧实现这里没有分支，自动化点改了属性直接落到函数末尾什么都不做，
     // 只有自动化编辑器自己重绘，时间轴编辑区的网格停在旧位置（看起来"不实时"）。
     else if (tree.getType() == juce::Identifier ("Point"))   // 自动化关键点
     {
+        // （用户："曲线变速时，秒轴显示似乎不会改变"）：BPM 曲线改
+        // 张力/形状也只改 Point 的属性；既要重绘标尺，也要重算按秒轴映射的
+        // 内容宽度（旧实现只 repaint，滚动范围仍按旧曲线）。
+        UpdateEditAreaSize();
         _ruler.repaint();
         _edit_area.repaint();
     }
@@ -5223,7 +5455,7 @@ void TimelineComponent::valueTreePropertyChanged (juce::ValueTree& tree, const j
              || property == juce::Identifier ("timeSigNum")
              || property == juce::Identifier ("timeSigDen")
              || tree.getType() == juce::Identifier ("Track")
-             // 第 18 轮（用户问题 3）：绑定组折叠/展开会改变 lane 的可见内容
+             // （用户问题 3）：绑定组折叠/展开会改变 lane 的可见内容
              // （隐藏轨道 lane 画成空白占位），必须立刻重绘。
              || tree.getType() == juce::Identifier ("Module")
              || tree.getType() == kTypeClip)
@@ -5238,18 +5470,17 @@ int TimelineComponent::GetBeatsPerBar() const
 }
 
 //==============================================================================
-// 第 158 轮（用户定稿）：音频片段宽度 = 视觉拉伸语义的唯一实现。
-//
-//   · 不变速（none）：听感时长恒定。
-//       - 秒轴：width = 真实秒 × px/s —— **不随 BPM 变**。
-//         旧实现拿"起点 BPM 换算秒数"，BPM 一变片段就跟着胖瘦（用户看到
-//         "错误的拉伸"）；听起来也不该变，所以宽窄一变就是骗人。
-//       - 拍轴：必须**拉伸** —— 指针像素速度随 BPM 变了，只有把片段画到
-//         "真实秒对应的那个拍位"上（BeatAtSeconds），"指针指哪就播哪"才成立。
-//         旧实现用固定秒宽，拍轴下不拉伸（用户说的"错误的没拉伸"）。
-//   · 变速（wsola / tape）：音频被拉满整个拍跨。
-//       - 拍轴：width = 拍数 × 每拍像素（恒等，不拉伸）。
-//       - 秒轴：BeatToX 差值本身就是积分秒 → 自然随 BPM 拉伸。
+// （用户定稿）：音频片段宽度 = 视觉拉伸语义的唯一实现。
+// · 不变速（none）：听感时长恒定。
+// - 秒轴：width = 真实秒 × px/s —— **不随 BPM 变**。
+// 旧实现拿"起点 BPM 换算秒数"，BPM 一变片段就跟着胖瘦（用户看到
+// "错误的拉伸"）；听起来也不该变，所以宽窄一变就是骗人。
+// - 拍轴：必须**拉伸** —— 指针像素速度随 BPM 变了，只有把片段画到
+// "真实秒对应的那个拍位"上（BeatAtSeconds），"指针指哪就播哪"才成立。
+// 旧实现用固定秒宽，拍轴下不拉伸（用户说的"错误的没拉伸"）。
+// · 变速（wsola / tape）：音频被拉满整个拍跨。
+// - 拍轴：width = 拍数 × 每拍像素（恒等，不拉伸）。
+// - 秒轴：BeatToX 差值本身就是积分秒 → 自然随 BPM 拉伸。
 //==============================================================================
 double TimelineComponent::GetClipVisualLengthBeats (int clip_id) const
 {
@@ -5258,6 +5489,14 @@ double TimelineComponent::GetClipVisualLengthBeats (int clip_id) const
         return 0.0;
     const double start_beat = (double) clip.getProperty (juce::Identifier ("startBeat"), 0.0);
     const double length_beats = (double) clip.getProperty (juce::Identifier ("lengthBeats"), 0.0);
+    // 自动化片段尾巴随最后一个关键点拓宽（像 MIDI 片段一样）。
+    if (_model.IsAutomationClip (clip_id))
+    {
+        double last_beat = length_beats;
+        for (const auto& pt : _model.GetAutomationPoints (clip_id))
+            last_beat = juce::jmax (last_beat, pt.first);
+        return last_beat;
+    }
     if (! _model.IsAudioClip (clip_id) || _model.GetClipAudioMode (clip_id) != "none")
         return length_beats;
 
@@ -5266,7 +5505,7 @@ double TimelineComponent::GetClipVisualLengthBeats (int clip_id) const
     if (! (sr > 1.0 && samples > 1.0))
         return length_beats;
     double audio_seconds = samples / sr;
-    // 第 165 轮：none 模式下显式倍率 != 1 时，内容已被预伸缩成 源/ratio 秒。
+    // none 模式下显式倍率 != 1 时，内容已被预伸缩成 源/ratio 秒。
     audio_seconds /= juce::jmax (0.25, _model.GetClipStretchRatio (clip_id));
     const double source_beats = _model.BeatsForSecondsAtBeat (start_beat, audio_seconds);
     // 模型长度（例如手动拉长后）比源时长更长时按模型；源时长按当前速度折算
@@ -5282,7 +5521,7 @@ double TimelineComponent::ComputeAudioClipWidthPx (int clip_id) const
 
     const double start_beat = (double) clip.getProperty (juce::Identifier ("startBeat"), 0.0);
     const double length_beats = GetClipVisualLengthBeats (clip_id);
-    // 第 174 轮：拍轴/秒轴都由 BeatToX 换算成像素（秒轴下 BeatToX 已经按积分秒走），
+    // 拍轴/秒轴都由 BeatToX 换算成像素（秒轴下 BeatToX 已经按积分秒走），
     // 与命中判定/切割共用 GetClipVisualLengthBeats 这一个长度。
     return BeatToX (start_beat + length_beats) - BeatToX (start_beat);
 }

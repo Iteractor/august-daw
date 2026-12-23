@@ -1,21 +1,22 @@
 #include "NodeGraphEditor.h"
+#include "AppLog.h"
 #include "Theme.h"
 #include "SpaceKeyHandler.h"
-#include "Plugins/PluginDragHint.h"   // 第 79 轮：拖拽带插件名
-#include "ManualButton.h"               // 第 79 轮：右上角「书」按钮
+#include "Plugins/PluginDragHint.h"   // 拖拽带插件名
+#include "ManualButton.h"               // 右上角「书」按钮
 #include "ChooserLifetime.h"
-#include "LoadingOverlay.h"   // 第 137 轮：插件加载的真实进度界面
+#include "LoadingOverlay.h"   // 插件加载的真实进度界面
 #include "Audio/AudioEngine.h"
-#include "Model/PluginHealth.h"   // 第 139 轮：插件"有问题"的统一判据 + 红色感叹号
+#include "Model/PluginHealth.h"   // 插件"有问题"的统一判据 + 红色感叹号
 #include "Mix/MixModels.h"
-#include "Mix/Osc3Wave.h"   // 第 154 轮：振荡器波形（与 DSP 同一份定义）
-#include "Mix/Sf2Bank.h"    // 第 156 轮：SF2 音色库（选预置菜单要用到预设列表）
+#include "Mix/Osc3Wave.h"   // 振荡器波形（与 DSP 同一份定义）
+#include "Mix/Sf2Bank.h"    // SF2 音色库（选预置菜单要用到预设列表）
 #include "AutomationEditorWindow.h"
-#include "InstrumentWindow.h"   // 第 154 轮：内置乐器图形界面
-#include "Sf2PresetBrowserWindow.h"  // 第 159 轮：选库 → 挑预置 → 试听 → 载入
-#include "NodeGraphLayout.h"         // 第 160 轮：整理节点（分层 + 重心排序，纯函数）
+#include "InstrumentWindow.h"   // 内置乐器图形界面
+#include "Sf2PresetBrowserWindow.h"  // 选库 → 挑预置 → 试听 → 载入
+#include "NodeGraphLayout.h"         // 整理节点（分层 + 重心排序，纯函数）
 #include "UiAnim.h"              // ShowWindowFaded（乐器窗口淡入）
-// 第 22 轮：拖放文件的类型判据（与文件管理器/时间线共用同一份）。
+// 拖放文件的类型判据（与文件管理器/时间线共用同一份）。
 #include "DroppedFileKinds.h"
 #include <algorithm>
 #include <cmath>
@@ -60,7 +61,7 @@ juce::Colour GetNodeTypeColour (MixNodeType type)
         case MixNodeType::kBroadcastReceiver: return juce::Colour (0xffdaa520);   // goldenrod
         case MixNodeType::kGroupAudioIn:      return juce::Colour (0xff4169e1);   // royalblue
         case MixNodeType::kGroupAudioOut:     return juce::Colour (0xff4169e1);   // royalblue
-        // 第 12 轮：内置 DSP 节点。
+        // 内置 DSP 节点。
         case MixNodeType::kCombine:           return juce::Colour (0xff00bcd4);   // cyan-ish
         case MixNodeType::kSplit:             return juce::Colour (0xff26c6da);
         case MixNodeType::kCrossover:         return juce::Colour (0xff4dd0e1);
@@ -75,32 +76,32 @@ juce::Colour GetNodeTypeColour (MixNodeType type)
         case MixNodeType::kMeter:             return juce::Colour (0xffab47bc);   // purple
         case MixNodeType::kProbe:             return juce::Colour (0xffce93d8);
         case MixNodeType::kEnv:               return juce::Colour (0xffd500f9);   // magenta
-        // 第 19 轮（用户问题 6）：变调（橙）/ 图内音频进出口（绿）。
+        // （用户问题 6）：变调（橙）/ 图内音频进出口（绿）。
         case MixNodeType::kPitch:             return juce::Colour (0xffff8a3d);
         case MixNodeType::kPolarity:          return juce::Colour (0xffb07ad0);   // 极性：紫
         case MixNodeType::kAudioInput:        return juce::Colour (0xff4caf50);
         case MixNodeType::kAudioOutput:       return juce::Colour (0xff4caf50);
-        // 第 112 轮：暂存释放（琥珀）/ MIDI 事件节点（紫罗兰系）。
+        // 暂存释放（琥珀）/ MIDI 事件节点（紫罗兰系）。
         case MixNodeType::kHoldMs:            return juce::Colour (0xffd98a20);
         case MixNodeType::kHoldBeats:         return juce::Colour (0xffdba54a);
         case MixNodeType::kMidiTranspose:     return juce::Colour (0xff9b59d0);
         case MixNodeType::kMidiNormalize:     return juce::Colour (0xff8e6bd0);
         case MixNodeType::kMidiSender:        return juce::Colour (0xffc05ad0);
         case MixNodeType::kMidiReceiver:      return juce::Colour (0xffb06ad0);
-        // 第 145 轮（批次 1）：混音处理三件套（EQ 青 / 压缩 橙 / 混响 紫）。
+        // （批次 1）：混音处理三件套（EQ 青 / 压缩 橙 / 混响 紫）。
         case MixNodeType::kEq:                return juce::Colour (0xff00acc1);
         case MixNodeType::kCompressor:        return juce::Colour (0xffef6c00);
         case MixNodeType::kReverb:            return juce::Colour (0xff7e57c2);
-        // 第 148 轮（批次 4）：内置采样器（青绿，与插件乐器 0xff20b2aa 同族但更深）。
+        // （批次 4）：内置采样器（青绿，与插件乐器 0xff20b2aa 同族但更深）。
         case MixNodeType::kSampler:           return juce::Colour (0xff26a69a);
-        // 第 166 轮（用户："SF2 采样器…现在还是无法换色"）：
+        // （用户："SF2 采样器…现在还是无法换色"）：
         // 这三个内置乐器以前没登记，落到 default = 灰 —— 和别的节点放一起
         // 显得"没有主题"，而且完全看不出是乐器。现在给它们乐器族颜色
         // （下面 GetNodeColour 还会再让它们跟随轨道颜色，那才是真正"能换色"）。
         case MixNodeType::kSf2:               return juce::Colour (0xff2cb1a6);
         case MixNodeType::kOsc3:              return juce::Colour (0xff3fb6a0);
         case MixNodeType::kBitInvader:        return juce::Colour (0xff5cc98f);
-        // 第 176 轮：内置限幅器（砖红，与压缩器的橙区分开）。
+        // 内置限幅器（砖红，与压缩器的橙区分开）。
         case MixNodeType::kLimiter:           return juce::Colour (0xffe05555);
         default:                              return juce::Colours::grey;   // theme-ok-end
     }
@@ -113,7 +114,7 @@ NodeGraphWindow::NodeGraphWindow (std::function<void()> on_closed)
                             juce::DocumentWindow::allButtons),
       _on_closed (std::move (on_closed))
 {
-    setUsingNativeTitleBar (false);   // 第 105 轮：统一深色自绘标题栏
+    setUsingNativeTitleBar (false);   // 统一深色自绘标题栏
     setResizable (true, true);
 }
 
@@ -137,15 +138,15 @@ NodeGraphEditorComponent::NodeGraphEditorComponent (ProjectModel& model, AudioEn
 {
     setWantsKeyboardFocus (true);
 
-    // 第 39 轮：15Hz 对账推子节点的旋钮与轨道音量/声像（窗口关掉就 stopTimer）。
-    startTimerHz (8);   // 第 124 轮：加侧链后节点/引脚变多，15Hz 全图遍历偏卡
+    // 15Hz 对账推子节点的旋钮与轨道音量/声像（窗口关掉就 stopTimer）。
+    startTimerHz (8);   // 加侧链后节点/引脚变多，15Hz 全图遍历偏卡
 
-    // 第 76 轮：框选矩形画在**最上层的透明子组件**上（节点是子组件，直接画在本组件的
+    // 框选矩形画在**最上层的透明子组件**上（节点是子组件，直接画在本组件的
     // paint 里会被它们盖住）。它不接收鼠标，事件照旧落到本组件/节点上。
     _marquee_overlay = std::make_unique<MarqueeOverlay> (*this);
     addChildComponent (*_marquee_overlay);
 
-    // 第 10 轮：pattern 内嵌套轨道也有节点图编辑器（标题用任意位置查找）。
+    // pattern 内嵌套轨道也有节点图编辑器（标题用任意位置查找）。
     if (_external_graph != nullptr)
     {
         _title_label.setText (juce::String (u8"全部轨道路由（与单轨 R 编辑器同一套操作）"),
@@ -154,7 +155,7 @@ NodeGraphEditorComponent::NodeGraphEditorComponent (ProjectModel& model, AudioEn
     else
     {
         const auto track = _model.GetTrackAnywhere (_track_id);
-        // 第 154 轮：组（含 Master=组 0）也有自己的图，标题要写组名，
+        // 组（含 Master=组 0）也有自己的图，标题要写组名，
         // 否则 Master 的混音图会显示成"轨道 0 Routing - Unknown"。
         juce::String owner_name;
         if (_model.IsGroup (_track_id))
@@ -176,16 +177,16 @@ NodeGraphEditorComponent::NodeGraphEditorComponent (ProjectModel& model, AudioEn
                                   juce::dontSendNotification);
     }
     _title_label.setJustificationType (juce::Justification::centredLeft);
-    // 第 111 轮：原来写死浅灰字，浅色预设下压在浅色画布上几乎看不见。
+    // 原来写死浅灰字，浅色预设下压在浅色画布上几乎看不见。
     august::ui::Theme::BindColour (_title_label, juce::Label::textColourId,
                                    august::ui::ThemeSlot::dim_text);
     addAndMakeVisible (_title_label);
 
-    // 第 79 轮：那行英文操作提示（Drag nodes / drag a pin ...）已删除 ——
+    // 那行英文操作提示（Drag nodes / drag a pin ...）已删除 ——
     // 用户反馈"小字影响使用"。要查操作方式点右上角的「书」按钮，直接跳到说明书对应章节。
     addAndMakeVisible (_manual_button);
 
-    _status_label.setText ({}, juce::dontSendNotification);   // 第 79 轮：默认不显示小字
+    _status_label.setText ({}, juce::dontSendNotification);   // 默认不显示小字
     _status_label.setJustificationType (juce::Justification::centredLeft);
     august::ui::Theme::BindLabelTextColour (_status_label, true);
     addAndMakeVisible (_status_label);
@@ -200,7 +201,7 @@ NodeGraphEditorComponent::NodeGraphEditorComponent (ProjectModel& model, AudioEn
     };
     addAndMakeVisible (_add_node_button);
 
-    // 第 83 轮（C12）：先把出厂默认图的重叠坐标重排好，再建可视化节点。
+    // （C12）：先把出厂默认图的重叠坐标重排好，再建可视化节点。
     if (_external_graph == nullptr)
         TidyDefaultGraphLayout();
     RefreshNodeLayout();
@@ -225,8 +226,7 @@ juce::Point<float> NodeGraphEditorComponent::WorldToScreen (juce::Point<float> w
 juce::Colour NodeGraphEditorComponent::GetNodeColour (MixNodeType type) const noexcept
 {
     //==========================================================================
-    // 第 166 轮（用户："SF2 采样器…而且现在还是无法换色"）。
-    //
+    // （用户："SF2 采样器…而且现在还是无法换色"）。
     // 节点卡原来的颜色完全由类型决定，轨道颜色在节点图里一点体现都没有 ——
     // 用户右键轨道「更改颜色」之后，节点还是那片死色，看起来就是"换不了色"。
     // 现在**乐器类节点跟随轨道颜色**（采样器 / SF2 / 3x Osc / BitInvader / VSTi）：
@@ -290,7 +290,7 @@ void NodeGraphEditorComponent::paint (juce::Graphics& g)
         g.setColour (selected ? kSelectedConnectionColour()
                               : (connection.data_type == PinDataType::kMidi
                                      ? kMidiConnectionColour : kConnectionColour()));
-        // 第 8 轮：三次贝塞尔曲线（水平切线），比直线美观。
+        // 三次贝塞尔曲线（水平切线），比直线美观。
         juce::Path path;
         path.startNewSubPath (start);
         const float dx = juce::jmax (32.0f, std::fabs (end.x - start.x) * 0.45f);
@@ -300,7 +300,7 @@ void NodeGraphEditorComponent::paint (juce::Graphics& g)
         g.strokePath (path, juce::PathStrokeType (selected ? 3.0f : 2.0f));
     }
 
-    // 第 157 轮：跨图路由（轨道 / 组 → 目标组的 GroupAudioIn）。
+    // 跨图路由（轨道 / 组 → 目标组的 GroupAudioIn）。
     // 这些不是模型里的连线（TrackAudioOut 只有输入脚），总览 R 页必须显式画出来，
     // 否则用户看到的就是"轨道直接插到设备输出、Master 链路不在中间"。
     if (_external_routes != nullptr)
@@ -367,10 +367,10 @@ void NodeGraphEditorComponent::paint (juce::Graphics& g)
         g.strokePath (dashed_path, juce::PathStrokeType (3.0f));
     }
 
-    // 广播检查器（第 4 轮）：选中接收器节点时底部显示标签/源信息。
+    // 广播检查器：选中接收器节点时底部显示标签/源信息。
     PaintBroadcastInspector (g);
 
-    // 第 22 轮：拖 .vst3 进来时的落点提示（会在这里建成插件节点）。
+    // 拖 .vst3 进来时的落点提示（会在这里建成插件节点）。
     if (_drop_active)
     {
         const auto screen = WorldToScreen (_drop_world);
@@ -435,10 +435,10 @@ void NodeGraphEditorComponent::mouseDown (const juce::MouseEvent& event)
         _selected_connection = MixConnection();
 
         //==========================================================================
-        // 第 85 轮（用户 4："流程图 Ctrl+拖动框选，不按 Ctrl 拖动是拖动视图"）：
+        // （用户 4："流程图 Ctrl+拖动框选，不按 Ctrl 拖动是拖动视图"）：
         // 旧行为是空白处直接框选、平移只能靠中键 —— 与用户要的手感相反。
         // 现在：Ctrl+拖动 = 框选（**异或**：对已选中的节点取反，与音符框选一致）；
-        //       不按 Ctrl 拖动 = 平移画布；单击空白仍然只清选择。
+        // 不按 Ctrl 拖动 = 平移画布；单击空白仍然只清选择。
         //==========================================================================
         _marquee_xor = event.mods.isCtrlDown();
 
@@ -456,14 +456,14 @@ void NodeGraphEditorComponent::mouseDown (const juce::MouseEvent& event)
         repaint();
     }
 
-    // 点击底部广播检查器区域：定位到源节点（第 4 轮）。
+    // 点击底部广播检查器区域：定位到源节点。
     if (_selected_node_id != kInvalidNodeID && event.position.y > getHeight() - 44)
         LocateBroadcastSource (_selected_node_id);
 }
 
 void NodeGraphEditorComponent::mouseDrag (const juce::MouseEvent& event)
 {
-    // 第 76 轮：拖出选择框
+    // 拖出选择框
     if (_marquee_active)
     {
         const auto p = ScreenToWorld (event.position.toFloat());
@@ -483,7 +483,7 @@ void NodeGraphEditorComponent::mouseDrag (const juce::MouseEvent& event)
 
 void NodeGraphEditorComponent::mouseUp (const juce::MouseEvent& event)
 {
-    // 第 76 轮：框选结算（小于 4px 当"点了一下空白"，只清选择）。
+    // 框选结算（小于 4px 当"点了一下空白"，只清选择）。
     if (_marquee_active)
     {
         _marquee_active = false;
@@ -493,7 +493,7 @@ void NodeGraphEditorComponent::mouseUp (const juce::MouseEvent& event)
         {
             if (_marquee_xor)
             {
-                // 第 85 轮：异或 —— 框内已选中的取消，未选中的加上（与音符框选一致）。
+                // 异或 —— 框内已选中的取消，未选中的加上（与音符框选一致）。
                 const auto before = _selected_node_ids;
                 SelectNodesInRect (_marquee_world, false);   // 临时得到"框内集合"
                 const auto inside = _selected_node_ids;
@@ -555,7 +555,7 @@ bool NodeGraphEditorComponent::keyPressed (const juce::KeyPress& key)
     // 空格 = 播放/停止。
     if (key == juce::KeyPress::spaceKey)
     {
-        // 第 175 轮：主走带/试听在响时，空格先暂停。
+        // 主走带/试听在响时，空格先暂停。
         if (august::ui::TryConsumeSpaceForPlaybackStop())
             return true;
         _engine.SetPlaying (! _engine.IsPlaying());
@@ -586,7 +586,7 @@ bool NodeGraphEditorComponent::keyPressed (const juce::KeyPress& key)
     }
 
     //==========================================================================
-    // 第 76 轮：复制 / 粘贴 / 删除选中节点
+    // 复制 / 粘贴 / 删除选中节点
     //==========================================================================
     const bool cmd = key.getModifiers().isCommandDown();
     if (cmd && (key.getKeyCode() == 'C' || key.getKeyCode() == 'c'))
@@ -599,7 +599,7 @@ bool NodeGraphEditorComponent::keyPressed (const juce::KeyPress& key)
         PasteCopiedNodes();
         return true;
     }
-    // 第 136 轮：剪切（复制 + 删除），与音符的 Ctrl+X 对齐。
+    // 剪切（复制 + 删除），与音符的 Ctrl+X 对齐。
     if (cmd && (key.getKeyCode() == 'X' || key.getKeyCode() == 'x'))
     {
         CopySelectedNodes();
@@ -658,15 +658,15 @@ juce::Point<float> NodeGraphEditorComponent::GetPinOffsetWithinNode (const MixPi
                                                                      int input_row,
                                                                      int output_row) noexcept
 {
-    // ★ 第 76 轮：侧链输入原来画在"节点上方居中"（y = 0），正好被标题栏压住 ——
-    //   用户加载带侧链的插件后看不到这条线。现在它就是一个普通输入：占左侧下一行。
-    //   （顺序由 pins 顺序决定：主输入在前、侧链在后 → row0 / row1）
+    // ★ 侧链输入原来画在"节点上方居中"（y = 0），正好被标题栏压住 ——
+    // 用户加载带侧链的插件后看不到这条线。现在它就是一个普通输入：占左侧下一行。
+    // （顺序由 pins 顺序决定：主输入在前、侧链在后 → row0 / row1）
     if (pin.kind == PinKind::kInput)
         return { 0.0f, (float) (kHeaderHeight + 10 + input_row * kPinRowHeight) };
     return { (float) kNodeWidth, (float) (kHeaderHeight + 10 + output_row * kPinRowHeight) };
 }
 
-// 第 37 轮（测试用）：按节点 ID 找它的组件（离屏绘制验证用）。
+// （测试用）：按节点 ID 找它的组件（离屏绘制验证用）。
 juce::Component* NodeGraphEditorComponent::GetNodeComponentForTest (MixNodeID node_id) const noexcept
 {
     for (int i = 0; i < getNumChildComponents(); ++i)
@@ -679,12 +679,11 @@ juce::Component* NodeGraphEditorComponent::GetNodeComponentForTest (MixNodeID no
     return nullptr;
 }
 
-// 第 83 轮（C12）：出厂默认图（ProjectModel::CreateTrackGraph 里给的坐标）
+// （C12）：出厂默认图（ProjectModel::CreateTrackGraph 里给的坐标）
 // 横向只有 80~180px 步长，而节点宽 kNodeWidth=176 —— Midi In / 乐器 /
 // Fader / 输出会互相压框。模型那段在别人负责的文件里，不动；这里在编辑器
 // 首次打开时，只针对"仍是出厂紧凑坐标"的图重新排一次：220px 横向步长 +
 // 上下两行错开，并给末端输出节点补一个可见标题「主输出」。
-//
 // 只认默认图的节点类型组合且整体挤在左上角，自定义图一律不碰；重排后坐标
 // 已错开，下次打开 gate 自然失效。这里只改已有节点的坐标/标题，不 AddNode、
 // 不删节点 —— 默认图里本来的 kTrackAudioOut 原样保留，IsCopyableType 那套
@@ -743,8 +742,7 @@ void NodeGraphEditorComponent::TidyDefaultGraphLayout()
 }
 
 //==============================================================================
-// 一键按连线整理节点（第 103 轮 c 引入，第 160 轮**重写**）。
-//
+// 一键按连线整理节点（ c 引入，**重写**）。
 // 算法细节全部搬进 `UI/NodeGraphLayout.h`（纯函数，探针可直接断言）：
 // 分层最长路径 + 同列重心排序（左右各扫两遍）+ 每列垂直居中 + 孤立节点不再
 // 跑出画布。这里只负责"取当前高度 → 算 → 写回模型"。
@@ -831,7 +829,7 @@ void NodeGraphEditorComponent::RefreshNodeLayout()
             node_component = new NodeComponent (*this, entry.first);
             addAndMakeVisible (node_component);
         }
-        // 第 76 轮：选中态来自多选集合（以前是"只有正在拖的那个"会高亮）。
+        // 选中态来自多选集合（以前是"只有正在拖的那个"会高亮）。
         node_component->SetSelected (IsNodeSelected (entry.first));
         node_component->UpdatePins();
         node_component->setBounds (juce::Rectangle<int> (
@@ -903,7 +901,7 @@ bool NodeGraphEditorComponent::HitTestConnection (juce::Point<float> world_pos,
                                                   MixConnection& out_connection) const
 {
     const auto mouse_screen = WorldToScreen (world_pos);
-    // 第 43 轮（用户要求"线的碰撞箱大一点"）：12 -> 22 屏幕像素。
+    // （用户要求"线的碰撞箱大一点"）：12 -> 22 屏幕像素。
     // 线本身只有 1.5~3px 粗，12px 的命中半径实际上要点得很准；
     // 22px 大约等于一个引脚半径 + 8，视觉上"顺着线点过去"就能中。
     constexpr float kHitDistance = 22.0f;
@@ -993,7 +991,7 @@ void NodeGraphEditorComponent::EndPinDrag (juce::Point<float> world_pos)
 
 void NodeGraphEditorComponent::SetStatus (const juce::String& message, bool is_error)
 {
-    // 第 125 轮：状态栏只保留错误；"Connected / Node added" 这类成功小字全部不显示。
+    // 状态栏只保留错误；"Connected / Node added" 这类成功小字全部不显示。
     _status_label.setText (is_error ? message : juce::String(), juce::dontSendNotification);
     august::ui::Theme::BindColour (_status_label, juce::Label::textColourId, august::ui::ThemeSlot::danger);
 }
@@ -1011,7 +1009,7 @@ void NodeGraphEditorComponent::TriggerErrorFlash (const juce::Point<float>& star
 
 void NodeGraphEditorComponent::SyncToEngine()
 {
-    // 第 152 轮：合并图不属于任何单条轨道 —— 交给宿主按 node_id 反查 owner 回写。
+    // 合并图不属于任何单条轨道 —— 交给宿主按 node_id 反查 owner 回写。
     if (_external_graph != nullptr)
     {
         if (_on_external_edit != nullptr)
@@ -1025,7 +1023,7 @@ void NodeGraphEditorComponent::SyncToEngine()
 }
 
 //==============================================================================
-// 第 154 轮（用户："自带 sampler 的节点要能在节点上选择采样文件"）：
+// （用户："自带 sampler 的节点要能在节点上选择采样文件"）：
 // "选采样"原来在两处菜单回调里各写了一遍。现在收敛成一个入口 ——
 // 右键菜单、节点卡上的「选采样…」按钮都调它。
 // launchAsync 生命周期由 _pending_choosers 保证（与 ChoosePluginForNode 同一模式）；
@@ -1072,11 +1070,10 @@ void NodeGraphEditorComponent::ChooseSampleFileForNode (MixNodeID sampler_id)
 }
 
 //==============================================================================
-// 第 156 轮（用户："现在根本没有 SF2，为什么使用说明在写"）：
-// 第 153 轮把 SF2 播放器（Sf2Bank + kSf2 节点）做完了，但**菜单里没有创建入口**
+// （用户："现在根本没有 SF2，为什么使用说明在写"）：
+// 把 SF2 播放器（Sf2Bank + kSf2 节点）做完了，但**菜单里没有创建入口**
 // —— 只有导入转换和 MCP 能建出来，普通用户右键翻遍菜单也找不到，
 // 所以"根本没有 SF2"是实话。这里补上：选 .sf2 → 选预置 → 写节点标识并载入。
-//
 // 两步异步（文件选择器 → 预置菜单），生命周期与采样器同一个模式：
 // FileChooser 由 _pending_choosers 托管，回调里先 ClearChoosersLater 再继续。
 //==============================================================================
@@ -1095,7 +1092,7 @@ void NodeGraphEditorComponent::OpenSf2BrowserForNode (MixNodeID node_id,
             path = parsed;
         }
     }
-    // 第 174 轮：预置变更后刷新节点卡的标题与波形缩略图（节点模型改完要重画）。
+    // 预置变更后刷新节点卡的标题与波形缩略图（节点模型改完要重画）。
     juce::Component::SafePointer<NodeGraphEditorComponent> safe_self (this);
     std::unique_ptr<juce::DocumentWindow> window (new Sf2PresetBrowserWindow (
         _graph, _engine, _track_id, node_id, path, [] {},
@@ -1207,10 +1204,10 @@ void NodeGraphEditorComponent::ChooseSf2FileForNode (MixNodeID node_id)
 }
 
 //==============================================================================
-// 第 154 轮：打开内置乐器的图形界面。
-//   · 波形峰值由引擎提供（采样器 / SF2 各一份）；3x Osc 不读采样，界面自己画。
-//   · 参数改动走与节点卡旋钮**同一条**路径（ApplyNodeParamValue + 无锁 SetNodeParamFast
-//     + NotifyParamEdited），所以自动化录制、撤销、推子镜像全都一致。
+// 打开内置乐器的图形界面。
+// · 波形峰值由引擎提供（采样器 / SF2 各一份）；3x Osc 不读采样，界面自己画。
+// · 参数改动走与节点卡旋钮**同一条**路径（ApplyNodeParamValue + 无锁 SetNodeParamFast
+// + NotifyParamEdited），所以自动化录制、撤销、推子镜像全都一致。
 //==============================================================================
 void NodeGraphEditorComponent::OpenInstrumentWindow (MixNodeID node_id)
 {
@@ -1218,7 +1215,7 @@ void NodeGraphEditorComponent::OpenInstrumentWindow (MixNodeID node_id)
     if (node == nullptr)
         return;
 
-    // 第 169 轮：标签页单例由主窗口负责替换；这里不再自己关旧窗。
+    // 标签页单例由主窗口负责替换；这里不再自己关旧窗。
     const auto type = node->type;
 
     auto peaks = [this, node_id, type] (float* out, int bins) -> int
@@ -1240,8 +1237,11 @@ void NodeGraphEditorComponent::OpenInstrumentWindow (MixNodeID node_id)
     std::function<void()> pick_sample;
     if (type == MixNodeType::kSampler)
         pick_sample = [this, node_id] { ChooseSampleFileForNode (node_id); };
+    std::function<void()> pick_preset;
+    if (type == MixNodeType::kSf2)
+        pick_preset = [this, node_id] { OpenSf2BrowserForNode (node_id); };
 
-    // 第 156 轮：BitInvader 画波形 —— 模型 + DSP 一起写，且整段拖动合成一个撤销事务。
+    // BitInvader 画波形 —— 模型 + DSP 一起写，且整段拖动合成一个撤销事务。
     auto on_wave = [this, node_id] (const std::vector<float>& table)
     {
         _model.BeginUndoTransactionIfIdle (juce::String (u8"绘制 BitInvader 波表"));
@@ -1256,8 +1256,7 @@ void NodeGraphEditorComponent::OpenInstrumentWindow (MixNodeID node_id)
     };
 
     //==========================================================================
-    // 第 167 轮（用户："让 BitInvader 支持自己导入单周期波表"）。
-    //
+    // （用户："让 BitInvader 支持自己导入单周期波表"）。
     // 规则：读第一条声道，**整个文件视为一个周期**（单周期波表就是这么用的），
     // 元素数上限 65536（防止误选一个 10 分钟的文件把内存撑爆），峰值归一化到
     // 1.0（否则一个 -20 dB 的素材导入后听起来像坏了），再交给 on_wave ——
@@ -1327,6 +1326,7 @@ void NodeGraphEditorComponent::OpenInstrumentWindow (MixNodeID node_id)
     juce::Component::SafePointer<NodeGraphEditorComponent> safe_this (this);
     auto window = std::make_unique<InstrumentWindow> (
         _graph, node_id, on_param, peaks, pick_sample,
+        pick_preset,
         [safe_this]
         {
             // 关闭：异步回收（不能在窗口自己的 closeButtonPressed 栈里 delete 自己）。
@@ -1371,7 +1371,7 @@ MixNodeID NodeGraphEditorComponent::CreateDefaultSf2Node (juce::Point<float> wor
                    ? load_error
                    : juce::String (u8"已新建 SF2 采样器（默认内置音色）：") + info.name,
                load_error.isNotEmpty());
-    OpenSf2BrowserForNode (sf2_id, builtin_path);
+    OpenInstrumentWindow (sf2_id);
     return sf2_id;
 }
 
@@ -1388,91 +1388,88 @@ void NodeGraphEditorComponent::DebugOpenSf2Browser (MixNodeID node_id)
 void NodeGraphEditorComponent::ShowAddNodeMenu (juce::Point<float> world_pos)
 {
     //==========================================================================
-    // 第 154 轮（用户给了完整分组结构）：
-    //   乐器 / 效果器 / 信号处理 / MIDI 处理 / 路由 / 调试与工具（第 166 轮重分类），
-    //   最后是分割线 + 节点预设 + 系统。
-    //   ★ 同一节点出现在两处是允许的（同一个 id = 同一个动作）。
-    //
-    // 第 155 轮（用户："hold 暂存放到路由里 / 移调改名为 MIDI 移调 /
-    //   现在树形结构卡，你需要保持树形结构解决卡的问题"）：
-    //   ① hold（501/502）从「内置效果」与「分析监测」两处同时撤掉，只在
-    //      「路由」出现一次 —— 暂存释放本质是延迟/挂起，属于路由语义。
-    //   ② 1101 文案 → MIDI 移调（它处理的是 MIDI 事件流的半音偏移，不是音频变调）。
-    //   ③ **保留树形结构**，卡顿的真正原因不在层级本身：
-    //      整个工程只有这里用裸 `juce::PopupMenu::Options()`，其余十几处菜单都带
-    //      `withTargetComponent`。按 JUCE 8 `MenuWindow` 的构造逻辑，顶层菜单缺少
-    //      target component 时 `scaleFactor` 恒取 1.0（不走
-    //      `getApproximateScaleFactorForComponent`），高 DPI 下菜单会被系统 DPI
-    //      虚拟化拉伸 → 每次悬停开子菜单都要重算布局/重建窗口，表现为"树形结构卡"。
-    //      修法见下方 `showMenuAsync`：补 `withTargetComponent(this)`。
-    //   ④ 「调试与工具」原来套了两层（工具 → 分析监测 → 节点），三级悬停明显比
-    //      两级慢，摊平成一层：meter / probe / 编组管理器 / 宏 直接列出。
+    // （用户给了完整分组结构）：
+    // 乐器 / 效果器 / 信号处理 / MIDI 处理 / 路由 / 调试与工具（重分类），
+    // 最后是分割线 + 节点预设 + 系统。
+    // ★ 同一节点出现在两处是允许的（同一个 id = 同一个动作）。
+    // （用户："hold 暂存放到路由里 / 移调改名为 MIDI 移调 /
+    // 现在树形结构卡，你需要保持树形结构解决卡的问题"）：
+    // ① hold（501/502）从「内置效果」与「分析监测」两处同时撤掉，只在
+    // 「路由」出现一次 —— 暂存释放本质是延迟/挂起，属于路由语义。
+    // ② 1101 文案 → MIDI 移调（它处理的是 MIDI 事件流的半音偏移，不是音频变调）。
+    // ③ **保留树形结构**，卡顿的真正原因不在层级本身：
+    // 整个工程只有这里用裸 `juce::PopupMenu::Options()`，其余十几处菜单都带
+    // `withTargetComponent`。按 JUCE 8 `MenuWindow` 的构造逻辑，顶层菜单缺少
+    // target component 时 `scaleFactor` 恒取 1.0（不走
+    // `getApproximateScaleFactorForComponent`），高 DPI 下菜单会被系统 DPI
+    // 虚拟化拉伸 → 每次悬停开子菜单都要重算布局/重建窗口，表现为"树形结构卡"。
+    // 修法见下方 `showMenuAsync`：补 `withTargetComponent(this)`。
+    // ④ 「调试与工具」原来套了两层（工具 → 分析监测 → 节点），三级悬停明显比
+    // 两级慢，摊平成一层：meter / probe / 编组管理器 / 宏 直接列出。
     //==========================================================================
     juce::PopupMenu menu;
+
+    //---- 插件（按真实接口适配任意类型，不再预分乐器/效果器）----
+    menu.addSectionHeader (juce::String (u8"插件"));
+    menu.addItem (701, juce::String (u8"加载插件…"));
+#if AUGUST_VST2_ENABLED
+    menu.addItem (703, juce::String (u8"加载 VST2 插件…"));
+#endif
 
     //---- 乐器 ----------------------------------------------------------------
     {
         juce::PopupMenu builtin;
         builtin.addItem (1304, juce::String (u8"采样器…"));
-        builtin.addItem (1305, juce::String (u8"3x Osc"));
-        // 第 156 轮：Bit Invader（手绘波表合成器）。
-        builtin.addItem (1307, juce::String (u8"Bit Invader（手绘波表）"));
-        // 第 170 轮（用户："去掉新建节点里单独的那个 SF2（方波/正弦/三角/锯齿），
-        //   而是让新建的 SF2 默认使用这个"）：
-        //   不再把 4 个内置波形各列一项；只保留一个「SF2 采样器…」入口，
-        //   新建时默认就带内置正弦音色（立刻有声），预置浏览器里仍可换成
-        //   三角 / 锯齿 / 方波或载入外部 .sf2。
+        builtin.addItem (1305, juce::String (u8"三路振荡器"));
+        // Bit Invader（手绘波表合成器）。
+        builtin.addItem (1307, juce::String (u8"波表合成器（手绘波形）"));
+        // （用户："去掉新建节点里单独的那个 SF2（方波/正弦/三角/锯齿），
+        // 而是让新建的 SF2 默认使用这个"）：
+        // 不再把 4 个内置波形各列一项；只保留一个「SF2 采样器…」入口，
+        // 新建时默认就带内置正弦音色（立刻有声），预置浏览器里仍可换成
+        // 三角 / 锯齿 / 方波或载入外部 .sf2。
         builtin.addItem (1306, juce::String (u8"SF2 采样器…"));
 
-        menu.addSectionHeader (juce::String (u8"乐器 (Instrument)"));
-        // 第 177 轮：启用 VST2 的构建单独列一项「加载 VST2 插件…」；关闭时不出现任何 VST2 文案。
-        menu.addItem (702, juce::String (u8"加载 VST3 插件…"));
-#if AUGUST_VST2_ENABLED
-        menu.addItem (704, juce::String (u8"加载 VST2 插件…"));
-#endif
+        menu.addSectionHeader (juce::String (u8"乐器"));
         menu.addSubMenu (juce::String (u8"内置乐器"), builtin);
     }
 
     //---- 效果器 --------------------------------------------------------------
     {
         juce::PopupMenu builtin;
-        // 第 176 轮（用户："把fader移到信号处理而不是…"）：fader 归到「信号处理」，
+        // （用户："把fader移到信号处理而不是…"）：fader 归到「信号处理」，
         // 不再放在「效果器 → 内置效果」里。
-        builtin.addItem (1301, juce::String (u8"EQ 三段均衡"));
+        builtin.addItem (1301, juce::String (u8"均衡器（三段 EQ）"));
         builtin.addItem (1302, juce::String (u8"压缩器"));
         builtin.addItem (1303, juce::String (u8"混响"));
-        // 第 176 轮（用户："做内置limiter"）：内置限幅器。
-        builtin.addItem (1308, juce::String (u8"limiter 限幅器"));
-        // 第 155 轮：hold 暂存释放已挪到「路由」（第 166 轮起分组名简称「路由」）。
+        // （用户："做内置limiter"）：内置限幅器。
+        builtin.addItem (1308, juce::String (u8"限幅器"));
+        // hold 暂存释放已挪到「路由」（分组名简称「路由」）。
 
-        menu.addSectionHeader (juce::String (u8"效果器 (Effect)"));
-        menu.addItem (701, juce::String (u8"加载 VST3 插件…"));
-#if AUGUST_VST2_ENABLED
-        menu.addItem (703, juce::String (u8"加载 VST2 插件…"));
-#endif
+        menu.addSectionHeader (juce::String (u8"效果器"));
         menu.addSubMenu (juce::String (u8"内置效果"), builtin);
     }
 
     menu.addSeparator();
 
-    //---- 信号处理（第 166 轮：用户要的三分法）------------------------------
-    //  用户原话："把这里的重新分类为「信号处理」（包含 pitch，音量，声像等等），
-    //  「MIDI 处理」（包含归一化移调等等），「路由」"。
-    //  所以「电平与声像」+「MIDI 与音高」里属于音频域的 pitch 合并成「信号处理」，
-    //  MIDI 事件域的四件留「MIDI 处理」，「路由与声道」改名为「路由」。
-    menu.addSectionHeader (juce::String (u8"信号处理 (Signal)"));
-    menu.addItem (401, juce::String (u8"vol 线性音量"));
-    menu.addItem (402, juce::String (u8"vol 分贝音量"));
-    menu.addItem (404, juce::String (u8"pan 声像"));
-    menu.addItem (403, juce::String (u8"bal 衰减平衡"));
+    //---- 信号处理（用户要的三分法）------------------------------
+    // 用户原话："把这里的重新分类为「信号处理」（包含 pitch，音量，声像等等），
+    // 「MIDI 处理」（包含归一化移调等等），「路由」"。
+    // 所以「电平与声像」+「MIDI 与音高」里属于音频域的 pitch 合并成「信号处理」，
+    // MIDI 事件域的四件留「MIDI 处理」，「路由与声道」改名为「路由」。
+    menu.addSectionHeader (juce::String (u8"信号处理"));
+    menu.addItem (401, juce::String (u8"线性音量"));
+    menu.addItem (402, juce::String (u8"分贝音量"));
+    menu.addItem (404, juce::String (u8"声像"));
+    menu.addItem (403, juce::String (u8"平衡"));
     // pitch 是音频域变调（改音高不改时值）→ 归信号处理，且排在最前（用户按
     // "改音高"的思路找它）。
-    menu.addItem (801, juce::String (u8"pitch 音高"));
-    // 第 176 轮：fader 从「效果器」挪到「信号处理」。
-    menu.addItem (405, juce::String (u8"fader 推子（音量/声像/音高）"));
+    menu.addItem (801, juce::String (u8"音高（变调）"));
+    // fader 从「效果器」挪到「信号处理」。
+    menu.addItem (405, juce::String (u8"推子（音量 / 声像 / 音高）"));
 
     //---- MIDI 处理 -----------------------------------------------------------
-    menu.addSectionHeader (juce::String (u8"MIDI 处理 (MIDI)"));
+    menu.addSectionHeader (juce::String (u8"MIDI 处理"));
     menu.addItem (1101, juce::String (u8"MIDI 移调"));
     menu.addItem (1102, juce::String (u8"MIDI 归一化"));
     menu.addItem (1103, juce::String (u8"MIDI 发送"));
@@ -1483,44 +1480,44 @@ void NodeGraphEditorComponent::ShowAddNodeMenu (juce::Point<float> world_pos)
         juce::PopupMenu io;
         io.addItem (101, juce::String (u8"音频输入（设备 / 片段）"));
         io.addItem (103, juce::String (u8"MIDI 输入（设备）"));
-        io.addItem (802, juce::String (u8"图内音频入口（a-in）"));
-        io.addItem (803, juce::String (u8"图内音频出口（a-out）"));
-        io.addItem (102, juce::String (u8"轨道输出（Track Out）"));
+        io.addItem (802, juce::String (u8"音频入口"));
+        io.addItem (803, juce::String (u8"音频出口"));
+        io.addItem (102, juce::String (u8"轨道输出"));
 
         juce::PopupMenu sidechain;
         sidechain.addItem (201, juce::String (u8"侧链发送"));
         sidechain.addItem (202, juce::String (u8"侧链接收"));
 
         juce::PopupMenu matrix;
-        matrix.addItem (301, juce::String (u8"com 合并"));
-        matrix.addItem (302, juce::String (u8"sep 拆分"));
-        matrix.addItem (303, juce::String (u8"spl 分频"));
-        matrix.addItem (304, juce::String (u8"chg 交换左右"));
-        matrix.addItem (305, juce::String (u8"mono 折叠"));
-        matrix.addItem (306, juce::String (u8"inv 极性反转"));
+        matrix.addItem (301, juce::String (u8"声道合并"));
+        matrix.addItem (302, juce::String (u8"声道拆分"));
+        matrix.addItem (303, juce::String (u8"分频"));
+        matrix.addItem (304, juce::String (u8"交换左右"));
+        matrix.addItem (305, juce::String (u8"合并单声道"));
+        matrix.addItem (306, juce::String (u8"极性反转"));
 
-        menu.addSectionHeader (juce::String (u8"路由 (Routing)"));
-        menu.addSubMenu (juce::String (u8"音频 / 侧链接口"), io);
-        menu.addSubMenu (juce::String (u8"侧链 (发送 / 接收)"), sidechain);
+        menu.addSectionHeader (juce::String (u8"路由"));
+        menu.addSubMenu (juce::String (u8"音频与侧链"), io);
+        menu.addSubMenu (juce::String (u8"侧链（发送 / 接收）"), sidechain);
         menu.addSubMenu (juce::String (u8"声道矩阵"), matrix);
-        // 第 155 轮（用户："hold 暂存放到路由里"）：暂存释放 = 把信号压住一段
+        // （用户："hold 暂存放到路由里"）：暂存释放 = 把信号压住一段
         // 时间再放行，属于时间/路由语义，不属于音色处理，所以放在路由分组里，
         // 顶层直接列出（不再藏进二级菜单，免得又被问"hold 在哪"）。
-        menu.addItem (501, juce::String (u8"hold 暂存释放（毫秒）"));
-        menu.addItem (502, juce::String (u8"hold 暂存释放（拍）"));
+        menu.addItem (501, juce::String (u8"暂存（毫秒）"));
+        menu.addItem (502, juce::String (u8"暂存（拍）"));
     }
 
-    //---- 调试与工具（第 155 轮：摊平成一层，原来是"工具 → 分析监测 → 节点"三层）--
+    //---- 调试与工具（摊平成一层，原来是"工具 → 分析监测 → 节点"三层）--
     {
-        menu.addSectionHeader (juce::String (u8"调试与工具 (Tools)"));
-        menu.addItem (601, juce::String (u8"meter 电平表"));
-        menu.addItem (602, juce::String (u8"probe 探针"));
+        menu.addSectionHeader (juce::String (u8"工具"));
+        menu.addItem (601, juce::String (u8"电平表"));
+        menu.addItem (602, juce::String (u8"探针"));
         menu.addSeparator();
         menu.addItem (9101, juce::String (u8"编组管理器…"));
         menu.addItem (9102, juce::String (u8"宏…"));
     }
 
-    // 第 154 轮（用户："把总览放到那个分割线上面"）：总览是"看全局"的入口，
+    // （用户："把总览放到那个分割线上面"）：总览是"看全局"的入口，
     // 单独一条放在最后一条分割线之上，不和节点创建混在一起。
     menu.addItem (9103, juce::String (u8"总览…"));
 
@@ -1537,21 +1534,21 @@ void NodeGraphEditorComponent::ShowAddNodeMenu (juce::Point<float> world_pos)
         system.addItem (904, juce::String (u8"重新计算插件延迟（")
                         + _engine.GetMixEngine().GetLatencySummary() + "）");
 
-        menu.addSubMenu (juce::String (u8"节点预设 (插入 / 保存)"), preset);
+        menu.addSubMenu (juce::String (u8"节点预设"), preset);
         menu.addSubMenu (juce::String (u8"系统"), system);
     }
 
-    // 第 148 轮（批次 4）：为采样器节点选采样文件。launchAsync 的生命周期由
+    // （批次 4）：为采样器节点选采样文件。launchAsync 的生命周期由
     // _pending_choosers 保证（与 ChoosePluginForNode 同一模式）。
     // 路径存进模型节点 plugin（format "sampler"，identifier = 绝对路径）：
     // 工程序列化走通用 plugin 字段，无需新增字段。
 
-    // 第 155 轮（"树形结构卡"）：**必须**给 target component。
-    //   JUCE 8 `MenuWindow` 构造里：`parentWindow == nullptr` 时只有拿到
-    //   `Options::getTargetComponent()` 才会 `getApproximateScaleFactorForComponent()`
-    //   算缩放；裸 `Options()` 的 scaleFactor 恒 1.0，高 DPI 下顶层菜单按 1.0 排版、
-    //   随后被系统 DPI 虚拟化拉伸，每次悬停开子菜单都要重排 → 视觉上就是"卡"。
-    //   本工程其余十几处菜单（钢琴卷帘 / 轨道头 / 顶栏 …）全都带 target，只有这里漏了。
+    // （"树形结构卡"）：**必须**给 target component。
+    // JUCE 8 `MenuWindow` 构造里：`parentWindow == nullptr` 时只有拿到
+    // `Options::getTargetComponent()` 才会 `getApproximateScaleFactorForComponent()`
+    // 算缩放；裸 `Options()` 的 scaleFactor 恒 1.0，高 DPI 下顶层菜单按 1.0 排版、
+    // 随后被系统 DPI 虚拟化拉伸，每次悬停开子菜单都要重排 → 视觉上就是"卡"。
+    // 本工程其余十几处菜单（钢琴卷帘 / 轨道头 / 顶栏 …）全都带 target，只有这里漏了。
     menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this),
                         [this, world_pos] (int result)
                         {
@@ -1582,24 +1579,22 @@ void NodeGraphEditorComponent::ShowAddNodeMenu (juce::Point<float> world_pos)
                                 case 601: AddBasicNode (MixNodeType::kMeter, world_pos); break;
                                 case 602: AddBasicNode (MixNodeType::kProbe, world_pos); break;
                                 case 603: AddBasicNode (MixNodeType::kEnv, world_pos); break;
-                                // 第 19 轮（用户问题 6）：pitch 变调（音分）与节点图内的
+                                // （用户问题 6）：pitch 变调（音分）与节点图内的
                                 // 音频入口/出口（各带一个增益参数）。
                                 case 801: AddBasicNode (MixNodeType::kPitch, world_pos); break;
                                 case 802: AddBasicNode (MixNodeType::kAudioInput, world_pos); break;
                                 case 803: AddBasicNode (MixNodeType::kAudioOutput, world_pos); break;
-                                case 701: AddPluginNode (MixNodeType::kPluginFX, world_pos, false); break;
-                                case 702: AddPluginNode (MixNodeType::kPluginInstrument, world_pos, false); break;
+                                case 701: case 702: AddPluginNode (MixNodeType::kPluginFX, world_pos, false); break;
 #if AUGUST_VST2_ENABLED
-                                case 703: AddPluginNode (MixNodeType::kPluginFX, world_pos, true); break;
-                                case 704: AddPluginNode (MixNodeType::kPluginInstrument, world_pos, true); break;
+                                case 703: case 704: AddPluginNode (MixNodeType::kPluginFX, world_pos, true); break;
 #endif
-                                // 第 145 轮（批次 1）：EQ / 压缩器 / 混响。
+                                // （批次 1）：EQ / 压缩器 / 混响。
                                 case 1301: AddBasicNode (MixNodeType::kEq, world_pos); break;
                                 case 1302: AddBasicNode (MixNodeType::kCompressor, world_pos); break;
                                 case 1303: AddBasicNode (MixNodeType::kReverb, world_pos); break;
-                                // 第 176 轮：内置限幅器。
+                                // 内置限幅器。
                                 case 1308: AddBasicNode (MixNodeType::kLimiter, world_pos); break;
-                                // 第 148 轮（批次 4）：内置采样器 —— 建节点（乐器式
+                                // （批次 4）：内置采样器 —— 建节点（乐器式
                                 // 插入链路：MidiIn -> Sampler -> Fader）后立刻选采样。
                                 case 1304:
                                 {
@@ -1610,10 +1605,10 @@ void NodeGraphEditorComponent::ShowAddNodeMenu (juce::Point<float> world_pos)
                                     _graph.InsertNodeIntoDefaultChain (sampler_id);
                                     SyncToEngine();
                                     RefreshNodeLayout();
-                                    ChooseSampleFileForNode (sampler_id);
+                                    OpenInstrumentWindow (sampler_id);
                                     break;
                                 }
-                                // 第 154 轮：内置乐器 3x Osc（三振荡器 + ADSR）。
+                                // 内置乐器 3x Osc（三振荡器 + ADSR）。
                                 // 与采样器同一条"乐器式插入链路"（MidiIn -> 乐器 -> Fader）。
                                 case 1305:
                                 {
@@ -1626,7 +1621,7 @@ void NodeGraphEditorComponent::ShowAddNodeMenu (juce::Point<float> world_pos)
                                     RefreshNodeLayout();
                                     break;
                                 }
-                                // 第 156 轮：Bit Invader（建节点 + 插链路 + 打开图形界面画波形）。
+                                // Bit Invader（建节点 + 插链路 + 打开图形界面画波形）。
                                 case 1307:
                                 {
                                     const MixNodeID bwave_id = _graph.AddNode (MixNodeType::kBitInvader);
@@ -1640,14 +1635,14 @@ void NodeGraphEditorComponent::ShowAddNodeMenu (juce::Point<float> world_pos)
                                     RefreshNodeLayout();
                                     break;
                                 }
-                                // 第 170 轮：唯一的 SF2 新建入口。建节点时默认用内置正弦音色
+                                // 唯一的 SF2 新建入口。建节点时默认用内置正弦音色
                                 //（立刻有声），随后打开预置浏览器让用户换波形/外部库。
                                 case 1306:
                                 {
                                     CreateDefaultSf2Node (world_pos);
                                     break;
                                 }
-                                // 第 154 轮：工具里的三个外部窗口入口。
+                                // 工具里的三个外部窗口入口。
                                 case 9101:
                                     if (OnOpenGroupManager != nullptr)
                                         OnOpenGroupManager();
@@ -1710,13 +1705,13 @@ void NodeGraphEditorComponent::ShowNodeContextMenu (MixNodeID node_id)
                            || node->type == MixNodeType::kPluginInstrument;
     const bool has_plugin = is_plugin && node->plugin.IsSet()
                             && ! node->plugin.IsBuiltin() && node->plugin.valid;
-    // 第 139 轮（用户："没有出现问题的插件不要显示『重新载入插件状态』选项"）：
+    // （用户："没有出现问题的插件不要显示『重新载入插件状态』选项"）：
     // 只有上次**音色没恢复成功**（卡死被跳过）的插件才需要这个入口。
     const bool plugin_state_skipped =
         has_plugin && august::IsPluginStateRestoreSkipped (
                           august::MakePluginStateRestoreToken (node->plugin.name,
                                                                node->plugin.uid));
-    // 第 161 轮（P0-4）：上次**实例化**卡死被拉黑的插件 —— 给一个"再试一次"的出口。
+    // （P0-4）：上次**实例化**卡死被拉黑的插件 —— 给一个"再试一次"的出口。
     // 它不依赖 has_plugin：节点已被清空（valid=false）时也要能点，否则用户没路可走。
     const bool plugin_create_skipped =
         is_plugin && node->plugin.IsSet() && ! node->plugin.IsBuiltin()
@@ -1726,18 +1721,18 @@ void NodeGraphEditorComponent::ShowNodeContextMenu (MixNodeID node_id)
                               || node->type == MixNodeType::kGroupAudioOut;
     const bool is_sender = node->type == MixNodeType::kBroadcastSender;
     const bool is_receiver = node->type == MixNodeType::kBroadcastReceiver;
-    // 第 12 轮：内置 DSP 节点（参数/引脚数/meter/probe）。
+    // 内置 DSP 节点（参数/引脚数/meter/probe）。
     const bool is_utility = IsUtilityNodeType (node->type);
     const bool is_env = node->type == MixNodeType::kEnv;
     const auto utility_defs = is_utility ? GetNodeParamDefs (node->type) : std::vector<NodeParamDef>();
-    // 第 148 轮：内置采样器 —— 右键"载入采样…"（首次载入 / 更换 / 缺失重新指认）。
+    // 内置采样器 —— 右键"载入采样…"（首次载入 / 更换 / 缺失重新指认）。
     const bool is_sampler = node->type == MixNodeType::kSampler;
-    // 第 156 轮：SF2 节点 —— 右键"更换音色库…"（与采样器同一个模式）。
+    // SF2 节点 —— 右键"更换音色库…"（与采样器同一个模式）。
     const bool is_sf2 = node->type == MixNodeType::kSf2;
     // launchAsync 生命周期由 _pending_choosers 保证（与 ChoosePluginForNode 同一模式）；
     // 路径存进模型节点 plugin（format "sampler"），序列化走通用 plugin 字段。
-    // 第 136 轮（用户："Track out 节点现在无法删除了"）：只保护**输入节点**。
-    // 输出节点以前也被当成"推子模块"一并不许删 —— 但第 38 轮起推子已经是独立
+    // （用户："Track out 节点现在无法删除了"）：只保护**输入节点**。
+    // 输出节点以前也被当成"推子模块"一并不许删 —— 但推子已经是独立
     // 的 kFader 节点，输出节点只剩"这轨往哪去"这一件事，多接错接时用户需要能删。
     // 删掉声明的输出后模型会自动把声明改指向本图另一个输出（见 RemoveNode）。
     const bool is_endpoint = node->id == _graph.GetInputNode();
@@ -1745,7 +1740,7 @@ void NodeGraphEditorComponent::ShowNodeContextMenu (MixNodeID node_id)
     juce::PopupMenu menu;
     if (is_plugin)
     {
-        menu.addItem (1, juce::String (u8"加载 VST3 插件…"));
+        menu.addItem (1, juce::String (u8"加载插件…"));
 #if AUGUST_VST2_ENABLED
         menu.addItem (10, juce::String (u8"加载 VST2 插件…"));
 #endif
@@ -1753,28 +1748,28 @@ void NodeGraphEditorComponent::ShowNodeContextMenu (MixNodeID node_id)
         {
             menu.addItem (2, juce::String (u8"打开插件界面"));
             menu.addItem (3, juce::String (u8"卸载插件"));
-            // 第 138 轮：音色恢复卡死过、本次被跳过的插件要有地方重试。
-            // 第 139 轮：只在真出过问题的插件上出现（正常插件不该有这一项）。
+            // 音色恢复卡死过、本次被跳过的插件要有地方重试。
+            // 只在真出过问题的插件上出现（正常插件不该有这一项）。
             if (plugin_state_skipped)
                 menu.addItem (5, juce::String (u8"重新载入插件音色"));
         }
-        // 第 161 轮：实例化卡死被跳过的插件 —— 节点此时是"空"的（has_plugin 为假），
+        // 实例化卡死被跳过的插件 —— 节点此时是"空"的（has_plugin 为假），
         // 所以这一项必须挂在 has_plugin 之外，否则用户根本没地方点。
         if (plugin_create_skipped)
             menu.addItem (9, juce::String (u8"允许重新尝试加载这个插件"));
     }
 
-    // 内置 DSP 节点：参数对话框 + com/spl 引脚数调整（第 12 轮）。
+    // 内置 DSP 节点：参数对话框 + com/spl 引脚数调整。
     if (is_utility)
     {
         menu.addSeparator();
         if (! utility_defs.empty())
             menu.addItem (50, juce::String (juce::String (u8"参数…（"))
                               + juce::String ((int) utility_defs.size()) + juce::String (")"));
-        // 第 13 轮：env 节点右键直接编辑包络（与双击一致）。
+        // env 节点右键直接编辑包络（与双击一致）。
         if (node->type == MixNodeType::kEnv)
             menu.addItem (51, juce::String (juce::String (u8"编辑包络…")));
-        // 第 154 轮：内置乐器的图形界面（与双击一致）。
+        // 内置乐器的图形界面（与双击一致）。
         if (node->type == MixNodeType::kSampler
             || node->type == MixNodeType::kOsc3
             || node->type == MixNodeType::kBitInvader
@@ -1784,49 +1779,28 @@ void NodeGraphEditorComponent::ShowNodeContextMenu (MixNodeID node_id)
         {
             juce::PopupMenu pins_menu;
             for (int n = 2; n <= 16; ++n)
-                pins_menu.addItem (60 + n, juce::String (n) + juce::String (u8" inputs"),
+                pins_menu.addItem (60 + n, juce::String (n) + juce::String (u8" 个输入"),
                                    true, n == node->num_input_pins);
-            menu.addSubMenu (juce::String (u8"Inputs (2..16)"), pins_menu);
+            menu.addSubMenu (juce::String (u8"输入数量（2–16）"), pins_menu);
         }
         else if (node->type == MixNodeType::kCrossover)
         {
             juce::PopupMenu pins_menu;
             for (int n = 2; n <= 16; ++n)
-                pins_menu.addItem (80 + n, juce::String (n) + juce::String (u8" bands"),
+                pins_menu.addItem (80 + n, juce::String (n) + juce::String (u8" 个频段"),
                                    true, n == node->num_output_pins);
-            menu.addSubMenu (juce::String (u8"Bands (2..16)"), pins_menu);
+            menu.addSubMenu (juce::String (u8"频段数量（2–16）"), pins_menu);
         }
     }
 
-    // 第 148 轮：内置采样器 —— 载入 / 更换采样（缺失样本也从这个入口重新指认）。
-    if (is_sampler)
-    {
-        menu.addSeparator();
-        menu.addItem (6, node->plugin.IsSet() ? juce::String (u8"更换采样…")
-                                              : juce::String (u8"载入采样…"));
-    }
+    // （用户）：采样器的「选择采样…」与 SF2 的「选择音色…」都放在
+    // 内置插件界面里；节点右键不再另设采样/预置入口，也去掉了 SF2 的
+    // "改用第三方采样器插件"选项。
 
-    // 第 156 轮：SF2 —— 载入 / 更换音色库（选完库再挑预置）。
-    if (is_sf2)
-    {
-        menu.addSeparator();
-        // 第 158 轮：内置音色也在这里换（不需要重新建节点）。
-        juce::PopupMenu sf2_builtin;
-        for (int i = 0; i < august::BuiltinSf2PresetCount(); ++i)
-            sf2_builtin.addItem (20 + i, august::BuiltinSf2PresetName (i));
-        menu.addSubMenu (juce::String (u8"换成内置音色"), sf2_builtin);
-        // 第 159 轮：选库与挑预置不再一步定死 —— 统一进浏览器，可反复试听/换预置/换库。
-        menu.addItem (7, node->plugin.IsSet()
-                             ? juce::String (u8"选择预置 / 试听…（可换库）")
-                             : juce::String (u8"载入音色库 / 选择预置…"));
-        // 第 157 轮：嫌内置 SF2 引擎不够就用第三方采样器插件（在插件界面里选库）。
-        menu.addItem (8, juce::String (u8"改用第三方采样器插件…"));
-    }
-
-    // 轨道输出节点：目标组路由菜单（第 5 轮单目标；第 7 轮扇出；第 9 轮 P1-4 起
+    // 轨道输出节点：目标组路由菜单（单目标；扇出； P1-4 起
     // 纯图谱路由——轨道连接到组 = 完整当前音频信号（含自身 FX）直接流向组，
     // 广播复制到任意多个组；每个组的信号在组内 32bit 浮点算术求和。
-    // 第 9 轮 P1-5：每个输出节点实例独立路由（多 Audio Out 节点互不污染）。
+    // P1-5：每个输出节点实例独立路由（多 Audio Out 节点互不污染）。
     if (is_track_out)
     {
         juce::PopupMenu route_menu;
@@ -1842,16 +1816,16 @@ void NodeGraphEditorComponent::ShowNodeContextMenu (MixNodeID node_id)
                                 true, current_targets.contains (group_id));
             ++item_index;
         }
-        menu.addSubMenu (juce::String (u8"Route To Groups"), route_menu);
+        menu.addSubMenu (juce::String (u8"输出到编组"), route_menu);
     }
 
-    // 广播发送器：设置标签（第 4 轮）。
+    // 广播发送器：设置标签。
     if (is_sender)
     {
         menu.addSeparator();
-        // 第 124 轮：删掉解释性长标题与状态说明，菜单只留动作 + 术语。
+        // 删掉解释性长标题与状态说明，菜单只留动作 + 术语。
         menu.addItem (30, juce::String (u8"设置标签…"));
-        // 第 136 轮（用户："去掉这个愚蠢的 PreFader 标签，它根本没有实际作用"）：
+        // （用户："去掉这个愚蠢的 PreFader 标签，它根本没有实际作用"）：
         // 这个开关写进模型（pre_fader）后**没有任何代码读它** —— 广播总线没有
         // 推子前/推子后两条路径，勾上也不会改变信号。纯装饰的菜单项只会误导，
         // 直接删掉；数据字段保留（旧工程读入不报错，导出仍是默认值）。
@@ -1862,7 +1836,7 @@ void NodeGraphEditorComponent::ShowNodeContextMenu (MixNodeID node_id)
     {
         menu.addSeparator();
         juce::PopupMenu label_menu;
-        // 第 124 轮（图 5 的乱码）：这里原来写成裸 "(未绑定)"，
+        // （图 5 的乱码）：这里原来写成裸 "(未绑定)"，
         // juce::String(const char*) 按 ASCII 解释 UTF-8 字节 → 显示成
         // "(æ°ç»®(□)" 之类的乱码。中文一律走 u8。
         label_menu.addItem (40, juce::String (u8"清除绑定"), true,
@@ -1878,13 +1852,13 @@ void NodeGraphEditorComponent::ShowNodeContextMenu (MixNodeID node_id)
         menu.addSubMenu (juce::String (u8"绑定标签"), label_menu);
     }
 
-    // 第 124 轮（用户："不要显示无意义的提示"）：端点 / 默认推子原来各挂一行
+    // （用户："不要显示无意义的提示"）：端点 / 默认推子原来各挂一行
     // 禁用的"不可删除"说明，属于给开发过程写的解释文字，全部去掉。
     if (! is_endpoint && ! (node->type == MixNodeType::kFader
                             && _graph.IsDefaultFader (node_id)))
         menu.addItem (4, juce::String (u8"删除节点"));
 
-    // 第 156 轮：节点右键菜单也补上 target component —— 与「添加节点」菜单同一个
+    // 节点右键菜单也补上 target component —— 与「添加节点」菜单同一个
     // 高 DPI 坑（裸 Options() 的 scaleFactor 恒 1.0，菜单被虚拟化拉伸后变卡）。
     menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this),
                         [this, node_id, has_plugin, plugin_state_skipped,
@@ -1904,7 +1878,7 @@ void NodeGraphEditorComponent::ShowNodeContextMenu (MixNodeID node_id)
 #endif
                             else if (result == 9 && plugin_create_skipped)
                             {
-                                // 第 161 轮（P0-4）：把"实例化卡死"的拉黑记录清掉，
+                                // （P0-4）：把"实例化卡死"的拉黑记录清掉，
                                 // 然后重新同步这一轨 —— 引擎会真的再创建一次实例。
                                 const auto* node = _graph.GetNode (node_id);
                                 if (node != nullptr)
@@ -1930,7 +1904,7 @@ void NodeGraphEditorComponent::ShowNodeContextMenu (MixNodeID node_id)
                             }
                             else if (result == 5 && plugin_state_skipped)
                             {
-                                // 第 139 轮：**不再卸载重建**。旧实现调用
+                                // **不再卸载重建**。旧实现调用
                                 // UnloadPluginFromNode，而它对乐器节点的语义是
                                 // "换回内置乐器" —— 点一次重载就把 VST 换成
                                 // August Instrument。现在只把保存的音色重新灌进
@@ -1949,18 +1923,18 @@ void NodeGraphEditorComponent::ShowNodeContextMenu (MixNodeID node_id)
                             }
                             else if (result == 6 && is_sampler)
                             {
-                                // 第 148 轮：载入 / 更换采样器采样。
+                                // 载入 / 更换采样器采样。
                                 ChooseSampleFileForNode (node_id);
                             }
                             else if (result == 7 && is_sf2)
                             {
-                                // 第 159 轮：进浏览器（选库 / 挑预置 / 试听 / 载入）。
+                                // 进浏览器（选库 / 挑预置 / 试听 / 载入）。
                                 OpenSf2BrowserForNode (node_id);
                             }
                             else if (result >= 20 && result < 20 + august::BuiltinSf2PresetCount()
                                      && is_sf2)
                             {
-                                // 第 158 轮：把这个节点的音色换成内置音色（不碰磁盘）。
+                                // 把这个节点的音色换成内置音色（不碰磁盘）。
                                 const int preset_index = result - 20;
                                 august::MixNodePluginInfo info;
                                 info.name = august::BuiltinSf2PresetName (preset_index);
@@ -1980,7 +1954,7 @@ void NodeGraphEditorComponent::ShowNodeContextMenu (MixNodeID node_id)
                             }
                             else if (result == 8 && is_sf2)
                             {
-                                // 第 157 轮：把内置 SF2 节点换成外部 VST3 采样器。
+                                // 把内置 SF2 节点换成外部 VST3 采样器。
                                 const auto* old_node = _graph.GetNode (node_id);
                                 if (old_node == nullptr)
                                     return;
@@ -2033,7 +2007,7 @@ void NodeGraphEditorComponent::ShowNodeContextMenu (MixNodeID node_id)
                             }
                             else if (result >= 100 && is_track_out)
                             {
-                                // Route To（第 7 轮扇出；第 9 轮 P1-4 纯图谱路由 +
+                                // Route To（扇出； P1-4 纯图谱路由 +
                                 // P1-5 每节点独立目标）：Master(100) 清空该节点目标；
                                 // 组 = 101 + 索引，勾选切换（广播复制，信号强度不变）。
                                 if (result == 100)
@@ -2138,7 +2112,7 @@ void NodeGraphEditorComponent::ShowNodeContextMenu (MixNodeID node_id)
                         });
 }
 
-// 第 12 轮：内置 DSP 节点参数对话框（每个参数一个滑块；实时写模型 + 引擎）。
+// 内置 DSP 节点参数对话框（每个参数一个滑块；实时写模型 + 引擎）。
 void NodeGraphEditorComponent::ShowUtilityParamDialog (MixNodeID node_id,
                                                       const std::vector<NodeParamDef>& defs)
 {
@@ -2164,26 +2138,44 @@ void NodeGraphEditorComponent::ShowUtilityParamDialog (MixNodeID node_id,
         const auto& def = defs[(size_t) i];
         auto* ps = new ParamSlider();
         ps->index = i;
-        ps->slider.setRange (def.min_value, def.max_value, def.step);
-        ps->slider.setValue (_graph.GetNodeParamValue (node_id, i), juce::dontSendNotification);
-        ps->slider.setTooltip (def.name + (def.unit.isNotEmpty() ? juce::String (" [") + def.unit + "]" : juce::String()));
-        // 第 167 轮：推子音量按百分比显示（内部 dB）。
-        if (august::IsFaderVolumeParam (type_of_node, i))
+        const bool fader_percent = august::IsFaderVolumeParam (type_of_node, i);
+        if (fader_percent)
         {
-            ps->slider.textFromValueFunction = [] (double v) { return august::FormatFaderPercent (v); };
+            ps->slider.setRange (0.0, 200.0, 0.1);
+            ps->slider.setValue (august::FaderPercentFromDb (
+                                     _graph.GetNodeParamValue (node_id, i)),
+                                 juce::dontSendNotification);
+            ps->slider.setDoubleClickReturnValue (true, 100.0);
+        }
+        else
+        {
+            ps->slider.setRange (def.min_value, def.max_value, def.step);
+            ps->slider.setValue (_graph.GetNodeParamValue (node_id, i), juce::dontSendNotification);
+        }
+        ps->slider.setTooltip (def.name + (def.unit.isNotEmpty() ? juce::String (" [") + def.unit + "]" : juce::String()));
+        // 推子音量按百分比显示（内部 dB）。
+        if (fader_percent)
+        {
+            ps->slider.textFromValueFunction = [] (double pct)
+            {
+                return august::FormatFaderPercent (august::FaderDbFromPercent (pct));
+            };
             ps->slider.valueFromTextFunction = [] (const juce::String& t)
             {
-                return august::FaderPercentToDb (t);
+                return juce::jlimit (0.0, 200.0, t.retainCharacters ("0123456789.-").getDoubleValue());
             };
             ps->slider.setTooltip (juce::String (u8"音量（百分比：0 dB = 100%）"));
         }
-        ps->slider.onValueChange = [this, node_id, ps]
+        ps->slider.onValueChange = [this, node_id, ps, fader_percent]
         {
-            // 第 39 轮：走统一入口 —— 推子节点的 Volume/Pan 会镜像进轨道模型。
-            ApplyNodeParamValue (node_id, ps->index, ps->slider.getValue());
-            // 第 35 轮：与节点上的旋钮同一条无锁路径（不再阻塞音频线程的图锁）。
-            _engine.GetMixEngine().SetNodeParamFast (node_id, ps->index, ps->slider.getValue());
-            // 第 13 轮：内置节点参数改动进入"最近控件"列表（自动化片段右键
+            const double physical = fader_percent
+                                        ? august::FaderDbFromPercent (ps->slider.getValue())
+                                        : ps->slider.getValue();
+            // 走统一入口 —— 推子节点的 Volume/Pan 会镜像进轨道模型。
+            ApplyNodeParamValue (node_id, ps->index, physical);
+            // 与节点上的旋钮同一条无锁路径（不再阻塞音频线程的图锁）。
+            _engine.GetMixEngine().SetNodeParamFast (node_id, ps->index, physical);
+            // 内置节点参数改动进入"最近控件"列表（自动化片段右键
             // 快捷绑定；目标串与插件参数一致：plugin:<track>:<node>:<param>）。
             const juce::String target = "plugin:" + juce::String (OwnerOf (node_id)) + ":"
                                         + juce::String ((juce::int64) node_id) + ":"
@@ -2207,8 +2199,7 @@ void NodeGraphEditorComponent::AddBasicNode (MixNodeType type, const juce::Point
     _graph.SetNodePosition (node_id, juce::jmax (0, (int) world_pos.x),
                             juce::jmax (0, (int) world_pos.y));
     //==========================================================================
-    // 第 166 轮（用户："新建节点不要断开已有连线"）。
-    //
+    // （用户："新建节点不要断开已有连线"）。
     // 旧实现无条件 SetInputNode / SetOutputNode：图里已经有一个音频输入（或输出）
     // 节点时，新节点会把"角色"抢走 —— 旧节点和它那串连线还在，但整条链从此
     // 没有声音源 / 到不了输出。用户看到的就是"新建一个节点，我的线全废了"。
@@ -2226,8 +2217,8 @@ void NodeGraphEditorComponent::AddBasicNode (MixNodeType type, const juce::Point
             _graph.SetOutputNode (node_id);
     }
 
-    // 第 26 轮（用户报告"delay 完全没效果"）：**效果节点自动串进链路**。
-    // 第 134 轮：这段逻辑抽成 AutoInsertIntoOutputChain()，VST 节点也走同一条。
+    // （用户报告"delay 完全没效果"）：**效果节点自动串进链路**。
+    // 这段逻辑抽成 AutoInsertIntoOutputChain()，VST 节点也走同一条。
     const bool is_io_node = (type == MixNodeType::kAudioIn || type == MixNodeType::kMidiIn
                              || type == MixNodeType::kTrackAudioOut
                              || type == MixNodeType::kGroupAudioIn);
@@ -2248,29 +2239,26 @@ void NodeGraphEditorComponent::AddBasicNode (MixNodeType type, const juce::Point
 }
 
 //==============================================================================
-// 第 134 轮（用户："让新建的 vst 节点默认连接到默认的 Fader"）：
-//
+// （用户："让新建的 vst 节点默认连接到默认的 Fader"）：
 // VST 节点以前只走 CreatePluginNode()，而那条路径**不连线**：
-//   · 效果器节点建出来是孤立的 → 声音根本不经过它（用户以为"插件没用"）；
-//   · 乐器节点只接了 MidiIn / 输出，图里还没有输入节点时完全没有上游。
-//
+// · 效果器节点建出来是孤立的 → 声音根本不经过它（用户以为"插件没用"）；
+// · 乐器节点只接了 MidiIn / 输出，图里还没有输入节点时完全没有上游。
 // 统一规则（与内置效果节点一致，主流 DAW 的"插入式"行为）：
-//   ① 插入点 = **本轨默认 Fader**（`kFader` 节点，不是 `kTrackAudioOut`）；
-//      没有推子（普通组）才退回输出节点。
-//   ② 插入点有上游 X：效果器 = `X → 新节点 → 插入点`；
-//      乐器（MIDI 入）= 摘掉插入点原上游，`MidiIn → 新节点 → 插入点`。
-//   ③ 插入点没有上游：图输入 → 新节点 → 插入点。
-// 第 135 轮：这套规则已下沉到 `NodeGraphModel::InsertNodeIntoDefaultChain()`，
+// ① 插入点 = **本轨默认 Fader**（`kFader` 节点，不是 `kTrackAudioOut`）；
+// 没有推子（普通组）才退回输出节点。
+// ② 插入点有上游 X：效果器 = `X → 新节点 → 插入点`；
+// 乐器（MIDI 入）= 摘掉插入点原上游，`MidiIn → 新节点 → 插入点`。
+// ③ 插入点没有上游：图输入 → 新节点 → 插入点。
+// 这套规则已下沉到 `NodeGraphModel::InsertNodeIntoDefaultChain()`，
 // UI 与引擎（`AudioEngine::FindOrCreateInstrumentNode`）共用同一份实现。
 //==============================================================================
 bool NodeGraphEditorComponent::AutoInsertIntoOutputChain (MixNodeID node_id)
 {
     //==========================================================================
-    // 第 135 轮（用户复测："新建 vsti 节点还是直接连到输出"）：
+    // （用户复测："新建 vsti 节点还是直接连到输出"）：
     // 本函数原来自己改线，插入点取 `GetOutputNode()` —— 有推子的轨上结果就是
     // `... -> Fader -> 新节点 -> 输出端点`，等于把节点插到了推子**后面**，
     // 用户看到的就是"VST 输出直连输出"。
-    //
     // 规则（按引脚类型找脚、插入点 = 默认 Fader、乐器摘掉原上游）现在只存在于
     // NodeGraphModel::InsertNodeIntoDefaultChain()，UI 与引擎共用一份。
     // 这里**只做转发** —— 不要再在本函数里手写连线，否则又会出现两套行为。
@@ -2278,22 +2266,17 @@ bool NodeGraphEditorComponent::AutoInsertIntoOutputChain (MixNodeID node_id)
     return _graph.InsertNodeIntoDefaultChain (node_id);
 }
 
-// 第 22 轮：建节点与"选哪个插件"拆开——拖放路径只想建节点后直接加载指定文件，
+// 建节点与"选哪个插件"拆开——拖放路径只想建节点后直接加载指定文件，
 // 不该弹文件选择框。
 MixNodeID NodeGraphEditorComponent::CreatePluginNode (MixNodeType type,
                                                       const juce::Point<float>& world_pos)
 {
-    const MixNodeID node_id = _graph.AddNode (type);
+    // （用户选择"按真实接口适配任意插件"）：所有新插件都建同一种通用节点。
+    // 真实端口要等实例化后才知道，所以这里先不接线；加载成功后按实际口类型自动接入。
+    juce::ignoreUnused (type);
+    const MixNodeID node_id = _graph.AddNode (MixNodeType::kPluginFX);
     _graph.SetNodePosition (node_id, juce::jmax (0, (int) world_pos.x),
                             juce::jmax (0, (int) world_pos.y));
-
-    // 第 135 轮（用户复测："新建 vsti 节点还是直接连到输出"）：
-    // 这里以前是**乐器单独手写连线** `node(1) -> track_out(0)` —— 直接连输出节点、
-    // 跳过默认 Fader，而且和 AutoInsertIntoOutputChain() 是两套逻辑。上一轮只顾着
-    // 修效果器分支，乐器分支原封不动，所以用户看到的"还是直连输出"就是这个。
-    // 现在乐器和效果器都走同一条规则（插入点 = 默认 Fader）。
-    AutoInsertIntoOutputChain (node_id);
-
     RefreshNodeLayout();
     return node_id;
 }
@@ -2306,8 +2289,8 @@ void NodeGraphEditorComponent::AddPluginNode (MixNodeType type, const juce::Poin
         ChoosePluginForNode (node_id, want_vst2);
 }
 
-// 第 22 轮：拖放 .vst3 进来 —— 建节点 + 直接加载该文件（无选择框）。
-// 第 58 轮：插件库双击 -> 就地加进本轨的节点图。
+// 拖放 .vst3 进来 —— 建节点 + 直接加载该文件（无选择框）。
+// 插件库双击 -> 就地加进本轨的节点图。
 // 乐器/效果自动判断（读一次 VST3 元数据；读不到就当效果，用户可以自己改）。
 void NodeGraphEditorComponent::AddPluginByPath (const juce::File& plugin_file)
 {
@@ -2323,26 +2306,21 @@ void NodeGraphEditorComponent::AddPluginByPath (const juce::File& plugin_file,
         return;
     }
 
-    // 第 137 轮：识别插件（要读 DLL 元数据）和实例化插件（真的要加载采样库）
+    // 识别插件（要读 DLL 元数据）和实例化插件（真的要加载采样库）
     // 都在消息线程上阻塞。这里建**一个**遮罩覆盖两段，先告诉用户在干什么。
     august::ui::ScopedBusyOverlay busy (*this, juce::String (u8"正在加载插件"));
     busy.Step (juce::String (u8"读取插件信息…"));
     busy.Detail (plugin_file.getFileName());
     busy.Hint (juce::String (u8"大型采样器可能需要十几秒，请勿关闭程序"));
 
-    // 第 78 轮：**按用户点的那个插件**判定类型。
-    // 以前是"包里只要有任何一个乐器就当乐器"（lsp-plugins 有 198 个类型、含乐器），
-    // 于是点一个效果器也会建出乐器节点 → 加载时被 "does not accept MIDI input" 拒绝，
-    // 节点是空的（用户看到的就是"换了插件还是不显示 / 装不进去"）。
-    const bool is_instrument = _engine.IsPluginFileInstrument (plugin_file, preferred_plugin_name);
-
     // 放在画布中心偏下：避开默认的输入/推子/输出一排。
     const auto centre = ScreenToWorld (getLocalBounds().getCentre().toFloat());
     const juce::Point<float> pos (centre.x, centre.y + 160.0f);
 
-    AddPluginNodeFromFileInternal (is_instrument ? MixNodeType::kPluginInstrument
-                                                 : MixNodeType::kPluginFX,
-                                   pos, plugin_file, preferred_plugin_name, &busy);
+    // 不再预先猜"乐器还是效果器"；统一用通用插件节点，
+    // 实例化后按实际音频/MIDI 端口自动接线。
+    AddPluginNodeFromFileInternal (MixNodeType::kPluginFX, pos, plugin_file,
+                                   preferred_plugin_name, &busy);
 }
 
 void NodeGraphEditorComponent::AddPluginNodeFromFile (MixNodeType type,
@@ -2381,8 +2359,18 @@ void NodeGraphEditorComponent::AddPluginNodeFromFileInternal (
     external_busy->Step (juce::String (u8"实例化插件…"));
     external_busy->Detail (plugin_file.getFileName());
 
-    const auto error = _engine.LoadPluginToNode (_track_id, node_id, plugin_file,
-                                                 preferred_plugin_name);
+    auto error = _engine.LoadPluginToNode (_track_id, node_id, plugin_file,
+                                           preferred_plugin_name);
+    if (error.isNotEmpty()
+        && _engine.GetMixEngine().HasNode (node_id)
+        && _engine.GetMixEngine().GetPluginProcessor (node_id) != nullptr)
+    {
+        // 插件实例已经存在且能出声，错误只是首次图同步的接线校验；
+        // 继续走成功路径（自动接线 + 再同步），不让节点误报"未加载"。
+        AppLog::Log ("plugin drag: ignoring stale graph-sync warning: " + error);
+        _graph.SetNodePluginValid (node_id, true);
+        error.clear();
+    }
     external_busy->Step (juce::String (u8"同步节点图…"), 1.0);
     if (error.isNotEmpty())
     {
@@ -2391,12 +2379,23 @@ void NodeGraphEditorComponent::AddPluginNodeFromFileInternal (
         _graph.SetNodePluginValid (node_id, false);
     }
 
-    SyncToEngine();
-    RefreshNodeLayout();
-
     if (error.isEmpty())
     {
-        // 第 78 轮：bundle 里文件名不等于插件名（lsp-plugins.vst3 里有 198 个），
+        // 新节点成功加载后，插件真实端口已同步到模型；此时才能按端口类型
+        // （音频入/出、MIDI 入/出）把它接进默认链路。替换已接好的节点则不重复插线。
+        bool already_connected = false;
+        for (const auto& conn : _graph.GetConnections())
+            if (conn.source.node_id == node_id || conn.dest.node_id == node_id)
+            {
+                already_connected = true;
+                break;
+            }
+        if (! already_connected)
+            _graph.InsertNodeIntoDefaultChain (node_id);
+        SyncToEngine();
+        RefreshNodeLayout();
+
+        // bundle 里文件名不等于插件名（lsp-plugins.vst3 里有 198 个），
         // 状态栏必须报**真正装进去的那个**，否则用户没法确认点对没有。
         // 侧链判断放在 SyncToEngine() 之后 —— 引擎会把"不支持侧链"的引脚删掉。
         const auto* loaded = _graph.GetNodePlugin (node_id);
@@ -2412,24 +2411,30 @@ void NodeGraphEditorComponent::AddPluginNodeFromFileInternal (
                     break;
                 }
 
-        // 第 124 轮：状态栏只报插件名，不再追加"含侧链输入（左侧第二个引脚）"
+        // 状态栏只报插件名，不再追加"含侧链输入（左侧第二个引脚）"
         // 这类给开发过程写的说明。
         (void) has_sidechain;
 
         SetStatus (text, false);
     }
+    else
+    {
+        SyncToEngine();
+        RefreshNodeLayout();
+    }
 }
 
 //==============================================================================
-// 第 22 轮（用户要求）：把 .vst3 拖进节点图 = 就地建节点并加载。
-// 第 50 轮：同样接受 VST2 的 .dll（插件判据统一用 IsPluginPath）。
-//
+// （用户要求）：把 .vst3 拖进节点图 = 就地建节点并加载。
+// 同样接受 VST2 的 .dll（插件判据统一用 IsPluginPath）。
 // 与时间线接音频文件是同一套机制（外部文件拖放），所以从 Windows 资源管理器
 // 直接拖插件进来同样有效。
 bool NodeGraphEditorComponent::isInterestedInFileDrag (const juce::StringArray& files)
 {
     for (const auto& path : files)
-        if (IsPluginPath (path))
+        if (IsPluginPath (path) || IsAudioFilePath (path)
+            || path.endsWithIgnoreCase (".aif") || path.endsWithIgnoreCase (".aiff")
+            || path.endsWithIgnoreCase (".sf2"))
             return true;
     return false;
 }
@@ -2464,6 +2469,93 @@ void NodeGraphEditorComponent::filesDropped (const juce::StringArray& files, int
 
     for (const auto& raw_path : files)
     {
+        // （用户："把文件浏览器的音频或 sf2 拖进乐器的混音图中时
+        // 生成对应的自带节点自动加载它"）：落点决定生成哪一种内置乐器节点。
+        // 音频 -> 采样器节点并载入采样；.sf2 -> SF2 节点并载入库里的第一个预置。
+        if (raw_path.endsWithIgnoreCase (".sf2"))
+        {
+            const juce::File sf2_file (raw_path);
+            if (! sf2_file.existsAsFile())
+            {
+                SetStatus (juce::String (u8"找不到 SF2 音色库：") + raw_path, true);
+                continue;
+            }
+            auto bank = std::make_shared<august::Sf2Bank>();
+            juce::String bank_error;
+            if (! bank->Load (sf2_file, bank_error) || bank->GetPresets().empty())
+            {
+                SetStatus (bank_error.isNotEmpty() ? bank_error
+                                                   : juce::String (u8"这个音色库里没有预置"),
+                           true);
+                continue;
+            }
+            const auto& preset = bank->GetPresets().front();
+            const MixNodeID sf2_id = _graph.AddNode (MixNodeType::kSf2);
+            _graph.SetNodePosition (sf2_id, juce::jmax (0, (int) world.x),
+                                    juce::jmax (0, (int) world.y));
+            august::MixNodePluginInfo info;
+            info.name = preset.name;
+            info.format = "sf2";
+            info.identifier = august::MakeSf2NodeIdentifier (
+                sf2_file.getFullPathName(), preset.bank, preset.program);
+            info.valid = true;
+            _graph.SetNodePlugin (sf2_id, info);
+            _graph.InsertNodeIntoDefaultChain (sf2_id);
+            SyncToEngine();
+            const auto load_error = _engine.GetMixEngine().LoadSf2Preset (
+                sf2_id, sf2_file.getFullPathName(), preset.bank, preset.program);
+            if (load_error.isNotEmpty())
+            {
+                _graph.SetNodePluginValid (sf2_id, false);
+                SetStatus (load_error, true);
+            }
+            else
+            {
+                SetStatus (juce::String (u8"SF2 已载入：") + info.name, false);
+            }
+            RefreshNodeLayout();
+            world += juce::Point<float> (0.0f, 200.0f);
+            continue;
+        }
+
+        const bool is_dropped_audio = IsAudioFilePath (raw_path)
+                                      || raw_path.endsWithIgnoreCase (".aif")
+                                      || raw_path.endsWithIgnoreCase (".aiff");
+        if (is_dropped_audio)
+        {
+            const juce::File audio_file (raw_path);
+            if (! audio_file.existsAsFile())
+            {
+                SetStatus (juce::String (u8"找不到音频：") + raw_path, true);
+                continue;
+            }
+            const MixNodeID sampler_id = _graph.AddNode (MixNodeType::kSampler);
+            _graph.SetNodePosition (sampler_id, juce::jmax (0, (int) world.x),
+                                    juce::jmax (0, (int) world.y));
+            august::MixNodePluginInfo info;
+            info.name = audio_file.getFileName();
+            info.format = "sampler";
+            info.identifier = audio_file.getFullPathName();
+            info.valid = true;
+            _graph.SetNodePlugin (sampler_id, info);
+            _graph.InsertNodeIntoDefaultChain (sampler_id);
+            SyncToEngine();
+            const auto load_error = _engine.GetMixEngine().LoadSamplerSample (
+                sampler_id, audio_file.getFullPathName());
+            if (load_error.isNotEmpty())
+            {
+                _graph.SetNodePluginValid (sampler_id, false);
+                SetStatus (load_error, true);
+            }
+            else
+            {
+                SetStatus (juce::String (u8"采样已载入：") + info.name, false);
+            }
+            RefreshNodeLayout();
+            world += juce::Point<float> (0.0f, 200.0f);
+            continue;
+        }
+
         if (! IsPluginPath (raw_path))
             continue;
 
@@ -2480,15 +2572,12 @@ void NodeGraphEditorComponent::filesDropped (const juce::StringArray& files, int
             continue;
         }
 
-        // 第 79 轮：从插件库拖过来的知道自己是谁（包里几百个插件，只给路径就会装错）。
+        // 从插件库拖过来的知道自己是谁（包里几百个插件，只给路径就会装错）。
         // 从资源管理器拖过来的没有提示，退回"包里第一个"。
         const auto hinted_name = PluginDragHint::Take (path);
 
-        // 乐器/效果器由**这一个**插件的描述决定（不让用户先选菜单再选文件）。
-        const bool is_instrument = _engine.IsPluginFileInstrument (plugin_file, hinted_name);
-        AddPluginNodeFromFile (is_instrument ? MixNodeType::kPluginInstrument
-                                             : MixNodeType::kPluginFX,
-                               world, plugin_file, hinted_name);
+        // 不预设乐器/效果器，统一通用节点；加载后按真实端口自动接线。
+        AddPluginNodeFromFile (MixNodeType::kPluginFX, world, plugin_file, hinted_name);
         // 多个插件纵向错开摆放，避免叠在一起。
         world += juce::Point<float> (0.0f, 200.0f);
     }
@@ -2496,11 +2585,11 @@ void NodeGraphEditorComponent::filesDropped (const juce::StringArray& files, int
 
 void NodeGraphEditorComponent::ChoosePluginForNode (MixNodeID node_id, bool want_vst2)
 {
-    // 第 177 轮：按菜单入口分开筛选器 —— VST3 入口只列 *.vst3，VST2 入口只列 *.dll；
+    // 按菜单入口分开筛选器 —— VST3 入口只列 *.vst3，VST2 入口只列 *.dll；
     // 未编入 VST2 的构建里 want_vst2 恒为 false，不存在 VST2 文案。
     (void) want_vst2;
-    juce::String chooser_title = "Choose VST3 plugin";
-    juce::String chooser_wildcard = GetVst3FileWildcard();
+    juce::String chooser_title = "Choose plugin (VST3 / CLAP)";
+    juce::String chooser_wildcard = GetPluginFileWildcard();
 #if AUGUST_VST2_ENABLED
     if (want_vst2)
     {
@@ -2521,7 +2610,7 @@ void NodeGraphEditorComponent::ChoosePluginForNode (MixNodeID node_id, bool want
                                   const auto file = fc.getResult();
                                   if (file.exists())
                                   {
-                                      // 第 137 轮：替换插件同样是长耗时操作（实例化整包）。
+                                      // 替换插件同样是长耗时操作（实例化整包）。
                                       august::ui::ScopedBusyOverlay busy (
                                           *this, juce::String (u8"正在加载插件"),
                                           juce::String (u8"实例化插件…"));
@@ -2538,8 +2627,20 @@ void NodeGraphEditorComponent::ChoosePluginForNode (MixNodeID node_id, bool want
                                       }
                                       else
                                       {
+                                          // 新通用节点：加载成功后按真实口自动接入默认链路。
+                                          bool already_connected = false;
+                                          for (const auto& conn : _graph.GetConnections())
+                                              if (conn.source.node_id == node_id
+                                                  || conn.dest.node_id == node_id)
+                                              {
+                                                  already_connected = true;
+                                                  break;
+                                              }
+                                          if (! already_connected)
+                                              _graph.InsertNodeIntoDefaultChain (node_id);
                                           SetStatus (juce::String (u8"插件已加载"), false);
                                       }
+                                      SyncToEngine();
                                       RefreshNodeLayout();
                                   }
                                   august::ClearChoosersLater (this, _pending_choosers);
@@ -2547,21 +2648,20 @@ void NodeGraphEditorComponent::ChoosePluginForNode (MixNodeID node_id, bool want
 }
 
 //==============================================================================
-// 第 19 轮（用户问题 5）：节点参数旋钮。
-// 第 35 轮（用户反馈"旋钮手感太差"）：三处改动 ——
-//   ① 换成 AugustKnob：Shift 5× 精调 / Ctrl 20× 超精调、滚轮 1%（Shift 0.2%）、
-//      底部死区 300° 外观（JUCE 默认：无精调、滚轮一格 15%、指针绕满一圈）；
-//   ② **写 DSP 改走 SetNodeParamFast（无锁）**：原来的 SetNodeParam 要抢
-//      _graph_lock，而音频线程在整个图渲染期间都持着它 —— 拖动时每个鼠标事件
-//      都要等一个音频块（挂了插件就是几毫秒），手感直接变成"发黏/跟不上手"；
-//   ③ `NotifyNodeParamChanged`（要查模型 + 拼字符串）**移出每帧路径**，
-//      改为拖动结束时记录一次。
-//
+// （用户问题 5）：节点参数旋钮。
+// （用户反馈"旋钮手感太差"）：三处改动 ——
+// ① 换成 AugustKnob：Shift 5× 精调 / Ctrl 20× 超精调、滚轮 1%（Shift 0.2%）、
+// 底部死区 300° 外观（JUCE 默认：无精调、滚轮一格 15%、指针绕满一圈）；
+// ② **写 DSP 改走 SetNodeParamFast（无锁）**：原来的 SetNodeParam 要抢
+// _graph_lock，而音频线程在整个图渲染期间都持着它 —— 拖动时每个鼠标事件
+// 都要等一个音频块（挂了插件就是几毫秒），手感直接变成"发黏/跟不上手"；
+// ③ `NotifyNodeParamChanged`（要查模型 + 拼字符串）**移出每帧路径**，
+// 改为拖动结束时记录一次。
 // 其余取舍不变：
-//   - 用垂直拖动旋钮而不是横向滑条：节点宽度只有 150px，横滑条放不下
-//     "名称 + 滑条 + 数值"；旋钮 + 右侧数值框能在 22px 高度内说清"哪个参数、多少值"。
-//   - 数值框始终可编辑（点一下直接敲数字），双击回默认值。
-//   - 拖动时**同时**写模型与图：模型保证存盘/撤销一致，图保证立刻听得到。
+// - 用垂直拖动旋钮而不是横向滑条：节点宽度只有 150px，横滑条放不下
+// "名称 + 滑条 + 数值"；旋钮 + 右侧数值框能在 22px 高度内说清"哪个参数、多少值"。
+// - 数值框始终可编辑（点一下直接敲数字），双击回默认值。
+// - 拖动时**同时**写模型与图：模型保证存盘/撤销一致，图保证立刻听得到。
 NodeGraphEditorComponent::NodeComponent::ParamWidget::ParamWidget (
     NodeGraphEditorComponent& owner, MixNodeID node_id, int param_index,
     const NodeParamDef& def)
@@ -2571,7 +2671,7 @@ NodeGraphEditorComponent::NodeComponent::ParamWidget::ParamWidget (
     _slider.setValue (_owner._graph.GetNodeParamValue (_node_id, _index),
                       juce::dontSendNotification);
     _slider.setDoubleClickReturnValue (true, _def.default_value);
-    // 第 24 轮：数值框缩小后必须限制小数位，否则 "2400.000000" 根本放不下。
+    // 数值框缩小后必须限制小数位，否则 "2400.000000" 根本放不下。
     // 步进 ≥1 的参数（音量倍率、延迟毫秒、音分）不显示小数；
     // 更细的（声像、分频点）保留 2 位；极细的保留 3 位。
     _slider.setNumDecimalPlacesToDisplay (_def.step >= 1.0 ? 0
@@ -2583,16 +2683,29 @@ NodeGraphEditorComponent::NodeComponent::ParamWidget::ParamWidget (
                                                   : juce::String())
                         + juce::String (u8"  ·  拖动调整（Shift 精调 / Ctrl 超精调），"
                                         u8"滚轮微调，也可点数值直接输入，双击回默认"));
-    // 第 167 轮：推子的音量在界面上读/写百分比（0 dB = 100%），内部仍是 dB。
+    // 推子的音量在界面上读/写百分比（0 dB = 100%），内部仍是 dB。
     if (august::IsFaderVolumeParam (owner._graph.GetNode (_node_id) != nullptr
                                         ? owner._graph.GetNode (_node_id)->type
                                         : MixNodeType::kFader,
                                     _index))
     {
-        _slider.textFromValueFunction = [] (double v) { return august::FormatFaderPercent (v); };
+        // （用户："fader 的 volume 旋钮还是对数尺度的"）：
+        // 旋钮本身直接走 0%..200% 的线性百分比行程（不再按 dB 行程），
+        // 只在写入模型/DSP 时换算回 dB。这样 50% 就在旋钮正中，手感是线性的。
+        _fader_volume_percent = true;
+        _slider.setRange (0.0, 200.0, 0.1);
+        _slider.setValue (august::FaderPercentFromDb (
+                              _owner._graph.GetNodeParamValue (_node_id, _index)),
+                          juce::dontSendNotification);
+        _slider.setDoubleClickReturnValue (true, 100.0);
+        _slider.setNumDecimalPlacesToDisplay (0);
+        _slider.textFromValueFunction = [] (double pct)
+        {
+            return august::FormatFaderPercent (august::FaderDbFromPercent (pct));
+        };
         _slider.valueFromTextFunction = [] (const juce::String& t)
         {
-            return august::FaderPercentToDb (t);
+            return juce::jlimit (0.0, 200.0, t.retainCharacters ("0123456789.-").getDoubleValue());
         };
         _slider.setTooltip (juce::String (u8"音量（百分比：0 dB = 100%，+6 dB = 200%）")
                             + juce::String (u8"  ·  可直接输入百分数，双击回 100%"));
@@ -2604,14 +2717,16 @@ NodeGraphEditorComponent::NodeComponent::ParamWidget::ParamWidget (
     august::ui::Theme::BindColour (_slider, juce::Slider::textBoxOutlineColourId, august::ui::ThemeSlot::grid_line);
     _slider.onValueChange = [this]
     {
-        const double value = _slider.getValue();
+        const double value = _fader_volume_percent
+                                 ? august::FaderDbFromPercent (_slider.getValue())
+                                 : _slider.getValue();
         _owner.ApplyNodeParamValue (_node_id, _index, value);
         // 直接推给 DSP：实时可听（模型只负责存盘/撤销/自动化）。
-        // 第 35 轮：走**无锁**快路径 —— 拖动时不再阻塞在音频线程的图锁上。
+        // 走**无锁**快路径 —— 拖动时不再阻塞在音频线程的图锁上。
         _owner._engine.GetMixEngine().SetNodeParamFast (_node_id, _index, value);
-        // 第 52 轮：值真的变了 -> 通知"手动改动"（开着"写自动化"时会写控制点）。
+        // 值真的变了 -> 通知"手动改动"（开着"写自动化"时会写控制点）。
         _owner.NotifyParamEdited (_node_id, _index);
-        // 第 176 轮（用户："pitch现在无效了"）：排查发现 pitch 节点 / 推子 Pitch 本身
+        // （用户："pitch现在无效了"）：排查发现 pitch 节点 / 推子 Pitch 本身
         // 都正常，用户当时在一条被「其他轨独奏」排除的轨道上调参数，所以完全听不到。
         // 调参时若所在轨道当前不可听，直接在节点图状态行说清楚，免得以为节点坏了。
         {
@@ -2621,11 +2736,11 @@ NodeGraphEditorComponent::NodeComponent::ParamWidget::ParamWidget (
         }
         repaint();
     };
-    // 第 52 轮（用户反馈"录制自动化时旋钮一直被自动化片段控制"）：
+    // （用户反馈"录制自动化时旋钮一直被自动化片段控制"）：
     // 按下 = 手摸上了 -> 让这个参数的自动化退让；松开 = 交还给自动化
     //（由 MainComponent 的"松手保持"计时器统一收尾，避免松手瞬间被拽回）。
     _slider.onDragStart = [this] { _owner.NotifyParamTouchBegin (_node_id, _index); };
-    // 第 35 轮：把"记录最近控件"（要查模型/拼字符串）挪到拖动结束，不占每帧。
+    // 把"记录最近控件"（要查模型/拼字符串）挪到拖动结束，不占每帧。
     _slider.onDragEnd = [this]
     {
         _owner.NotifyParamTouchEnd (_node_id, _index);
@@ -2635,7 +2750,7 @@ NodeGraphEditorComponent::NodeComponent::ParamWidget::ParamWidget (
 }
 
 //==============================================================================
-// 第 39 轮：推子节点旋钮 ← 轨道模型（反向同步）
+// 推子节点旋钮 ← 轨道模型（反向同步）
 //==============================================================================
 void NodeGraphEditorComponent::NodeComponent::ParamWidget::RefreshFromValue (double value)
 {
@@ -2646,9 +2761,10 @@ void NodeGraphEditorComponent::NodeComponent::ParamWidget::RefreshFromValue (dou
          focused = focused->getParentComponent())
         if (focused == &_slider)
             return;
-    if (std::abs (_slider.getValue() - value) < 1.0e-6)
+    const double shown = _fader_volume_percent ? august::FaderPercentFromDb (value) : value;
+    if (std::abs (_slider.getValue() - shown) < 1.0e-6)
         return;
-    _slider.setValue (value, juce::dontSendNotification);
+    _slider.setValue (shown, juce::dontSendNotification);
     repaint();
 }
 
@@ -2680,9 +2796,9 @@ void NodeGraphEditorComponent::NodeComponent::SyncFaderParamsFromModel()
 
 void NodeGraphEditorComponent::timerCallback()
 {
-    // 第 103 轮 c：窗口不可见时不做（每 66ms 遍历全部节点也会积少成多）。
+    // c：窗口不可见时不做（每 66ms 遍历全部节点也会积少成多）。
     // ★ 判据是「有 peer 且不可见」——离屏探针/嵌入式（没有 peer）必须照常跑，
-    //   否则 isShowing() 恒为 false，所有 timer 逻辑都被跳过（第 103 轮 c 踩过）。
+    // 否则 isShowing() 恒为 false，所有 timer 逻辑都被跳过（ c 踩过）。
     if (getPeer() != nullptr && ! isShowing())
         return;
 
@@ -2697,7 +2813,7 @@ void NodeGraphEditorComponent::RefreshFaderParamsFromModel()
             node_component->SyncFaderParamsFromModel();
 }
 
-// 第 39 轮（测试用）：节点参数旋钮当前显示的值。
+// （测试用）：节点参数旋钮当前显示的值。
 double NodeGraphEditorComponent::NodeComponent::GetParamKnobValue (int param_index) const
 {
     for (auto* widget : _param_widgets)
@@ -2717,29 +2833,27 @@ double NodeGraphEditorComponent::GetNodeParamKnobValueForTest (MixNodeID node_id
 }
 
 //==============================================================================
-// 第 39 轮（用户反馈"在主界面上调整没有映射到内部"）：节点参数改动的**统一入口**。
-//
+// （用户反馈"在主界面上调整没有映射到内部"）：节点参数改动的**统一入口**。
 // 推子节点（`kFader`：1 进 1 出的"音量+声像"节点）的 Volume/Pan **就是这个轨道的
 // 音量/声像**。它的旋钮如果只写节点参数，那么任何一次模型变化（拖轨道头旋钮、
 // 自动化、加载）都会被引擎的 `UpdateTrackOutParams` 从模型覆盖回来 ——
 // 表现就是"调了没用 / 自己弹回去"，而且轨道头旋钮不会跟着动。
-//
 // 所以推子节点的参数要**镜像进模型**（带撤销）：轨道头旋钮、节点旋钮、持久化、
 // 自动化从此是同一个值。
-//   参数 0 = Volume（dB）→ 模型 volume（0..1 线性；-60dB 视为 0）
-//   参数 1 = Pan（-1..+1）→ 模型 pan（同量纲，直接用）
+// 参数 0 = Volume（dB）→ 模型 volume（0..1 线性；-60dB 视为 0）
+// 参数 1 = Pan（-1..+1）→ 模型 pan（同量纲，直接用）
 //==============================================================================
 void NodeGraphEditorComponent::ApplyNodeParamValue (MixNodeID node_id, int param_index,
                                                     double value)
 {
     _graph.SetNodeParamValue (node_id, param_index, value);
 
-    // 第 152 轮：合并图的参数旋钮不走 SyncToEngine（单轨模式下参数由引擎 30Hz 读），
+    // 合并图的参数旋钮不走 SyncToEngine（单轨模式下参数由引擎 30Hz 读），
     // 所以必须在这里显式触发回写，否则"总览里拧 EQ 旋钮"只改了临时合并图。
     if (_external_graph != nullptr && _on_external_edit != nullptr)
         _on_external_edit();
 
-    // 第 155 轮（用户："3xOSC 的波形显示没有实时更新，调整完再点击一下节点才更新。"）：
+    // （用户："3xOSC 的波形显示没有实时更新，调整完再点击一下节点才更新。"）：
     // 节点卡里的预览带（三振荡器波形 / 采样器 ADSR / 循环标记）是 NodeComponent::paint
     // 里**现读 node->param_values** 画的，但改参数时只有旋钮自己 repaint() —— 卡片上
     // 那块显示区要等下一次重绘（点一下节点、切换选中）才跟上。
@@ -2765,7 +2879,7 @@ void NodeGraphEditorComponent::ApplyNodeParamValue (MixNodeID node_id, int param
         const double linear = value <= -60.0
                                   ? 0.0
                                   : juce::Decibels::decibelsToGain (value, -60.0);
-        // 第 59 轮：夹到 +24 dB（不是 1.0）—— 否则推子推到 0 dB 以上会被夹回 1.0，
+        // 夹到 +24 dB（不是 1.0）—— 否则推子推到 0 dB 以上会被夹回 1.0，
         // 30Hz 反向同步再把旋钮拉回 0 dB（用户："调整后被调回 0"）。
         _model.SetTrackVolume (OwnerOf (node_id),
                                juce::jlimit (0.0, ProjectModel::kMaxTrackVolumeGain, linear));
@@ -2779,11 +2893,10 @@ void NodeGraphEditorComponent::ApplyNodeParamValue (MixNodeID node_id, int param
 void NodeGraphEditorComponent::NodeComponent::ParamWidget::LayoutForZoom (float zoom)
 {
     //==========================================================================
-    // 第 40 轮（用户反馈"旋钮太小且与节点文字重叠"）：
+    // （用户反馈"旋钮太小且与节点文字重叠"）：
     // 旧布局把"参数名"画在**旋钮与数值框之间**的空档里，而 Slider 的旋转区
     // 是"整个宽度减去数值框"（JUCE 把旋钮**居中**画在这一整段里）——所以旋钮
     // 实际被画到参数名中间去了，两者必然重叠，而且旋钮被挤得很小。
-    //
     // 现在改成**三段互不重叠**：左边旋钮、中间参数名、右边数值框。
     // Slider 只占"旋钮 + 数值框"这两段（旋转区=左段、数值框=右段），
     // 参数名画在 Slider **右边**的独立区域里（见 paint）。
@@ -2818,7 +2931,7 @@ void NodeGraphEditorComponent::NodeComponent::ParamWidget::paint (juce::Graphics
 }
 
 //==============================================================================
-// 第 19 轮（用户问题 5）：节点参数变化 -> 记录"最近控件"（自动化可绑定）。
+// （用户问题 5）：节点参数变化 -> 记录"最近控件"（自动化可绑定）。
 // 目标串与插件参数一致：plugin:<track>:<node>:<param>，这样自动化编辑器
 // 与片段右键菜单不需要区分"插件参数"和"内置 DSP 参数"。
 void NodeGraphEditorComponent::NotifyNodeParamChanged (MixNodeID node_id, int param_index)
@@ -2843,12 +2956,11 @@ void NodeGraphEditorComponent::NotifyNodeParamChanged (MixNodeID node_id, int pa
 }
 
 //==============================================================================
-// 第 52 轮：节点图参数旋钮 —— "手动遮挡"与"录制"。
-//
+// 节点图参数旋钮 —— "手动遮挡"与"录制"。
 // 用户拧的其实多半是这里的旋钮（插件参数都长在节点上），所以：
-//   · 按下 → 通知开始（自动化让位）；
-//   · 值变 → 通知改动（开着"写自动化"时写控制点）；
-//   · 松开 → 通知结束（由 MainComponent 的"松手保持"统一收尾）。
+// · 按下 → 通知开始（自动化让位）；
+// · 值变 → 通知改动（开着"写自动化"时写控制点）；
+// · 松开 → 通知结束（由 MainComponent 的"松手保持"统一收尾）。
 //==============================================================================
 void NodeGraphEditorComponent::NotifyParamTouchBegin (MixNodeID node_id, int param_index)
 {
@@ -2882,7 +2994,7 @@ NodeGraphEditorComponent::NodeComponent::NodeComponent (NodeGraphEditorComponent
     : _owner (owner), _node_id (node_id)
 {
     //==========================================================================
-    // 第 154 轮（用户："自带 sampler 的节点要能在节点上选择采样文件"）：
+    // （用户："自带 sampler 的节点要能在节点上选择采样文件"）：
     // 采样器节点卡上直接放一个「选采样…」按钮 —— 用户不必先知道"右键菜单里的
     // 载入采样"。按钮是子组件，点它不会触发节点拖动（TextButton 自己吃掉鼠标）。
     //==========================================================================
@@ -2901,7 +3013,7 @@ NodeGraphEditorComponent::NodeComponent::NodeComponent (NodeGraphEditorComponent
 
 }
 
-// 第 154 轮：乐器预览带高度（世界坐标像素；0 = 该类型不画预览）。
+// 乐器预览带高度（世界坐标像素；0 = 该类型不画预览）。
 // kSampler / kOsc3 给 46：够画一条波形 + 一条 ADSR 曲线；kSf2 给 40。
 int NodeGraphEditorComponent::NodeComponent::PreviewHeightForType (MixNodeType type) noexcept
 {
@@ -2927,7 +3039,7 @@ juce::Rectangle<int> NodeGraphEditorComponent::NodeComponent::GetPreviewBounds()
     const int x = (int) (4.0f * zoom);
     const int y = (int) ((float) (kHeaderHeight + 2) * zoom);
     const int w = getWidth() - 2 * x;
-    // 第 156 轮：纵向拉伸多出来的高度全给预览带 —— 波形 / ADSR 跟着变大，
+    // 纵向拉伸多出来的高度全给预览带 —— 波形 / ADSR 跟着变大，
     // 而参数行仍在原位，不会被挤开。
     const int h = (int) ((float) world_h * zoom) - (int) (4.0f * zoom);
     if (w <= 4 || h <= 4)
@@ -2956,13 +3068,13 @@ void NodeGraphEditorComponent::NodeComponent::paint (juce::Graphics& g)
         return;
 
     const bool plugin_invalid = node->plugin.IsSet() && ! node->plugin.valid;
-    // 第 139 轮（用户："在出现问题的插件右上角显示红色感叹号"）：
+    // （用户："在出现问题的插件右上角显示红色感叹号"）：
     // 判据统一在 PluginHealth.h —— 加载失败、或音色恢复被跳过（音色是默认值）
     // 都算"有问题"。节点框变红不够醒目，右上角再钉一个红色感叹号。
     const bool plugin_problem = august::IsPluginNodeProblem (node->plugin);
     const bool source_missing = node->type == MixNodeType::kBroadcastReceiver
                                 && _owner.IsReceiverSourceMissing (_node_id);
-    // 第 148 轮：采样器缺样警示（简化版 MissingPluginDialog：节点卡直接显示
+    // 采样器缺样警示（简化版 MissingPluginDialog：节点卡直接显示
     // 状态，右键"载入采样…"重新指认；不做弹窗清单）。
     bool sampler_missing = false;
     const auto& th = august::ui::Theme::Current();
@@ -2979,7 +3091,7 @@ void NodeGraphEditorComponent::NodeComponent::paint (juce::Graphics& g)
     const auto bounds = getLocalBounds().toFloat();
     g.setColour (th.panel_bg);
     august::ui::FillThemeShape (g, bounds, august::ui::kCornerPanel);
-    // 第 103 轮 c（用户："给默认 fader 的边框颜色改为黄色，其他自己新建的还是
+    // c（用户："给默认 fader 的边框颜色改为黄色，其他自己新建的还是
     // 原来的灰色"）：默认 Fader 用黄框标出来，一眼能认出哪个不能删。
     const bool default_fader = node->type == MixNodeType::kFader
                                && _owner._graph.IsDefaultFader (_node_id);
@@ -2987,13 +3099,13 @@ void NodeGraphEditorComponent::NodeComponent::paint (juce::Graphics& g)
     august::ui::StrokeThemeShape (g, bounds, august::ui::kCornerPanel,
                                   default_fader ? 2.5f : (_selected ? 3.0f : 1.5f));
 
-    // 第 40 轮：标题与副标题**分行**，不再各占半栏互相压字。
+    // 标题与副标题**分行**，不再各占半栏互相压字。
     // 旧代码标题占 2..22、副标题占 14..22（重叠 8px），两个文字挤在一起。
     const bool has_subtitle = true;   // 先按有副标题排；没有时标题自然留白
     const int title_h = has_subtitle ? kHeaderHeight * 7 / 12 : kHeaderHeight - 4;
     g.setColour (august::ui::Theme::Current().text);
     g.setFont (juce::Font (juce::FontOptions (has_subtitle ? 11.0f : 12.0f)).boldened());
-    // 第 139 轮：标题右侧留出感叹号的位置（旧文案里的 " (invalid)" 是给开发者看的
+    // 标题右侧留出感叹号的位置（旧文案里的 " (invalid)" 是给开发者看的
     // 英文标记，改用图标表达）。
     const int title_right_pad = plugin_problem ? 22 : 12;
     g.drawText (node->title,
@@ -3013,7 +3125,7 @@ void NodeGraphEditorComponent::NodeComponent::paint (juce::Graphics& g)
         g.drawText ("!", badge.toNearestInt(), juce::Justification::centred);
     }
 
-    // 轨道输出节点：显示目标组（第 9 轮 P1-5：按节点实例显示各自目标）。
+    // 轨道输出节点：显示目标组（ P1-5：按节点实例显示各自目标）。
     // 广播节点：显示标签 / 源丢失提示。
     juce::String subtitle;
     if (node->type == MixNodeType::kTrackAudioOut || node->type == MixNodeType::kGroupAudioOut)
@@ -3021,7 +3133,7 @@ void NodeGraphEditorComponent::NodeComponent::paint (juce::Graphics& g)
         const auto targets = _owner._model.GetNodeRouteTargets (_owner._track_id, node->id);
         if (targets.isEmpty())
         {
-            // 第 154 轮：Master 组自己的输出 = 设备输出，不是"再送回 Master"。
+            // Master 组自己的输出 = 设备输出，不是"再送回 Master"。
             subtitle = _owner._track_id == 0 ? juce::String (u8"→ 音频设备")
                                              : juce::String (u8"→ Master Bus");
         }
@@ -3035,9 +3147,9 @@ void NodeGraphEditorComponent::NodeComponent::paint (juce::Graphics& g)
     }
     else if (node->type == MixNodeType::kBroadcastSender)
     {
-        // 第 37 轮：直接标出取点在推子前还是推子后 —— 这就是"发送会不会被音量/声像
+        // 直接标出取点在推子前还是推子后 —— 这就是"发送会不会被音量/声像
         // 影响"的答案，用户不必再靠猜（判据 = 输出节点是否在它的上游）。
-        // 第 124 轮（图 4）：不显示"推子后"与"(未绑定标签)"这类解释/状态文字。
+        // （图 4）：不显示"推子后"与"(未绑定标签)"这类解释/状态文字。
         if (node->broadcast_label.isNotEmpty())
             subtitle = juce::String (u8"label: ") + node->broadcast_label;
     }
@@ -3050,7 +3162,7 @@ void NodeGraphEditorComponent::NodeComponent::paint (juce::Graphics& g)
     }
     else if (node->type == MixNodeType::kSampler)
     {
-        // 第 148 轮：采样器副标题 = 采样文件名 / 缺失状态。
+        // 采样器副标题 = 采样文件名 / 缺失状态。
         if (! node->plugin.IsSet() || node->plugin.identifier.isEmpty())
             subtitle = juce::String (u8"未载入采样");
         else if (sampler_missing)
@@ -3061,7 +3173,7 @@ void NodeGraphEditorComponent::NodeComponent::paint (juce::Graphics& g)
 
     if (subtitle.isNotEmpty())
     {
-        // 第 40 轮：副标题紧接在标题**下面**一段（y = title_h 起），不再压在标题上。
+        // 副标题紧接在标题**下面**一段（y = title_h 起），不再压在标题上。
         g.setColour ((source_missing || sampler_missing || sampler_no_sample)
                          ? august::ui::Theme::Current().danger
                          : august::ui::Theme::Current().dim_text);
@@ -3073,13 +3185,13 @@ void NodeGraphEditorComponent::NodeComponent::paint (juce::Graphics& g)
     }
 
     //==========================================================================
-    // 第 154 轮（用户："自带各个乐器最好有图形化显示界面（ADSR，使用文件波形，
+    // （用户："自带各个乐器最好有图形化显示界面（ADSR，使用文件波形，
     // 使用振荡器波形，循环等）"）：
     // 乐器节点卡内的预览带 —— 波形（采样 / SF2 预置）或三振荡器波形，
     // 叠一条 ADSR 曲线，循环开启时标 LOOP。
-    //   · 波形数据来自引擎已发布的样本（消息线程读，短锁拷贝 shared_ptr），
-    //     振荡器曲线用的是 Mix/Osc3Wave.h 里**和 DSP 同一个函数**；
-    //   · 不做中间缓存：一帧 72 个 bin 的读取远低于一次缓存失效判断的成本。
+    // · 波形数据来自引擎已发布的样本（消息线程读，短锁拷贝 shared_ptr），
+    // 振荡器曲线用的是 Mix/Osc3Wave.h 里**和 DSP 同一个函数**；
+    // · 不做中间缓存：一帧 72 个 bin 的读取远低于一次缓存失效判断的成本。
     //==========================================================================
     if (const auto band = GetPreviewBounds(); ! band.isEmpty())
     {
@@ -3105,7 +3217,7 @@ void NodeGraphEditorComponent::NodeComponent::paint (juce::Graphics& g)
 
         if (node->type == MixNodeType::kBitInvader)
         {
-            // 第 156 轮：BitInvader 画的是**用户画的波表本身**（值域 -1..+1），
+            // BitInvader 画的是**用户画的波表本身**（值域 -1..+1），
             // 不是采样器的"峰值包络"。没有表时画解析锯齿，与 DSP 兜底同形。
             float wave[kBitInvaderTableSize] { };
             const int n = _owner._engine.GetMixEngine().GetBitInvaderWave (
@@ -3194,7 +3306,7 @@ void NodeGraphEditorComponent::NodeComponent::paint (juce::Graphics& g)
                         path.lineTo (x, y);
                 }
                 //==================================================================
-                // 第 156 轮（用户："现在 3xOSC 的线为什么有一条是蓝色的？应该都是
+                // （用户："现在 3xOSC 的线为什么有一条是蓝色的？应该都是
                 // 灰色的，ADSR 都是黄色的"）：
                 // 旧实现第三条用主题 accent（蓝）、第二条用节点色提亮（也是蓝系），
                 // 于是"三条振荡器"看起来像两种不同性质的曲线。
@@ -3264,7 +3376,7 @@ void NodeGraphEditorComponent::NodeComponent::paint (juce::Graphics& g)
             env.lineTo (x_at (a_sec + d_sec), y_at (s_level));
             env.lineTo (x_at (a_sec + d_sec + hold), y_at (s_level));
             env.lineTo (x_at (total), bottom);
-            // 第 156 轮：包络线改成**黄色**（用户明确要求"ADSR 都是黄色的"）。
+            // 包络线改成**黄色**（用户明确要求"ADSR 都是黄色的"）。
             // 旧实现用 text.withAlpha(0.35) 的灰白，与上面灰色的振荡器波形几乎同色，
             // 一眼看不出"这是包络、那是波形"。warning 槽是全局统一的黄橙色。
             g.setColour (august::ui::Theme::Current().warning.withAlpha (0.90f));
@@ -3280,7 +3392,7 @@ void NodeGraphEditorComponent::NodeComponent::paint (juce::Graphics& g)
         }
     }
 
-    // 第 12 轮：meter 节点绘制电平条（真峰值 + RMS）；probe 显示监听状态。
+    // meter 节点绘制电平条（真峰值 + RMS）；probe 显示监听状态。
     if (node->type == MixNodeType::kMeter)
     {
         float peak_l = 0.0f, peak_r = 0.0f, rms_l = 0.0f, rms_r = 0.0f;
@@ -3318,7 +3430,7 @@ void NodeGraphEditorComponent::NodeComponent::paint (juce::Graphics& g)
 
     else if (node->type == MixNodeType::kEnv)
     {
-        // 第 13 轮：env 节点绘制迷你包络预览（触发后播放的曲线形态）。
+        // env 节点绘制迷你包络预览（触发后播放的曲线形态）。
         const auto& points = _owner._graph.GetNodeEnvPoints (_node_id);
         if (! points.empty())
         {
@@ -3377,7 +3489,7 @@ void NodeGraphEditorComponent::NodeComponent::UpdatePins()
         return;
 
     // 引脚结构（数量/顺序）未变化时不重建组件，只重新摆放（平移/缩放每帧调用）。
-    // 第 19 轮：本组件现在**同时**持有引脚与参数旋钮两种子组件，
+    // 本组件现在**同时**持有引脚与参数旋钮两种子组件，
     // 因此判据必须按类型收集，不能再用"子组件总数 == 引脚数"（否则每次都会
     // 全量重建，缩放的每一帧都在 new/delete 控件）。
     std::vector<PinComponent*> existing_pins;
@@ -3412,7 +3524,7 @@ void NodeGraphEditorComponent::NodeComponent::UpdatePins()
     for (int i = 0; i < (int) node->pins.size(); ++i)
     {
         const auto& pin = node->pins[i];
-        // 第 19 轮：子组件里还混着参数旋钮，必须按类型取（不能用下标 i）。
+        // 子组件里还混着参数旋钮，必须按类型取（不能用下标 i）。
         auto* pin_component = i < (int) existing_pins.size() ? existing_pins[(size_t) i] : nullptr;
         if (pin_component == nullptr)
             continue;
@@ -3424,10 +3536,10 @@ void NodeGraphEditorComponent::NodeComponent::UpdatePins()
                                   offset_screen.y - _owner.kPinSize / 2,
                                   _owner.kPinSize, _owner.kPinSize);
 
-        // ★ 第 76 轮（用户："加载一个带侧链输入的插件看看显示是否正常"）：
-        //   这里原来排除了侧链引脚（`&& visual_type != kSidechainAudio`），结果侧链和主输入
-        //   **用同一个 input_row** → 两个引脚画在同一个坐标上完全重叠，节点高度也只按 1 行算。
-        //   侧链本来就是"第 2 个输入"，必须占一行。
+        // ★ （用户："加载一个带侧链输入的插件看看显示是否正常"）：
+        // 这里原来排除了侧链引脚（`&& visual_type != kSidechainAudio`），结果侧链和主输入
+        // **用同一个 input_row** → 两个引脚画在同一个坐标上完全重叠，节点高度也只按 1 行算。
+        // 侧链本来就是"第 2 个输入"，必须占一行。
         if (pin.kind == PinKind::kInput)
             ++input_row;
         else if (pin.kind == PinKind::kOutput)
@@ -3437,11 +3549,11 @@ void NodeGraphEditorComponent::NodeComponent::UpdatePins()
     const int rows = juce::jmax (input_row, output_row, 1);
 
     //==========================================================================
-    // 第 19 轮（用户问题 5）：把该节点真正生效的参数做成可见旋钮。
+    // （用户问题 5）：把该节点真正生效的参数做成可见旋钮。
     // 生效数量规则（与 DSP 一致，见 UtilityNodeProcessor::processBlock）：
-    //   com  合并：前 input_row 个增益（每个启用输入一个）
-    //   spl  分频：前 output_row-1 个分频点（n 个输出带需要 n-1 个分频点）
-    //   其它：参数表里定义的全部（vol/pan/bal/delay/probe/pitch/a-in/a-out）
+    // com  合并：前 input_row 个增益（每个启用输入一个）
+    // spl  分频：前 output_row-1 个分频点（n 个输出带需要 n-1 个分频点）
+    // 其它：参数表里定义的全部（vol/pan/bal/delay/probe/pitch/a-in/a-out）
     // 未启用的通道**不显示控件**（用户要求）。
     std::vector<NodeParamDef> defs;
     int visible_params = 0;
@@ -3479,20 +3591,20 @@ void NodeGraphEditorComponent::NodeComponent::UpdatePins()
         _params_output_rows = output_row;
     }
 
-    // 第 40 轮：参数行高（= 旋钮直径）统一走 ParamWidget::GetRowHeightForZoom，
+    // 参数行高（= 旋钮直径）统一走 ParamWidget::GetRowHeightForZoom，
     // 摆放与节点高度用同一个数 —— 旧代码两处各写一遍 26，改成 34 时就会溢出节点。
     const int param_row_h = ParamWidget::GetRowHeightForZoom (zoom);
     const int params_height = (int) _param_widgets.size() * param_row_h
                               + ((_param_widgets.empty()) ? 0 : 6);
     //==========================================================================
-    // 第 43 轮（用户反馈"刚新建节点时旋钮和文字不显示，要移动节点才出来"）：
+    // （用户反馈"刚新建节点时旋钮和文字不显示，要移动节点才出来"）：
     // **先定尺寸、再摆子控件**。
     // 旧顺序是先摆子控件、最后才 setSize —— 而第一次调用时本组件还是 0×0，
     // 于是参数控件被摆成 jmax(20, 0-4) = **20px 宽**：旋钮（34px）被裁掉大半、
     // 数值框整块看不见、参数名画在可视区之外。只有等下一次重新布局
     //（拖动/缩放节点会再触发 UpdatePins）才恢复 —— 正是用户看到的现象。
     //==========================================================================
-    // 第 154 轮：乐器预览带占的竖直空间（采样器 / 3x Osc / SF2）。
+    // 乐器预览带占的竖直空间（采样器 / 3x Osc / SF2）。
     // 与 paint 里的 GetPreviewBounds() 用同一份高度定义，不会"画在参数旋钮上"。
     const int preview_h_px = (int) ((float) PreviewHeightForType (node->type) * zoom);
 
@@ -3544,7 +3656,7 @@ void NodeGraphEditorComponent::NodeComponent::mouseDown (const juce::MouseEvent&
     _owner.grabKeyboardFocus();
     _owner._selected_connection = MixConnection();
 
-    // 第 76 轮：Ctrl/Shift + 点击 = 加选/减选（不启动拖动，避免"想多选却把节点拖走"）。
+    // Ctrl/Shift + 点击 = 加选/减选（不启动拖动，避免"想多选却把节点拖走"）。
     const bool additive = event.mods.isCommandDown() || event.mods.isShiftDown();
     if (additive)
     {
@@ -3592,7 +3704,7 @@ void NodeGraphEditorComponent::NodeComponent::mouseDrag (const juce::MouseEvent&
     const auto editor_local = _owner.getLocalPoint (this, event.position.toFloat());
     const auto pointer_world = _owner.ScreenToWorld (editor_local);
 
-    // 第 76 轮：多选时整组一起走 —— 用按下瞬间的位置快照 + 同一个位移，
+    // 多选时整组一起走 —— 用按下瞬间的位置快照 + 同一个位移，
     // 避免逐个累加误差（也让"拖到一半再拖回来"能精确回到原位）。
     if (_owner._selected_node_ids.size() > 1 && _owner.IsNodeSelected (_node_id))
     {
@@ -3617,7 +3729,7 @@ void NodeGraphEditorComponent::NodeComponent::mouseUp (const juce::MouseEvent& e
     if (_owner._dragged_node_id == _node_id)
     {
         _owner._dragged_node_id = kInvalidNodeID;
-        // 第 152 轮：合并图里拖完节点要立刻写回源图（单轨模式不需要，位置只影响视觉）。
+        // 合并图里拖完节点要立刻写回源图（单轨模式不需要，位置只影响视觉）。
         if (_owner._external_graph != nullptr && _owner._on_external_edit != nullptr)
             _owner._on_external_edit();
     }
@@ -3635,8 +3747,8 @@ void NodeGraphEditorComponent::NodeComponent::mouseDoubleClick (const juce::Mous
         return;
 
     // 插件节点 / 广播节点：打开节点操作菜单（设置标签/插件、打开编辑器、卸载、删除）；
-    // 其他节点：空配置弹窗（后续轮次接入真实配置）。
-    // 第 154 轮：内置乐器双击 = 打开图形界面（波形 / ADSR / 循环 + 旋钮）。
+    // 其他节点：空配置弹窗（后续接入真实配置）。
+    // 内置乐器双击 = 打开图形界面（波形 / ADSR / 循环 + 旋钮）。
     if (node->type == MixNodeType::kSampler
         || node->type == MixNodeType::kOsc3
         || node->type == MixNodeType::kBitInvader
@@ -3654,7 +3766,7 @@ void NodeGraphEditorComponent::NodeComponent::mouseDoubleClick (const juce::Mous
         return;
     }
 
-    // 第 13 轮：env 节点双击 = 打开包络编辑器（等价于打开一个自动化曲线编辑器）。
+    // env 节点双击 = 打开包络编辑器（等价于打开一个自动化曲线编辑器）。
     if (node->type == MixNodeType::kEnv && _owner.OnOpenEnvEditor)
     {
         _owner.OnOpenEnvEditor (_owner._track_id, _node_id);
@@ -3735,7 +3847,7 @@ void NodeGraphEditorComponent::PinComponent::mouseUp (const juce::MouseEvent& ev
 }
 
 //==============================================================================
-// 广播（第 4 轮）
+// 广播
 //==============================================================================
 void NodeGraphEditorComponent::SetSenderBroadcastLabel (MixNodeID node_id)
 {
@@ -3793,7 +3905,7 @@ void NodeGraphEditorComponent::PaintBroadcastInspector (juce::Graphics& g)
                             && _engine.GetMixEngine().GetBroadcastRegistry()
                                    .GetSource (node->broadcast_label, source_info);
 
-    // 第 125 轮（用户截图 2）：不显示 "Receiver label=… source: …" 这类
+    // （用户截图 2）：不显示 "Receiver label=… source: …" 这类
     // 内部连线诊断文字；只用一个短色条表示"源是否连上"。
     g.setColour (has_source ? august::ui::Theme::Current().accent.withAlpha (0.7f)
                             : august::ui::Theme::Current().danger);
@@ -3833,8 +3945,7 @@ void NodeGraphEditorComponent::LocateBroadcastSource (MixNodeID receiver_node_id
     // 源在另一轨道：回调打开该轨道的节点图窗口。
     if (OnLocateSourceTrack)
     {
-        // 第 27 轮（**崩溃修复**）：先 SetStatus，**然后**才调回调。
-        //
+        // （**崩溃修复**）：先 SetStatus，**然后**才调回调。
         // 这个回调在 MainComponent 里是 OpenNodeGraph(另一轨) —— 它会
         // `_node_graph_window.reset()` 再新建，也就是**同步销毁 this 所在的
         // 整个窗口**。旧代码把 SetStatus 放在回调之后，等价于在已释放的

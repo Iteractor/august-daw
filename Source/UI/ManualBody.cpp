@@ -39,7 +39,7 @@ constexpr int kCodePad = 12;         // 代码块内边距
 juce::Font MakeFont (float size, bool bold = false, bool mono = false)
 {
     //==========================================================================
-    // 第 81 轮（用户："使用说明书有格式不对的地方"）：
+    // （用户："使用说明书有格式不对的地方"）：
     // 说明书里有 `⌨` `⚙` `✓` `▶` 这类符号，默认无衬线字体里**没有字形** ——
     // 渲染出来是空白（"点右上角「⚙ 设置」"变成"点右上角「 设置」"）。
     // 给正文字体挂一串回退字体：中文走雅黑，符号/emoji 走 Segoe UI Symbol/Emoji。
@@ -92,7 +92,7 @@ float MeasureTextWidth (const juce::Font& font, const juce::String& text)
     juce::GlyphArrangement glyphs;
     glyphs.addLineOfText (font, text, 0.0f, 0.0f);
     // ★ 第二个参数是**字形数量**，不是"到末尾"（传 -1 会当成 0 个 -> 宽度恒为 0，
-    //   所有列宽退化成 padding，表格被压成一条竖线 —— 第 75 轮踩过）。
+    // 所有列宽退化成 padding，表格被压成一条竖线 —— 踩过）。
     return glyphs.getBoundingBox (0, glyphs.getNumGlyphs(), true).getWidth();
 }
 
@@ -131,7 +131,7 @@ void ManualBody::SetSource (const juce::StringArray& lines)
 
 void ManualBody::SetViewWidth (int width)
 {
-    // 第 83 轮（用户 15："优化说明书渲染" / 评审 B 类："正文 880px 通栏、行宽过密"）：
+    // （用户 15："优化说明书渲染" / 评审 B 类："正文 880px 通栏、行宽过密"）：
     // 正文给一个阅读舒适的最大行宽。窗口再宽也不把一行拉到 1600px（眼睛来回扫很累），
     // 右侧留白由 Viewport 的背景填，组件本身宽度就是内容宽度。
     const int clamped = juce::jlimit (200, 840, width);
@@ -268,10 +268,10 @@ void ManualBody::Parse (const juce::StringArray& lines)
         }
 
         //==========================================================================
-        // ---- 列表续行（第 81 轮）----
+        // ---- 列表续行----
         // 说明书里列表项经常写成两行：
-        //     2. **本地模型（Ollama / LM Studio）**：服务器地址 …
-        //        API Key 留空：…
+        // 2. **本地模型（Ollama / LM Studio）**：服务器地址 …
+        // API Key 留空：…
         // 第二行是"缩进的普通行"。旧解析把它当成一个独立段落 →
         // 缩进丢了、跟列表项断开、字号/颜色也变了（用户说的"格式不对"）。
         // Markdown 语义里这就是**同一个列表项的软换行**，这里并回上一项。
@@ -315,7 +315,7 @@ void ManualBody::Relayout()
     _cursor_y = 14;
     _layout_complete = false;
 
-    // 丢掉上一轮的排版结果（宽度变了，行数/列宽全部作废）。
+    // 丢掉上次的排版结果（宽度变了，行数/列宽全部作废）。
     for (auto& block : _blocks)
     {
         block.y = 0;
@@ -418,7 +418,7 @@ void ManualBody::LayOutBlock (Block& block, int width)
             block.layout = std::make_unique<juce::TextLayout>();
             juce::AttributedString text;
             text.append (block.text, MakeFont (12.8f, false, true), kCodeText());
-            // 第 83 轮：代码块按**字符**换行。默认按词换行时，没有空格的中文长行
+            // 代码块按**字符**换行。默认按词换行时，没有空格的中文长行
             // 会一直往右伸出边界被裁掉（评审里"代码块长行裁切"就是这么来的）。
             text.setWordWrap (juce::AttributedString::byChar);
             block.layout->createLayout (text, (float) juce::jmax (60, width - 2 * kCodePad));
@@ -455,7 +455,7 @@ void ManualBody::LayOutBlock (Block& block, int width)
 
     if (block.kind == Kind::kQuote)
     {
-        // 第 81 轮：引用块也要解析行内 **粗体** / `代码` ——
+        // 引用块也要解析行内 **粗体** / `代码` ——
         // 之前直接 append 原文，于是说明书开头的注意事项满屏都是字面量 `**`。
         AppendWithColour (text, block.text, MakeFont (13.5f),
                           august::ui::Theme::Current().dim_text);
@@ -538,10 +538,10 @@ void ManualBody::LayOutTable (Block& block, int width)
             block.col_widths[(size_t) c] = juce::jmax (72, (int) (natural[(size_t) c] * scale));
     }
 
-    // 2b) 第 81 轮（用户："使用说明书有格式不对的地方"）：
-    //     按自然宽度排出来的表格常常只占页面一半（右半边大片空白、列被挤得换行，
-    //     比如键盘表里 "A S D F G H J K L ; '" 被硬拆成两行）。
-    //     把**剩余宽度按比例补到各列**，让表格右缘对齐页面、内容不再乱折行。
+    // 2b) （用户："使用说明书有格式不对的地方"）：
+    // 按自然宽度排出来的表格常常只占页面一半（右半边大片空白、列被挤得换行，
+    // 比如键盘表里 "A S D F G H J K L ; '" 被硬拆成两行）。
+    // 把**剩余宽度按比例补到各列**，让表格右缘对齐页面、内容不再乱折行。
     {
         int used = 0;
         for (auto w : block.col_widths)

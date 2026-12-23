@@ -4,8 +4,8 @@
 
 #include <memory>
 
-#include "Theme.h"   // 第 144 轮：遮罩底色/文字跟随主题
-// 第 91 轮：Pump() 用 Win32 原生消息泵，需要 MSG / PeekMessage 等类型。
+#include "Theme.h"   // 遮罩底色/文字跟随主题
+// Pump() 用 Win32 原生消息泵，需要 MSG / PeekMessage 等类型。
 #if JUCE_WINDOWS
  #ifndef NOMINMAX
   #define NOMINMAX
@@ -16,47 +16,40 @@
 namespace august::ui {
 
 //==============================================================================
-// 第 87 轮（用户："给部分可能的长耗时操作加加载条，现在会未响应"）。
-//
+// （用户："给部分可能的长耗时操作加加载条，现在会未响应"）。
 // 为什么是"遮罩 + 泵消息"而不是真后台线程：
-//   · 工程加载里最贵的两件事是**音频解码**和**插件实例化**。后者（createPluginInstance）
-//     必须在消息线程做 —— 大量插件内部依赖主线程（GUI/资源/COM），挪到后台会直接崩；
-//   · 模型（ValueTree）也不是线程安全的，跨线程改模型会踩到引擎的监听器。
+// · 工程加载里最贵的两件事是**音频解码**和**插件实例化**。后者（createPluginInstance）
+// 必须在消息线程做 —— 大量插件内部依赖主线程（GUI/资源/COM），挪到后台会直接崩；
+// · 模型（ValueTree）也不是线程安全的，跨线程改模型会踩到引擎的监听器。
 // 所以这里采用"分步 + 每步刷新界面"：把加载拆成若干段，每段结束 `Pump()` 一次，
 // 让 Windows 认为程序在响应（不再"未响应"），并显示当前进度与正在做的事。
 // 真正的后台化需要把模型/引擎的线程边界整体重构（见差距清单 P0）。
-//
 //==============================================================================
-// ★ 第 91 轮（用户："一打开大工程我的主窗口就关闭了"）—— 这里修掉一个致命错误。
-//
+// ★ （用户："一打开大工程我的主窗口就关闭了"）—— 这里修掉一个致命错误。
 // 旧实现用 `Timer::callAfterDelay (1, stopDispatchLoop) + runDispatchLoop()` 造限时泵。
 // 但 JUCE 的 `MessageManager::stopDispatchLoop()` 会：
-//   ① post 一个 QuitMessage → 其 messageCallback 置位 `quitMessageReceived = true`；
-//   ② 置位 `quitMessagePosted = true`。
+// ① post 一个 QuitMessage → 其 messageCallback 置位 `quitMessageReceived = true`；
+// ② 置位 `quitMessagePosted = true`。
 // **这两个标志 JUCE 从不复位**，而且它们是全局的：
-//   · `JUCEApplicationBase::main()` 的主循环就是 `runDispatchLoop()`，
-//     判据正是 `while (quitMessageReceived == 0)` → 加载一结束立刻退出整个应用；
-//   · `MessageBase::post()` 里 `if (quitMessagePosted != 0) return false` →
-//     之后所有 callAsync / Timer 消息都发不出去（日志在 "audio device stopped" 后戛然而止）。
+// · `JUCEApplicationBase::main()` 的主循环就是 `runDispatchLoop()`，
+// 判据正是 `while (quitMessageReceived == 0)` → 加载一结束立刻退出整个应用；
+// · `MessageBase::post()` 里 `if (quitMessagePosted != 0) return false` →
+// 之后所有 callAsync / Timer 消息都发不出去（日志在 "audio device stopped" 后戛然而止）。
 // 现场日志：7 轨全部恢复、current project 写入、接着 audio device stopped（退出析构）、
 // 没有 dump（不是崩溃）—— 完全吻合"应用被自己关掉"。
-//
 // 现改为 **Win32 原生 PeekMessage/DispatchMessage 泵**（JUCE 在 Windows 上的
 // `InternalMessageQueue::dispatchNextMessage` 本质就是这套），带条数预算防止一次泵太久；
 // 绝不调用 `stopDispatchLoop` / `runDispatchLoop`，因此不会污染任何 JUCE 退出标志。
 // 注意：独立控制台程序也可以用 stopDispatchLoop 造泵（自己就是主循环、马上结束），
 // 标志置位无害；生产代码绝不能照抄。
-//
 //==============================================================================
-// 第 137 轮（用户："给可能花长时间的打开工程/加载插件加上真加载界面"）。
-//
+// （用户："给可能花长时间的打开工程/加载插件加上真加载界面"）。
 // 之前这块遮罩"像假的"：
-//   · 只显示一句固定文案，用户看不出卡在哪、还要多久；
-//   · 没有计时，5 秒和 50 秒长得一模一样 —— 只能猜程序是不是死了；
-//   · 大插件实例化期间消息线程被占住（这无法避免），但至少要把
-//     "正在加载什么、可能多久、别关"说明白。
-//
-// 本轮补上：**步骤计数**（第 N/M 步）、**明细行**（当前轨道/插件/文件名）、
+// · 只显示一句固定文案，用户看不出卡在哪、还要多久；
+// · 没有计时，5 秒和 50 秒长得一模一样 —— 只能猜程序是不是死了；
+// · 大插件实例化期间消息线程被占住（这无法避免），但至少要把
+// "正在加载什么、可能多久、别关"说明白。
+// 现在补上：**步骤计数**（第 N/M 步）、**明细行**（当前轨道/插件/文件名）、
 // **已用时间**（每帧按真实时钟重算）、以及大插件场景的提示行。
 // 新增 `ScopedBusyOverlay` 把"建遮罩 → 干活 → 收遮罩"收敛成一处，
 // 避免每个调用点各写一遍。
@@ -190,9 +183,8 @@ public:
     }
 
     // 让 Windows 有机会处理消息 → 不再显示"未响应"。
-    //
-    // ★ 绝不能用 `stopDispatchLoop()`（见文件头第 91 轮说明）：它会永久置位
-    //   JUCE 应用级退出标志，加载结束后主循环立即退出 = 主窗口被关掉。
+    // ★ 绝不能用 `stopDispatchLoop()`（见文件头说明）：它会永久置位
+    // JUCE 应用级退出标志，加载结束后主循环立即退出 = 主窗口被关掉。
     // 这里直接派发 Win32 消息，等价于 JUCE 自己的消息泵，但不碰 JUCE 的任何状态。
     void Pump()
     {
@@ -226,7 +218,7 @@ public:
     {
         repaint();
         // Win32 泵会派发 WM_PAINT，把这一帧真正画出来；这里不调用任何
-        // JUCE dispatch loop（见文件头第 91 轮说明）。
+        // JUCE dispatch loop（见文件头说明）。
         Pump();
     }
 
@@ -261,14 +253,12 @@ private:
 };
 
 //==============================================================================
-// 第 137 轮：把"建遮罩 → 干活 → 收遮罩"收敛成一处。
-//
+// 把"建遮罩 → 干活 → 收遮罩"收敛成一处。
 // 用法：
-//     august::ui::ScopedBusyOverlay busy (*this, u8"正在加载插件");
-//     busy.Step (u8"读取插件信息…");
-//     ... 耗时的同步调用 ...
-//     busy.Step (u8"实例化插件…", 0.6);
-//
+// august::ui::ScopedBusyOverlay busy (*this, u8"正在加载插件");
+// busy.Step (u8"读取插件信息…");
+// ... 耗时的同步调用 ...
+// busy.Step (u8"实例化插件…", 0.6);
 // 注意：它是**同步**的 —— 干活的函数在消息线程上阻塞时，遮罩停在这一帧。
 // 这是插件实例化的硬约束（见文件头），能做的只有把"在做什么"提前画出来。
 //==============================================================================

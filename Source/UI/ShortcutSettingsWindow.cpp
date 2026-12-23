@@ -11,7 +11,7 @@ namespace august
 
 namespace
 {
-// 第 174 轮（重构）：动作表与默认键统一放在 ShortcutActions.h，界面和主窗口共用。
+// （重构）：动作表与默认键统一放在 ShortcutActions.h，界面和主窗口共用。
 const std::vector<ShortcutActionInfo>& Actions() { return GetShortcutActions(); }
 
 juce::String CurrentKey (const ShortcutActionInfo& info)

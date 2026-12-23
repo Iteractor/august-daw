@@ -72,7 +72,7 @@ StartupPanel::StartupPanel (std::vector<StartupEntry> entries,
         if (_on_browse)
             _on_browse();
     };
-    // 第 154 轮（用户："开始界面要有一个按钮能打开选中的工程"）：
+    // （用户："开始界面要有一个按钮能打开选中的工程"）：
     // 双击/回车一直能开，但"选中了却没反应"对第一次用的人不明显 ——
     // 给一个显式按钮，点它就打开列表里当前高亮的那一条。
     _open_selected_button.onClick = [this]
@@ -80,9 +80,9 @@ StartupPanel::StartupPanel (std::vector<StartupEntry> entries,
         OpenRow (_list.getSelectedRow());
     };
     _open_selected_button.setTooltip (juce::String (u8"打开列表里当前选中的工程"));
-    // 第 154 轮：选中项变化 → 刷新按钮可用状态（没有选中项时灰掉，
+    // 选中项变化 → 刷新按钮可用状态（没有选中项时灰掉，
     // 避免点了没反应）。走 ListBoxModel::selectedRowsChanged 覆写。
-    // 第 144 轮（用户："打开工程…和其他按钮的字体颜色不同"）：这里曾经给主按钮
+    // （用户："打开工程…和其他按钮的字体颜色不同"）：这里曾经给主按钮
     // 单独设了 accent 文字色 —— 并排三个按钮里只有它是蓝字，一眼就是"没统一"。
     // 主次靠**尺寸**区分（200px vs 104px），颜色一律跟 LookAndFeel 走。
     _browse_button.setTooltip (juce::String (u8"选择磁盘上的 .jhost 工程文件打开"));
@@ -173,7 +173,7 @@ void StartupPanel::resized()
     _hint.setText (juce::String (u8"单击选中、双击打开；右键可删除记录。"),
                    juce::dontSendNotification);
 
-    // 第 155 轮（用户："开始界面各个按钮要大小一致"）：
+    // （用户："开始界面各个按钮要大小一致"）：
     // 旧布局给四个按钮各写死一个宽度（172 / 118 / 100 / 72），一眼就能看出参差。
     // 现在平分可用宽度：等宽 + 等间距，四个按钮一个尺寸。
     // 顺序（从左到右）：打开选中工程 → 浏览磁盘 → 新建 → 关闭。
@@ -261,8 +261,7 @@ void StartupPanel::returnKeyPressed (int row)
 }
 
 //==============================================================================
-// 第 167 轮（用户："让我可以在主界面删除工程记录（不真实删除文件，只是记录不显示）"）。
-//
+// （用户："让我可以在主界面删除工程记录（不真实删除文件，只是记录不显示）"）。
 // 为什么用右键而不是每行放一个 "x" 按钮：这张表每行 56px 已经塞了标题 + 路径 +
 // 时间 + 恢复标记，再加按钮会把路径挤成省略号；而且"删记录"是低频且带破坏感
 // 的动作，藏在右键里更安全。
@@ -273,11 +272,11 @@ void StartupPanel::listBoxItemClicked (int row, const juce::MouseEvent& event)
     if (row < 0 || row >= (int) _entries.size())
         return;
 
-    // 第 176 轮（用户："打开工程界面操作设计应该这样（对所有工程，不仅仅是崩溃恢复工程）：
+    // （用户："打开工程界面操作设计应该这样（对所有工程，不仅仅是崩溃恢复工程）：
     // 左键单击选中，左键双击打开，右键打开菜单可以删除记录"）：
-    //   · 左键：ListBox 自己完成"单击选中"，这里不再弹任何菜单；
-    //   · 右键：先选中这一行，再弹菜单。**所有条目**（最近工程 / 未保存 / 崩溃恢复）
-    //     都可删记录 —— 旧实现只对最近工程弹菜单，恢复条目右键毫无反应。
+    // · 左键：ListBox 自己完成"单击选中"，这里不再弹任何菜单；
+    // · 右键：先选中这一行，再弹菜单。**所有条目**（最近工程 / 未保存 / 崩溃恢复）
+    // 都可删记录 —— 旧实现只对最近工程弹菜单，恢复条目右键毫无反应。
     if (! event.mods.isPopupMenu())
         return;
 
@@ -302,7 +301,7 @@ void StartupPanel::listBoxItemClicked (int row, const juce::MouseEvent& event)
         });
 }
 
-// 第 176 轮：右键菜单独立成函数，点击路径与探针共用同一份构造，避免"探针测的
+// 右键菜单独立成函数，点击路径与探针共用同一份构造，避免"探针测的
 // 不是用户点的"。对**所有条目**都给"删除记录"项（最近 = 只移记录不删文件；
 // 恢复快照 = 丢弃这份快照，原工程文件同样不碰）。
 juce::PopupMenu StartupPanel::BuildRowMenu (int row) const

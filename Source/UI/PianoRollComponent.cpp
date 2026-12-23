@@ -4,17 +4,17 @@
 #include "Theme.h"
 #include "SpaceKeyHandler.h"
 #include "NoteEditOps.h"
-#include "AppSettings.h"   // 第 54 轮：可折叠工具组的展开状态持久化
-#include "PianoRollSettings.h"   // 第 83 轮 B7：钢琴窗设置持久化
-#include "UiAnim.h"              // 第 134 轮：按下脉冲 / 平滑缩放
+#include "AppSettings.h"   // 可折叠工具组的展开状态持久化
+#include "PianoRollSettings.h"   //  B7：钢琴窗设置持久化
+#include "UiAnim.h"              // 按下脉冲 / 平滑缩放
 #include <map>
 #include <unordered_map>
-#include <unordered_set>   // 【第 32 轮】选区查询哈希集（paint 每帧构建一次）
+#include <unordered_set>   // 【】选区查询哈希集（paint 每帧构建一次）
 
 namespace august {
 
 //==============================================================================
-// 第 108 轮（用户："对于各种主题颜色要能正确适配"）：
+// （用户："对于各种主题颜色要能正确适配"）：
 // 这些原来是文件级 `const juce::Colour`（进程启动时定死），选亮色主题时
 // 主界面就会"半黑半白"。改成函数：每次 paint 现取主题槽位。
 //==============================================================================
@@ -61,7 +61,7 @@ juce::Colour kPlayheadColour()
 
 juce::Colour kSelectionColour()
 {
-    // 第 144 轮：selection 在浅色预设里是接近白的浅蓝，半透明压上去看不见；
+    // selection 在浅色预设里是接近白的浅蓝，半透明压上去看不见；
     // 统一用 accent 打底，深浅主题都能看出"选中了"。
     return august::ui::Theme::Current().accent.withAlpha (0.28f);
 }
@@ -72,7 +72,7 @@ juce::Colour kSelectionBorderColour()
 }
 
 //==============================================================================
-// 第 139 轮（用户："依旧有这种BUG出现"，截图里网格区一片密集竖线残影）：
+// （用户："依旧有这种BUG出现"，截图里网格区一片密集竖线残影）：
 // 播放线的**绘制宽度**与**局部重绘宽度**必须由同一组常量派生。
 // 旧代码绘制用硬编码 12px（x-6 … x+6），重绘用 band_w = 4 —— 两边各差 4px，
 // 那 4px 的白色外光/白边落在脏区之外永远擦不掉，播放线每移动一次就沉淀一条，
@@ -84,7 +84,7 @@ constexpr int   kPlayheadRepaintBandWidth = 16;             // ≥ 2*6 再加抗
 
 
 
-// 第 103 轮 f 探针用：最近一次 LaneComponent::paint 实际画出的手柄条数。
+// f 探针用：最近一次 LaneComponent::paint 实际画出的手柄条数。
 // 放在文件级（而非类成员）以避免改动类布局导致的 ABI 重编连锁。
 static std::atomic<int> g_lane_handle_count { 0 };
 
@@ -102,21 +102,21 @@ namespace {
 
 
 
-// 调内行填充（第 8 轮）：调内行与根音行同色同浅（用户要求"一样浅"）。
+// 调内行填充：调内行与根音行同色同浅（用户要求"一样浅"）。
 
 
 
 
-// 第 20 轮（用户问题 8）：音符渐变的两个端点偏移与右端圆角。
+// （用户问题 8）：音符渐变的两个端点偏移与右端圆角。
 constexpr float kNoteTopBrighten = 0.42f;    // 渐变顶部提亮量
 constexpr float kNoteBottomDarken = 0.30f;   // 渐变底部压暗量
-// 第 83 轮 B10：右端圆角半径 = 音符高度 * 该比例（原来写死 2.5px，与高度无关）。
-// 第 84 轮 ⑤：10% → 20%（右端更圆，音符边界更容易分辨）。
+// B10：右端圆角半径 = 音符高度 * 该比例（原来写死 2.5px，与高度无关）。
+// ⑤：10% → 20%（右端更圆，音符边界更容易分辨）。
 constexpr float kNoteCornerRadiusRatio = 0.20f;
-// 第 83 轮 B13：力度 -> 填充 alpha 的线性区间（轻音更淡）与缓存量化档数。
-// 第 90 轮：下限从 0.35 提到 0.82 —— 轻音只是"稍淡"，绝不会淡到像幽灵层
+// B13：力度 -> 填充 alpha 的线性区间（轻音更淡）与缓存量化档数。
+// 下限从 0.35 提到 0.82 —— 轻音只是"稍淡"，绝不会淡到像幽灵层
 // （用户把 0.35 的填充直接当成"透明 bug"报了三次）。
-// 第 99 轮：恢复"力度低 = 更透明"的可见梯度（第 90 轮抬高到 0.82 是为了掩盖
+// 恢复"力度低 = 更透明"的可见梯度（抬高到 0.82 是为了掩盖
 // 幽灵层污染 bug，根因修掉后不再需要）。0.55 起步仍保证最弱音符清晰可辨。
 constexpr float kNoteAlphaBase = 0.55f;
 constexpr float kNoteAlphaRange = 0.45f;
@@ -140,7 +140,7 @@ const juce::Identifier kPropNoteStartBeat { "startBeat" };
 const juce::Identifier kPropNoteLengthBeats { "lengthBeats" };
 const juce::Identifier kPropNoteVelocity { "velocity" };
 const juce::Identifier kPropNotePan { "pan" };
-// 第 54 轮（表现力层）：音符表情值 0..1（与 ProjectModelInternal.h 同值）。
+// （表现力层）：音符表情值 0..1（与 ProjectModelInternal.h 同值）。
 const juce::Identifier kPropNoteExpression { "expression" };
 const juce::Identifier kNodeNotes { "Notes" };
 } // namespace
@@ -150,7 +150,7 @@ PianoRollWindow::PianoRollWindow (std::function<void()> on_closed)
     : juce::DocumentWindow (juce::String (u8"钢琴窗 · August"), august::ui::Theme::GetWindowBackground(), juce::DocumentWindow::allButtons),
       _on_closed (std::move (on_closed))
 {
-    setUsingNativeTitleBar (false);   // 第 105 轮：统一深色自绘标题栏
+    setUsingNativeTitleBar (false);   // 统一深色自绘标题栏
     setResizable (true, false);
     setSize (1040, 640);
 }
@@ -162,7 +162,7 @@ void PianoRollWindow::closeButtonPressed()
     juce::MessageManager::callAsync ([on_closed = _on_closed] { on_closed(); });
 }
 
-// 第 140 轮：最小化 / 切走时收掉还按着的试听音（否则它会一直响）。
+// 最小化 / 切走时收掉还按着的试听音（否则它会一直响）。
 void PianoRollWindow::minimisationStateChanged (bool isNowMinimised)
 {
     juce::DocumentWindow::minimisationStateChanged (isNowMinimised);
@@ -188,12 +188,11 @@ PianoRollComponent::PianoRollComponent (ProjectModel& model, int track_id, int c
       _pattern_loop_beats (juce::jmax (0.0, pattern_loop_beats))
 {
     //==========================================================================
-    // 第 83 轮 B7：构造时读回上次钢琴窗设置（网格单位 / 横纵缩放 / 当前工具）。
+    // B7：构造时读回上次钢琴窗设置（网格单位 / 横纵缩放 / 当前工具）。
     // 放在所有 UI 初始化之前：下面 _grid_combo.setSelectedId / UpdateZoomLabel
     // / lane 标签都直接读这些成员，读回的值必须已经就位。逐项钳到合法范围，
     // 文件不存在或脏数据都退化成原来的默认值（不会让窗口打不开）。
-    //
-    // 第 84 轮 ③：网格的初始值**只来自这里**（成员默认 kGrid1_4），
+    // ③：网格的初始值**只来自这里**（成员默认 kGrid1_4），
     // 不再用 ProjectModel::GetGridDivision() —— 主界面 / 钢琴窗 / 自动化窗口
     // 三套网格各自独立，互相不读写。
     //==========================================================================
@@ -224,7 +223,7 @@ PianoRollComponent::PianoRollComponent (ProjectModel& model, int track_id, int c
     august::ui::Theme::BindColour (_grid_label, juce::Label::textColourId, august::ui::ThemeSlot::dim_text);
     addAndMakeVisible (_grid_label);
 
-    // 第 15 轮（用户问题 1）：网格名称改为音值 + 拍数，并由模型统一提供，
+    // （用户问题 1）：网格名称改为音值 + 拍数，并由模型统一提供，
     // 与时间线/自动化编辑器保持一致（此前各处各写一份标签且语义为"几分之几拍"）。
     for (int i = 0; i < ProjectModel::GetNumGridDivisions(); ++i)
         if (ProjectModel::IsGridDivisionVisible ((GridDivision) i))
@@ -236,7 +235,7 @@ PianoRollComponent::PianoRollComponent (ProjectModel& model, int track_id, int c
     };
     addAndMakeVisible (_grid_combo);
 
-    // 调式设置（第 4 轮）：12 个根音 + 调式分开选择。
+    // 调式设置：12 个根音 + 调式分开选择。
     _scale_label.setText (u8"音阶", juce::dontSendNotification);
     _scale_label.setJustificationType (juce::Justification::centredRight);
     august::ui::Theme::BindColour (_scale_label, juce::Label::textColourId, august::ui::ThemeSlot::dim_text);
@@ -244,7 +243,7 @@ PianoRollComponent::PianoRollComponent (ProjectModel& model, int track_id, int c
 
     static const char* kRootNames[] = { "C", "C#", "D", "D#", "E", "F", "F#",
                                         "G", "G#", "A", "A#", "B" };
-    // 第 84 轮 ④：根音从设置读回（-1 = 文件里没有 → jlimit 落回 0 = C）。
+    // ④：根音从设置读回（-1 = 文件里没有 → jlimit 落回 0 = C）。
     _scale_root = juce::jlimit (0, 11, saved.scale_root);
     for (int i = 0; i < 12; ++i)
         _scale_root_combo.addItem (juce::String (kRootNames[i]), i + 1);
@@ -255,7 +254,7 @@ PianoRollComponent::PianoRollComponent (ProjectModel& model, int track_id, int c
     };
     addAndMakeVisible (_scale_root_combo);
 
-    // 调式列表（第 14 轮扩展为 26 项）：已有项不动，追加新音阶。
+    // 调式列表（扩展为 26 项）：已有项不动，追加新音阶。
     static const char* kScaleNames[] = { "Major", "Natural Minor", "Harmonic Minor",
                                          "Melodic Minor", "Major Pentatonic", "Minor Pentatonic",
                                          "Blues", "Dorian", "Phrygian", "Lydian",
@@ -268,7 +267,7 @@ PianoRollComponent::PianoRollComponent (ProjectModel& model, int track_id, int c
                                          "In Scale", "Chromatic" };
     for (int i = 0; i < (int) juce::numElementsInArray (kScaleNames); ++i)
         _scale_type_combo.addItem (juce::String (kScaleNames[i]), i + 1);
-    // 第 84 轮 ④：音阶类型同样从设置读回（夹到列表范围，脏数据不会越界）。
+    // ④：音阶类型同样从设置读回（夹到列表范围，脏数据不会越界）。
     _scale_type_index = juce::jlimit (0, (int) juce::numElementsInArray (kScaleNames) - 1,
                                       saved.scale_type);
     _scale_type_combo.setSelectedId (_scale_type_index + 1, juce::dontSendNotification);
@@ -278,7 +277,7 @@ PianoRollComponent::PianoRollComponent (ProjectModel& model, int track_id, int c
     };
     addAndMakeVisible (_scale_type_combo);
 
-    // 第 17 轮（用户问题 11）：横向/纵向缩放分别可调。
+    // （用户问题 11）：横向/纵向缩放分别可调。
     // 以网格视口中心为锚点做缩放（按钮缩放没有鼠标位置可用）。
     auto zoom_anchor = [this]
     {
@@ -294,7 +293,7 @@ PianoRollComponent::PianoRollComponent (ProjectModel& model, int track_id, int c
     {
         button.setButtonText (text);
         button.setTooltip (tooltip);
-        // 第 27 轮（**崩溃修复**）：这里必须**按值**捕获 zoom_anchor。
+        // （**崩溃修复**）：这里必须**按值**捕获 zoom_anchor。
         // 旧代码写的是 `&zoom_anchor`，而 onClick 的生命周期是"按钮的一生"，
         // 远远超出构造函数；构造函数一返回，那个栈上的局部 lambda 就销毁了，
         // 于是点四个缩放按钮中的任何一个 = 在失效栈内存上调用 std::function。
@@ -306,7 +305,7 @@ PianoRollComponent::PianoRollComponent (ProjectModel& model, int track_id, int c
         };
         addAndMakeVisible (button);
     };
-    // 第 139 轮（用户："钢琴窗视图调整还是用两个+-"）：缩放从列表恢复成两组「−/+」。
+    // （用户："钢琴窗视图调整还是用两个+-"）：缩放从列表恢复成两组「−/+」。
     // 列表看起来整齐，但缩进缩出一次要"点开→瞄准→点"，实际手感反而更差。
     // 保留「视图 ▾」只放预设倍率，日常微调走这四颗按钮（横/纵各一对）。
     make_zoom_button (_zoom_x_out_button, u8"横−", u8"横向缩小（拍变窄）", 1.0 / 1.25, true);
@@ -322,8 +321,8 @@ PianoRollComponent::PianoRollComponent (ProjectModel& model, int track_id, int c
     UpdateZoomLabel();
 
     //==========================================================================
-    // 第 134 轮：顶栏改「列表」—— 一个「视图」装预设倍率，一个「工具」装批量编辑。
-    // 第 139 轮：缩放微调已恢复成「横−/横+/纵−/纵+」四颗按钮，列表里只留预设。
+    // 顶栏改「列表」—— 一个「视图」装预设倍率，一个「工具」装批量编辑。
+    // 缩放微调已恢复成「横−/横+/纵−/纵+」四颗按钮，列表里只留预设。
     //==========================================================================
     _view_menu_button.setButtonText (juce::String (u8"视图 ▾"));
     _view_menu_button.setTooltip (juce::String (u8"缩放预设倍率"));
@@ -357,7 +356,7 @@ PianoRollComponent::PianoRollComponent (ProjectModel& model, int track_id, int c
     // 这里补一次，让「视图 129/108% ▾」从打开窗口的第一帧就是对的。
     UpdateZoomLabel();
 
-    // 播放（第 7 轮；第 8 轮起无模式下拉——模式由所在窗口决定，见 MainComponent）。
+    // 播放（；无模式下拉——模式由所在窗口决定，见 MainComponent）。
     _play_button.setButtonText (u8"试听");
     _play_button.setTooltip (u8"播放本片段（空格）");
     august::ui::Theme::BindColour (_play_button, juce::TextButton::buttonColourId, august::ui::ThemeSlot::control_bg);
@@ -369,21 +368,21 @@ PianoRollComponent::PianoRollComponent (ProjectModel& model, int track_id, int c
     addAndMakeVisible (_play_button);
 
     //==========================================================================
-    // 第 19 轮：音符批量编辑工具条（用户问题 7/8）。
+    // 音符批量编辑工具条（用户问题 7/8）。
     // 刻意把"量化"拆成四个显式按钮，而不是塞进一个对话框：
     // 编曲时这些操作会被反复点（每改一段就量化一次），藏在两层菜单后面会很烦。
     _quantize_button.setTooltip (u8"把选中音符的起点对齐到当前网格");
     _quantize_button.onClick = [this] { ApplyQuantize(); };
     addAndMakeVisible (_quantize_button);
 
-    // 第 139 轮：删掉与「切割」重复的「按网格拆分音符」按钮（逻辑完全相同）。
-    // 第 83 轮 B22：新增「切割」按钮 —— 按当前网格把跨网格线的音符切开。
+    // 删掉与「切割」重复的「按网格拆分音符」按钮（逻辑完全相同）。
+    // B22：新增「切割」按钮 —— 按当前网格把跨网格线的音符切开。
     _cut_button.setTooltip (u8"按当前网格把所有跨网格线的音符切开");
     _cut_button.onClick = [this] { ApplyCutAtGrid(); };
     addAndMakeVisible (_cut_button);
 
-    // 第 83 轮 B6：删除「统一音量」按钮（多选后拖底部 lane 即同步同一力度）。
-    // 第 83 轮 B11：人性化改为"点按钮弹输入强度再执行"，工具条不再常驻滑杆。
+    // B6：删除「统一音量」按钮（多选后拖底部 lane 即同步同一力度）。
+    // B11：人性化改为"点按钮弹输入强度再执行"，工具条不再常驻滑杆。
     _humanize_button.setTooltip (u8"人性化");
     _humanize_button.onClick = [this] { ShowHumanizeStrengthDialog(); };
     addAndMakeVisible (_humanize_button);
@@ -396,17 +395,15 @@ PianoRollComponent::PianoRollComponent (ProjectModel& model, int track_id, int c
         _marquee_state.active = false;
         _edit_state.split_on_click = false;
         _edit_state.split_targets.clear();
-        const bool on = _split_tool_button.getToggleState();
-        _note_grid.setMouseCursor (on ? juce::MouseCursor::IBeamCursor
-                                      : juce::MouseCursor::NormalCursor);
+        _note_grid.UpdateHoverCursor (juce::ModifierKeys::getCurrentModifiersRealtime());
         RefreshSplitToolColours();
         _split_tool_button.repaint();
     };
-    // 第 144 轮：颜色依赖开关状态 → 换主题必须重算（浅色下建的窗切到深色会留一片橙字）。
+    // 颜色依赖开关状态 → 换主题必须重算（浅色下建的窗切到深色会留一片橙字）。
     august::ui::Theme::BindRefresh (*this, [this] { RefreshSplitToolColours(); });
     addAndMakeVisible (_split_tool_button);
 
-    // 第 22 轮（用户要求）：其它轨道的音符叠加显示（超低透明度、只读对照）。
+    // （用户要求）：其它轨道的音符叠加显示（超低透明度、只读对照）。
     _ghost_notes_button.setTooltip (u8"显示其它轨道的音符（超低透明度，只作对照，不可编辑）");
     _ghost_notes_button.onClick = [this]
     {
@@ -415,7 +412,7 @@ PianoRollComponent::PianoRollComponent (ProjectModel& model, int track_id, int c
     };
     addAndMakeVisible (_ghost_notes_button);
 
-    // 第 24 轮（用户要求）：预览时也能听到别的轨道（关 = 原单独试听）。
+    // （用户要求）：预览时也能听到别的轨道（关 = 原单独试听）。
     _audition_all_button.setTooltip (u8"打开后：空格/试听按钮 = 从播放头开始播整曲，"
                                      u8"于是能同时听到其它轨道（关掉 = 只试听本片段）");
     _audition_all_button.onClick = [this]
@@ -427,14 +424,14 @@ PianoRollComponent::PianoRollComponent (ProjectModel& model, int track_id, int c
                                               : juce::String (u8"播放本片段（空格）"));
 
         //==========================================================================
-        // 第 92 轮（用户："只切换模式不应该重新按下试听才能听全部"）。
+        // （用户："只切换模式不应该重新按下试听才能听全部"）。
         // 切换开关时如果正在播放，直接按新模式续播（先停一帧再起，避开
         // 在按钮回调里同步改引擎状态）；没在播就什么都不做。
         //==========================================================================
         if (_model.IsPlaying())
         {
             //==========================================================================
-            // 第 97 轮（用户第 7 项："关闭听全部时，不应返回开头重新播放"）：
+            // （用户第 7 项："关闭听全部时，不应返回开头重新播放"）：
             // PlaySegment / PlayPattern / PlaySong 内部都会 SetPlayheadBeats(片段起点)，
             // 于是"播放中切换开关"就变成从头重播。切换前先记住全局播放头，
             // 异步起播之后再放回去 —— 模式换了、声音不断、位置不跳。
@@ -457,8 +454,7 @@ PianoRollComponent::PianoRollComponent (ProjectModel& model, int track_id, int c
     };
     addAndMakeVisible (_audition_all_button);
 
-    // 第 25 轮（"勾选听全部没效果"的真因）：**工具条控件一律不吃键盘焦点**。
-    //
+    // （"勾选听全部没效果"的真因）：**工具条控件一律不吃键盘焦点**。
     // JUCE 的 Button/ComboBox 默认 `setWantsKeyboardFocus(true)`，而 JUCE 的 Button
     // 会用**空格**触发自己（等于点一下）。于是：用户点一次"听全部"→ 焦点留在按钮上
     // → 之后按空格被按钮吃掉（按钮自己被反复开关），
@@ -473,13 +469,13 @@ PianoRollComponent::PianoRollComponent (ProjectModel& model, int track_id, int c
                (juce::Component*) &_audition_all_button })
         control->setWantsKeyboardFocus (false);
 
-    // 第 83 轮 B6：统一音量按钮已删除。右键量化/人性化 = 参数对话框
+    // B6：统一音量按钮已删除。右键量化/人性化 = 参数对话框
     //（量化强度 / 人性化抖动幅度等直接输入数值）。
     for (auto* button : { &_quantize_button, &_humanize_button })
         button->addMouseListener (this, false);
 
     //==========================================================================
-    // 第 54 轮：可折叠组注册（宽度与 resized 里的数字一致）。
+    // 可折叠组注册（宽度与 resized 里的数字一致）。
     //==========================================================================
     auto init_group = [this] (august::ToolGroup& group, juce::TextButton& header,
                               const juce::String& name, const juce::String& display)
@@ -501,8 +497,8 @@ PianoRollComponent::PianoRollComponent (ProjectModel& model, int track_id, int c
     init_group (_group_context, _group_header_context, "context", u8"对照");
 
     _group_notes.AddChild (&_quantize_button, 70);
-    // 第 83 轮：B22 加切割按钮；B6 删统一音量、B11 删常驻人性化滑杆。
-    // 第 139 轮：删「按网格拆分音符」（与切割重复），组里不再有它。
+    // B22 加切割按钮；B6 删统一音量、B11 删常驻人性化滑杆。
+    // 删「按网格拆分音符」（与切割重复），组里不再有它。
     _group_notes.AddChild (&_cut_button, 56);
     _group_notes.AddChild (&_humanize_button, 62);
     _group_notes.AddChild (&_split_tool_button, 80);
@@ -512,8 +508,8 @@ PianoRollComponent::PianoRollComponent (ProjectModel& model, int track_id, int c
     addAndMakeVisible (_keyboard_viewport);
     addAndMakeVisible (_grid_viewport);
     addAndMakeVisible (_lane);
-    addAndMakeVisible (_seek_bar);   // 第 15 轮：固定页脚（力度/声像条）
-    // 第 83 轮 B9 / B21：小节/拍标尺 + 键盘区与 lane 间的可拖动分界线。
+    addAndMakeVisible (_seek_bar);   // 固定页脚（力度/声像条）
+    // B9 / B21：小节/拍标尺 + 键盘区与 lane 间的可拖动分界线。
     addAndMakeVisible (_ruler);
     addAndMakeVisible (_lane_divider);
     _lane_divider.setMouseCursor (juce::MouseCursor::UpDownResizeCursor);
@@ -522,20 +518,20 @@ PianoRollComponent::PianoRollComponent (ProjectModel& model, int track_id, int c
     _keyboard_viewport.setScrollBarsShown (false, false);
     _grid_viewport.setScrollBarsShown (true, true);
 
-    // 第 15 轮：力度/声像条模式按钮放在固定页脚的左侧标签列内
-    // （第 14 轮把它加进键盘内容组件，位置被推到视口外、且从未 setBounds，
+    // 力度/声像条模式按钮放在固定页脚的左侧标签列内
+    // （把它加进键盘内容组件，位置被推到视口外、且从未 setBounds，
     // 实际是不可见/不可点的）。条区本身也支持右键切换模式。
     _lane.addAndMakeVisible (_keyboard._lane_toggle);
-    // 第 83 轮 B7：读回的 lane 模式要反映在左侧模式按钮文字上（默认是 "Vel"）。
-    // 第 132 轮：统一由 UpdateLaneModeButtonText() 生成，读回 A 模式时也正确。
+    // B7：读回的 lane 模式要反映在左侧模式按钮文字上（默认是 "Vel"）。
+    // 统一由 UpdateLaneModeButtonText() 生成，读回 A 模式时也正确。
     UpdateLaneModeButtonText();
-    // 第 144 轮：实色蓝底 → 文字必须按底色取黑白（BindEmphasisButton），
+    // 实色蓝底 → 文字必须按底色取黑白（BindEmphasisButton），
     // 否则浅色主题下"蓝底 + 近黑字"只有 2.0 的对比度。
     august::ui::Theme::BindEmphasisButton (_keyboard._lane_toggle,
                                           august::ui::ThemeSlot::control_on);
     _keyboard._lane_toggle.onClick = [this] { ToggleLaneMode(); };
 
-    // 第 131 轮：与当前片段相交的自动化片段多选入口。
+    // 与当前片段相交的自动化片段多选入口。
     addAndMakeVisible (_auto_lane_button);
     _auto_lane_button.setTooltip (juce::String (u8"选择要编辑的自动化片段"));
     _auto_lane_button.onClick = [this]
@@ -560,10 +556,10 @@ PianoRollComponent::PianoRollComponent (ProjectModel& model, int track_id, int c
     _grid_viewport.OnHorizontalScroll = [this] (double) { RefreshLaneForScroll(); };
 
     _model.AddModelListener (this);
-    // 第 131 轮：构造时就算一次相交候选（SetCurrentClip 只在切换片段时调用）。
+    // 构造时就算一次相交候选（SetCurrentClip 只在切换片段时调用）。
     RefreshAutomationLaneCandidates();
     setWantsKeyboardFocus (true);
-    // 播放中播放头实时跟随（第 8 轮：pattern 内钢琴窗指针显示在 pattern 内）。
+    // 播放中播放头实时跟随（pattern 内钢琴窗指针显示在 pattern 内）。
     startTimerHz (30);
 
     // 打开时播放指针定位到全局播放头（相对片段起点）。
@@ -572,7 +568,7 @@ PianoRollComponent::PianoRollComponent (ProjectModel& model, int track_id, int c
         _local_playhead_beats = juce::jmax (0.0, _model.GetPlayheadBeats()
                                                   - (double) clip.getProperty (kPropClipStartBeat));
 
-    // 片段长度跟随音符内容（第 121 轮：打开时**只增不减**，
+    // 片段长度跟随音符内容（打开时**只增不减**，
     // 保留用户在时间线上手动拉长的片段；改音符时才精确跟随）。
     UpdateClipLengthFromNotes (false);
 }
@@ -584,7 +580,7 @@ PianoRollComponent::~PianoRollComponent()
 }
 
 //==============================================================================
-// 第 97 轮（用户第 2/3 项）：特效坐标一律过这里。
+// （用户第 2/3 项）：特效坐标一律过这里。
 // 快速拖动播放头 / 极端缩放 / 加载旧工程时，BeatToX() 可能拿到 NaN 或 >2^31 的值，
 // 直接 (int) 转换是 UB —— 表现为"快速乱动播放头时钢琴窗渲染错乱"。
 //==============================================================================
@@ -601,9 +597,9 @@ static constexpr int kMaxEffectNotes = 48;
 
 void PianoRollComponent::timerCallback()
 {
-    // 第 103 轮 c：窗口不可见时不刷新（省 CPU，避免和别的界面抢消息线程）。
+    // c：窗口不可见时不刷新（省 CPU，避免和别的界面抢消息线程）。
     // ★ 判据是「有 peer 且不可见」——离屏探针/嵌入式（没有 peer）必须照常跑，
-    //   否则 isShowing() 恒为 false，所有 timer 逻辑都被跳过（第 103 轮 c 踩过）。
+    // 否则 isShowing() 恒为 false，所有 timer 逻辑都被跳过（ c 踩过）。
     if (getPeer() != nullptr && ! isShowing())
         return;
 
@@ -618,20 +614,20 @@ void PianoRollComponent::timerCallback()
     const double global = OnGetPlayheadBeats();
     const double clip_start = (double) clip.getProperty (kPropClipStartBeat);
     const double local = global - clip_start;
-    // 第 97 轮：全局播放头异常（NaN/inf）时不要污染本地状态。
+    // 全局播放头异常（NaN/inf）时不要污染本地状态。
     if (! std::isfinite (local))
         return;
     const double clip_length = (double) clip.getProperty (kPropClipLengthBeats);
     // 只在指针实际移动时重绘。
     if (std::fabs (local - _local_playhead_beats) > 0.0001)
     {
-        // 【第 32 轮·性能】播放头只重绘自己经过的两条窄带（旧±新），不再整窗
+        // 【·性能】播放头只重绘自己经过的两条窄带（旧±新），不再整窗
         // 重绘 —— 播放中每 30ms 一次的全量 paint（含数千条网格线）是"播放就卡"
         // 的主因。窄带高度 = 整个网格高度（播放线是竖线）。
         const int old_x = (int) BeatToX (_local_playhead_beats);
         _local_playhead_beats = juce::jlimit (0.0, juce::jmax (clip_length, 1.0), local);
         const int new_x = (int) BeatToX (_local_playhead_beats);
-        // 第 139 轮（★残影真因）：播放线实际绘制范围是 x-6 … x+6（12px 外光），
+        // （★残影真因）：播放线实际绘制范围是 x-6 … x+6（12px 外光），
         // 而这里旧值是 band_w = 4（只盖住中间 4px）→ 左右各 4px 的白色外光
         // 与 1.5px 的白边永远落在脏区外、擦不掉，播放线扫过的每个位置都留下
         // 一条残线，几百帧叠起来就是用户截图里那片"密集竖线残影"。
@@ -641,21 +637,21 @@ void PianoRollComponent::timerCallback()
                                                   _note_grid.getHeight()));
         _note_grid.repaint (juce::Rectangle<int> (new_x - band_w / 2, 0, band_w,
                                                   _note_grid.getHeight()));
-        _seek_bar.repaint();   // 【第 31 轮】顶部条上的播放头同步移动
+        _seek_bar.repaint();   // 【】顶部条上的播放头同步移动
         _last_playhead_move_ms = (double) juce::Time::getMillisecondCounter();
     }
 
     //==========================================================================
-    // 第 96 轮（用户："拖影效果只有移动钢琴窗才会刷新"）：
+    // （用户："拖影效果只有移动钢琴窗才会刷新"）：
     // 上面那两条 4px 窄带只够画播放线，画不了覆盖整条音符的拖影 / 渐隐拖尾；
     // 而拖影和余辉是**按时间衰减**的，指针停住后也要继续重绘，不然会卡住。
     // 所以这里额外重绘一次"受影响的音符区间"，直到余辉结束（1.8s）为止。
     //==========================================================================
-    // 第 97 轮：离开衰减由 600ms 缩到 260ms，余辉窗口同步缩短，避免空转。
+    // 离开衰减由 600ms 缩到 260ms，余辉窗口同步缩短，避免空转。
     if ((double) juce::Time::getMillisecondCounter() - _last_playhead_move_ms < 1200.0)
         RepaintPlayheadEffectRegion();
 
-    // 【第 31 轮】非模态状态提示到期清理。
+    // 【】非模态状态提示到期清理。
     if (! _status_text.isEmpty() && _status_until_ms != 0
         && juce::Time::getMillisecondCounter() >= _status_until_ms)
     {
@@ -666,15 +662,13 @@ void PianoRollComponent::timerCallback()
 }
 
 //==============================================================================
-// 第 57 轮（用户报告：“打开音符编辑界面移动一下才刷新出来”）
-//
+// （用户报告：“打开音符编辑界面移动一下才刷新出来”）
 // 真因：`PianoRollWindow` 先 `setSize(1040x640)`，再 `setContentOwned(content, true)`，
 // 而 `centreWithSize(960x560)` 会在**同一消息循环轮**里把窗口又改一次尺寸；
 // 首次 `resized()` 里 `_grid_viewport.getHeight()` 还是 0，于是：
-//   · `UpdateContentSizes()` 算出的内容尺寸偏小/为 0；
-//   · “定位到常用音域”（`ScrollToDefaultPitchRange`）因 `getHeight() > 0` 不成立而被跳过。
+// · `UpdateContentSizes()` 算出的内容尺寸偏小/为 0；
+// · “定位到常用音域”（`ScrollToDefaultPitchRange`）因 `getHeight() > 0` 不成立而被跳过。
 // 结果：音符网格停在最高音域（看上去是空白），**滚动/拖动一下才**重新布局并出现。
-//
 // 修法：在层级变化（被加到窗口上）后**异步**补一次：此刻窗口尺寸已经稳定，
 // 重算内容尺寸并补上首次滚动。`callAsync` 确保跑在布局之后。
 //==============================================================================
@@ -700,12 +694,12 @@ void PianoRollComponent::parentHierarchyChanged()
 
 void PianoRollComponent::resized()
 {
-    // 第 90 轮：先纠正"当前片段"再算布局 —— 片段失效时下面的尺寸计算会退化，
+    // 先纠正"当前片段"再算布局 —— 片段失效时下面的尺寸计算会退化，
     // 连音符网格都不会被绘制（自愈逻辑在绘制里，就永远没机会跑）。
     ReconcileClipAndTrack();
 
     auto area = getLocalBounds();
-    // 第 15 轮：标题独占一行（原来和一堆控件挤在 24px 里，中文/长标签被截断），
+    // 标题独占一行（原来和一堆控件挤在 24px 里，中文/长标签被截断），
     // 控件行单独一行。
     {
         auto title_row = area.removeFromTop (20);
@@ -724,7 +718,7 @@ void PianoRollComponent::resized()
     //--------------------------------------------------------------------------
     // 左起：试听 | 横− 横+ | 纵− 纵+ | 视图▾（预设） | 工具▾ | 自动化
     // 右侧仍是三个下拉（网格 / 根音 / 调式）。
-    // 第 139 轮：缩放恢复成两组「−/+」（用户要求），列表只留预设倍率。
+    // 缩放恢复成两组「−/+」（用户要求），列表只留预设倍率。
     //--------------------------------------------------------------------------
     _zoom_x_out_button.setBounds (controls_row.removeFromLeft (40).reduced (1, 3));
     _zoom_x_in_button.setBounds (controls_row.removeFromLeft (40).reduced (1, 3));
@@ -753,16 +747,16 @@ void PianoRollComponent::resized()
     _grid_combo.setBounds (controls_row.removeFromRight (120).reduced (2, 2));
     _grid_label.setBounds (controls_row.removeFromRight (36));
 
-    // 【第 31 轮】顶部播放位置条（固定显示，用户要求"放在最上面"）：
+    // 【】顶部播放位置条（固定显示，用户要求"放在最上面"）：
     // 点击/拖动调整播放位置；左侧 kKeyWidth 区域显示非模态状态提示。
     constexpr int kSeekBarHeight = 26;
     _seek_bar.setBounds (area.removeFromTop (kSeekBarHeight));
-    // 第 83 轮 B9：小节/拍标尺紧贴网格上方（固定，不随纵向滚动）。
+    // B9：小节/拍标尺紧贴网格上方（固定，不随纵向滚动）。
     _ruler.setBounds (area.removeFromTop (kRulerHeight));
 
     // 底部固定页脚（力度/声像条）先切出来，剩余的滚动区才是键盘/网格视口高度
     // ——这样条区始终可见，无需滚动到底。
-    // 第 83 轮 B21：lane 高度 = 总高 * 可拖动比例，夹 15%~60%；分界线占 6px
+    // B21：lane 高度 = 总高 * 可拖动比例，夹 15%~60%；分界线占 6px
     // 夹在网格区与 lane 之间，拖动它改 _lane_height_ratio。lane 内部刻度/手柄
     // 按 usable = 高度 - 边距 等比例重算，拉长/缩短时各元素保持等比例。
     const int total_h = juce::jmax (1, getHeight());
@@ -792,9 +786,9 @@ void PianoRollComponent::RefreshLaneForScroll()
 {
     // 条区是固定页脚、不随网格滚动，因此横向滚动/缩放后必须重绘以重新对齐。
     _lane.repaint();
-    // 【第 31 轮】顶部播放位置条与网格共用横向视口，同样要跟着重绘。
+    // 【】顶部播放位置条与网格共用横向视口，同样要跟着重绘。
     _seek_bar.repaint();
-    // 第 83 轮 B9：小节/拍标尺同样共用横向视口，滚动/缩放后重画小节号。
+    // B9：小节/拍标尺同样共用横向视口，滚动/缩放后重画小节号。
     _ruler.repaint();
 }
 
@@ -816,12 +810,12 @@ void PianoRollComponent::ScrollToDefaultPitchRange()
 
 void PianoRollComponent::HandlePlayButton()
 {
-    // 第 92 轮：**唯一**的播放入口（空格与 ▶ 都走这里）。
+    // **唯一**的播放入口（空格与 ▶ 都走这里）。
     // 先把"片段试听"那条路径收掉 —— 否则两条路会同时出声。
     if (OnStopAudition)
         OnStopAudition();
 
-    // 第 25 轮：开关打开时播整曲（能听到其它轨道），否则只播本片段。
+    // 开关打开时播整曲（能听到其它轨道），否则只播本片段。
     if (_audition_all)
     {
         if (OnPlayAllTracks)
@@ -832,7 +826,7 @@ void PianoRollComponent::HandlePlayButton()
         OnPlayClicked (_track_id, _clip_id);
 }
 
-// 第 140 轮：收掉所有还按着的试听音。
+// 收掉所有还按着的试听音。
 // 触发场景：按着鼠标试听的同时最小化窗口 / Alt+Tab 切走 —— mouseUp 永远不会到，
 // 引擎里那条 noteOn 就会一直响（用户听到的"最小化后声音不停"就是这个）。
 void PianoRollComponent::ReleaseAllPreviews()
@@ -849,11 +843,11 @@ void PianoRollComponent::ReleaseAllPreviews()
             OnPreviewNoteOff (_preview_key_pitch);
         _preview_key_pitch = -1;
     }
-    EndMoveAudition();   // 第 155 轮：拖动试听（多音集合）也要一起收掉
+    EndMoveAudition();   // 拖动试听（多音集合）也要一起收掉
 }
 
 // 工具按钮右键 = 参数对话框（量化强度 / 人性化抖动幅度的直接数值输入）。
-// 第 83 轮 B6：统一力度按钮已删除，右键分支不再包含它。
+// B6：统一力度按钮已删除，右键分支不再包含它。
 void PianoRollComponent::mouseDown (const juce::MouseEvent& event)
 {
     if (! event.mods.isPopupMenu())
@@ -878,12 +872,11 @@ void PianoRollComponent::mouseDown (const juce::MouseEvent& event)
 }
 
 //==============================================================================
-// 第 19 轮：音符批量编辑（用户问题 7/8）。
-//
+// 音符批量编辑（用户问题 7/8）。
 // 统一约定：
-//   - 只作用于**选中的音符**；没选中就提示（不静默改全部，避免误操作毁掉一段编曲）；
-//   - 一次操作 = 一个撤销事务（BeginUndoTransaction），Ctrl+Z 一次全撤；
-//   - 全部走模型 API 写回，因此播放中改动也会正确地重建播放快照。
+// - 只作用于**选中的音符**；没选中就提示（不静默改全部，避免误操作毁掉一段编曲）；
+// - 一次操作 = 一个撤销事务（BeginUndoTransaction），Ctrl+Z 一次全撤；
+// - 全部走模型 API 写回，因此播放中改动也会正确地重建播放快照。
 std::vector<int> PianoRollComponent::GetSelectedNoteIds() const
 {
     return _selected_note_ids;
@@ -979,7 +972,7 @@ void PianoRollComponent::SplitNotesAtBeat (const std::vector<int>& note_ids, dou
     repaint();
 }
 
-// 第 124 轮：方向键微调（拍位 / 音高）。整批选中音符一次事务，一步撤销。
+// 方向键微调（拍位 / 音高）。整批选中音符一次事务，一步撤销。
 void PianoRollComponent::NudgeSelectedNotes (double delta_beats, int delta_pitch)
 {
     if (_selected_note_ids.empty() || (delta_beats == 0.0 && delta_pitch == 0))
@@ -1004,7 +997,7 @@ void PianoRollComponent::NudgeSelectedNotes (double delta_beats, int delta_pitch
             _model.SetNoteStartBeat (_clip_id, note_id, start);
         }
     }
-    // 第 125 轮（用户："键盘移动有点卡"）：音高平移不改片段长度，也不必重画
+    // （用户："键盘移动有点卡"）：音高平移不改片段长度，也不必重画
     // 力度 lane；只有拍位移动才需要同步片段长度。少一次模型写 + 少一次全窗重绘。
     if (delta_beats != 0.0)
         UpdateClipLengthFromNotes();
@@ -1012,13 +1005,11 @@ void PianoRollComponent::NudgeSelectedNotes (double delta_beats, int delta_pitch
 }
 
 //==============================================================================
-// 第 83 轮 B22：「切割」按钮 —— 按当前网格把跨网格线的音符切开。
-//
-// TODO(第 83 轮 B22)：**片段级**切开（把当前 MIDI 片段按网格拆成多个片段，
-// 或复用 ProjectModel::SplitAudioClip / 按网格新建片段）本轮未实现：
+// B22：「切割」按钮 —— 按当前网格把跨网格线的音符切开。
+// TODO( B22)：**片段级**切开（把当前 MIDI 片段按网格拆成多个片段，
+// 或复用 ProjectModel::SplitAudioClip / 按网格新建片段）尚未实现：
 // 需要在模型层新建片段、搬运音符、处理 pattern 循环长度与片段长度，
 // 代价较大。这里只做"切开跨网格线的音符"这一半，不假装做了片段级切开。
-//
 // 目标：有选中音符时只切选中的；没有选中时作用于当前片段的全部音符
 //（更贴近"把当前片段从网格线切开"的说法）。
 //==============================================================================
@@ -1062,7 +1053,7 @@ void PianoRollComponent::ApplyCutAtGrid()
         const double start = (double) note.getProperty (kPropNoteStartBeat);
         const double length = (double) note.getProperty (kPropNoteLengthBeats);
 
-        // 第 83 轮 B22：复用纯函数得到"每个网格边界切开"后的各段。
+        // B22：复用纯函数得到"每个网格边界切开"后的各段。
         const auto parts = NoteEdit::SplitNoteAtGrid (start, length, unit);
         if (parts.size() <= 1)
         {
@@ -1100,7 +1091,7 @@ void PianoRollComponent::ApplyCutAtGrid()
 }
 
 //==============================================================================
-// 第 83 轮 B6：ApplyUniformVelocity（统一音量）已删除 —— 按钮、工具条注册、
+// B6：ApplyUniformVelocity（统一音量）已删除 —— 按钮、工具条注册、
 // 右键参数项与成员一并移除。现在"框选多个音符后拖底部 lane 改其中一个"
 // 即把同一值同步到所有选中音符（见 ApplyLaneValueAlongPath 的广播分支），
 // 比单独一个"统一"按钮更直接，也不再需要常驻的目标力度值。
@@ -1108,7 +1099,7 @@ void PianoRollComponent::ApplyCutAtGrid()
 
 void PianoRollComponent::ApplyHumanize()
 {
-    // 第 83 轮 B6（grep 全部分支）：本函数对选中音符逐个写入**各自不同**的
+    // B6（grep 全部分支）：本函数对选中音符逐个写入**各自不同**的
     // 伪随机力度，是批量人性化，不属于"改一个音符同步其它"，故不套用 B6 广播。
     auto ids = GetSelectedNoteIds();
     if (ids.empty())
@@ -1118,14 +1109,13 @@ void PianoRollComponent::ApplyHumanize()
     }
 
     //==========================================================================
-    // 【第 20 轮·用户问题 2】人性化：可控 + **不制造重叠**。
-    //
+    // 【·用户问题 2】人性化：可控 + **不制造重叠**。
     // 旧实现直接按 note id 抖动起点，完全不管同一个音高上的邻居，于是把
     // 首尾相接的同音高音符搓成重叠——合成器对同一音高只认一个音，
     // 用户听到的就是"丢了音"。
     // 现在为每个音符算出**同音高邻居的边界**：
-    //   下界 = 前一个同音高音符的结束拍（本音符起点不得早于它）
-    //   上界 = 后一个同音高音符的开始拍 - 本音符长度（本音符不得压到它）
+    // 下界 = 前一个同音高音符的结束拍（本音符起点不得早于它）
+    // 上界 = 后一个同音高音符的开始拍 - 本音符长度（本音符不得压到它）
     // 抖动被夹在这个区间里；区间为空就只抖力度、起点不动。
     //==========================================================================
     const auto notes = _model.GetNotesTree (_clip_id);
@@ -1166,7 +1156,7 @@ void PianoRollComponent::ApplyHumanize()
     };
 
     //==========================================================================
-    // 第 84 轮（用户 9）：和弦分组 —— 同一开始拍上的音符按音高排序，
+    // （用户 9）：和弦分组 —— 同一开始拍上的音符按音高排序，
     // 第 i 个音就是扫弦序列里的第 i 个（direction 决定从低到高还是从高到低）。
     //==========================================================================
     std::map<long long, std::vector<std::pair<int, int>>> chords;   // 起点(µbeat) -> (pitch, note_id)
@@ -1240,16 +1230,14 @@ void PianoRollComponent::ApplyHumanize()
 }
 
 //==============================================================================
-// 第 84 轮（用户 9）：人性化改成**结构化参数对话框**。
-//
+// （用户 9）：人性化改成**结构化参数对话框**。
 // 用户要求："人性化单独可以修改声音、位置偏移的变化幅度。不能纯随机，如和弦，
 // 人性化一般从高到低或从低到高音头顺序，以及音量也要有相应模仿人的适应。"
-//
 // 所以这里给出 4 个独立参数：
-//   · 位置偏移（拍）—— 时间抖动的**幅度**
-//   · 力度偏移     —— 音量的**幅度**
-//   · 扫弦间隔（拍）+ 方向（随机 / 低→高 / 高→低）—— 和弦按音高顺序依次延迟
-//   · 强度（总缩放）
+// · 位置偏移（拍）—— 时间抖动的**幅度**
+// · 力度偏移     —— 音量的**幅度**
+// · 扫弦间隔（拍）+ 方向（随机 / 低→高 / 高→低）—— 和弦按音高顺序依次延迟
+// · 强度（总缩放）
 // 另外两个开关（按拍位加重、高音略轻）默认打开，实现"像人"的那部分结构。
 //==============================================================================
 void PianoRollComponent::ShowHumanizeStrengthDialog()
@@ -1301,7 +1289,7 @@ void PianoRollComponent::ShowHumanizeStrengthDialog()
 
 // 参数对话框（强度 / 是否量化长度 / 抖动幅度 / 人性化程度）。
 // 数值直接输入（用户要求：保留这种直接输入参数的模式）——
-// 第 83 轮 B6：删掉"统一力度值"输入项（统一音量功能已移除）。
+// B6：删掉"统一力度值"输入项（统一音量功能已移除）。
 void PianoRollComponent::ShowNoteToolsDialog()
 {
     auto* dialog = new juce::AlertWindow (
@@ -1318,7 +1306,7 @@ void PianoRollComponent::ShowNoteToolsDialog()
                            u8"人性化：位置偏移幅度（拍，±一半）");
     dialog->addTextEditor ("timing_vel", juce::String (_humanize_params.velocity_amount, 2),
                            u8"人性化：力度偏移幅度（±一半）");
-    // 第 20 轮（用户问题 2）：人性化程度 + 不重叠保护。
+    // （用户问题 2）：人性化程度 + 不重叠保护。
     dialog->addTextEditor ("human_strength", juce::String (_humanize_strength, 2),
                            u8"人性化程度 0..1（总强度）");
     dialog->addTextEditor ("human_overlap", _humanize_avoid_overlap ? "1" : "0",
@@ -1358,22 +1346,21 @@ void PianoRollComponent::ShowNoteToolsDialog()
 
 void PianoRollComponent::UpdateContentSizes()
 {
-    // 第 15 轮：力度/声像条改为固定页脚，不再计入滚动内容高度
+    // 力度/声像条改为固定页脚，不再计入滚动内容高度
     // （旧实现把 +kLaneHeight 加在内容高度里，条区被推到视口下方）。
     const int content_height = (kTopPitch - kBottomPitch + 1) * _key_height;
     _keyboard.setSize (kKeyWidth, content_height);
 
-    // 第 103 轮 d：内容宽度跟随**片段真实长度**（旧实现写死 128 拍 = 长片段右侧空白）。
+    // d：内容宽度跟随**片段真实长度**（旧实现写死 128 拍 = 长片段右侧空白）。
     double clip_beats = kMaxClipBeats;
     if (const auto clip = GetClip(); clip.isValid())
         clip_beats = (double) clip.getProperty (kPropClipLengthBeats, 8.0);
 
     //==========================================================================
-    // 第 116 轮（用户："钢琴窗要能多往右延伸，不要因为右边没有音符就不让我往右动"）。
-    //
+    // （用户："钢琴窗要能多往右延伸，不要因为右边没有音符就不让我往右动"）。
     // 旧实现 = 片段长度 + 4 拍：片段只有 4 拍时，滚到第 8 拍就到头了，
     // 想在后面先留空再写音符根本做不到。现在右侧余量取
-    //   max(32 拍, 当前一屏拍数 × 1.5)
+    // max(32 拍, 当前一屏拍数 × 1.5)
     // —— 至少多出大半屏到几屏的可滚动空白；片段/音符再长也不会缩水。
     // 同时把"最后一个音符的末尾"也算进基准长度（音符被拖到片段外时不至于卡住）。
     //==========================================================================
@@ -1401,13 +1388,13 @@ void PianoRollComponent::UpdateContentSizes()
 
 double PianoRollComponent::GetLocalGridUnitBeats() const noexcept
 {
-    // 第 15 轮：改用模型的统一实现（音值语义 + 补全三连音/1/64 档位）。
+    // 改用模型的统一实现（音值语义 + 补全三连音/1/64 档位）。
     // 旧实现在此重写了一份 switch 且缺 kGrid1_64 分支，导致选 "1/64" 时
     // 落入 default 按十六分音符吸附（用户问题 1 的第二个症状）。
     return ProjectModel::GetGridUnitBeatsFor (_grid_division);
 }
 
-// 第 83 轮 B7：用户改动后把当前可配置状态写回 piano-roll.json。
+// B7：用户改动后把当前可配置状态写回 piano-roll.json。
 // 只在"状态真正改变"的入口调用（网格选择 / 缩放 / lane 模式），
 // 不在 paint / 高频手势里写，避免频繁磁盘 IO。
 void PianoRollComponent::SaveSettings() const
@@ -1417,7 +1404,7 @@ void PianoRollComponent::SaveSettings() const
     data.pixels_per_beat = _pixels_per_beat;
     data.key_height = _key_height;
     data.lane_mode = (int) _lane_mode;
-    // 第 84 轮 ④：音阶（根音 + 类型）也写回，下次打开保持。
+    // ④：音阶（根音 + 类型）也写回，下次打开保持。
     data.scale_root = _scale_root;
     data.scale_type = _scale_type_index;
     PianoRollSettings::Save (data);
@@ -1425,25 +1412,25 @@ void PianoRollComponent::SaveSettings() const
 
 void PianoRollComponent::SetLocalGridDivision (GridDivision division)
 {
-    // 第 84 轮 ③：网格是**本窗口独有**的状态——只改自己和自己的设置文件，
+    // ③：网格是**本窗口独有**的状态——只改自己和自己的设置文件，
     // 绝不写 ProjectModel（主界面 / 自动化窗口各记各的）。
     _grid_division = division;
     _grid_combo.setSelectedId ((int) _grid_division + 1, juce::dontSendNotification);
     _note_grid.repaint();
-    _lane.repaint();   // 第 84 轮 ③：lane 的横向网格线也按本窗口网格画，跟着重画
+    _lane.repaint();   //  ③：lane 的横向网格线也按本窗口网格画，跟着重画
     _seek_bar.repaint();
-    SaveSettings();   // 第 83 轮 B7：下次打开网格一致
+    SaveSettings();   //  B7：下次打开网格一致
 }
 
 //==============================================================================
-// 调式（第 4 轮）：根音 + 调式分开选择。
+// 调式：根音 + 调式分开选择。
 void PianoRollComponent::SetScaleRoot (int root)
 {
     _scale_root = juce::jlimit (0, 11, root);
     _scale_root_combo.setSelectedId (_scale_root + 1, juce::dontSendNotification);
     _note_grid.repaint();
     _keyboard.repaint();
-    SaveSettings();   // 第 84 轮 ④：根音持久化
+    SaveSettings();   //  ④：根音持久化
 }
 
 void PianoRollComponent::SetScaleType (int scale_index)
@@ -1452,7 +1439,7 @@ void PianoRollComponent::SetScaleType (int scale_index)
     _scale_type_combo.setSelectedId (_scale_type_index + 1, juce::dontSendNotification);
     _note_grid.repaint();
     _keyboard.repaint();
-    SaveSettings();   // 第 84 轮 ④：音阶类型持久化
+    SaveSettings();   //  ④：音阶类型持久化
 }
 
 bool PianoRollComponent::IsPitchInScale (int pitch) const noexcept
@@ -1506,7 +1493,7 @@ bool PianoRollComponent::IsPitchInScale (int pitch) const noexcept
 //==============================================================================
 juce::ValueTree PianoRollComponent::GetClip() const noexcept
 {
-    // 第 8 轮修复：不再要求 Notes 子树存在（pattern 内新建片段若缺 Notes 会
+    // 修复：不再要求 Notes 子树存在（pattern 内新建片段若缺 Notes 会
     // 导致整个钢琴窗无法显示网格/放置音符）；调用方只对 MIDI 片段打开钢琴窗。
     const auto clip = _model.GetClip (_clip_id);
     if (! clip.isValid())
@@ -1555,9 +1542,8 @@ bool PianoRollComponent::IsBlackKey (int pitch) noexcept
 }
 
 //==============================================================================
-// 第 155 轮（用户："移动音符也要有试听，多个宽选时试听框选中最靠前的那个（些）
+// （用户："移动音符也要有试听，多个宽选时试听框选中最靠前的那个（些）
 // 音符。"）：拖动试听。
-//
 // 为什么不复用 `_edit_state.preview_pitch`：那个字段是"单个音高"，被
 // 建音符/改音高两条手势占着，且释放点分散在多处。和弦要同时发多个音，
 // 用一条独立的"发声集合"最干净：Begin 填起始音高 → Update 只在位移变化时
@@ -1637,14 +1623,13 @@ void PianoRollComponent::EndMoveAudition()
 }
 
 //==============================================================================
-// 第 14 轮：底部力度/声像条形编辑区（第 15 轮改为固定页脚 LaneComponent）。
+// 底部力度/声像条形编辑区（改为固定页脚 LaneComponent）。
 //==============================================================================
-// 第 92 轮：显式设置底部 lane 模式（0=力度 1=声像 2=表情）。
+// 显式设置底部 lane 模式（0=力度 1=声像 2=表情）。
 // 由 lane 左上角的三段选择器调用 —— 让"我现在改的是哪个属性"一眼可见。
 //==============================================================================
 //==============================================================================
-// 第 131 轮：与当前 MIDI 片段相交的自动化片段。
-//
+// 与当前 MIDI 片段相交的自动化片段。
 // 坐标系统一：不区分"主树"还是"pattern 内"，直接拿当前片段所在的 **Tracks 容器**
 //（clip -> Clips -> Track -> Tracks），遍历同一容器里所有轨道的片段。这样
 // 主树的 startBeat 是全曲拍、pattern 内是 pattern 局部拍，两种情形自动适配，
@@ -1746,7 +1731,7 @@ void PianoRollComponent::RefreshAutomationLaneCandidates()
 
     // 去掉已被删除/重复的勾选项；未手动改过勾选时默认全选
     //（"选择所有与当前片段有交集的自动化片段"）。
-    // 第 132 轮：这段原来每次刷新都无条件再推一遍全部候选 —— paint 里
+    // 这段原来每次刷新都无条件再推一遍全部候选 —— paint 里
     // 每帧都调 Refresh，导致 _auto_lane_visible 指数级重复。改成按 id 去重。
     std::vector<int> still_visible;
     for (const int id : _auto_lane_visible)
@@ -1796,7 +1781,7 @@ void PianoRollComponent::ShowAutomationLaneMenu()
                         });
 }
 
-// 第 133 轮：菜单只有一层列表，点一项 = 把它设为正在编辑的目标（并保证可见）。
+// 菜单只有一层列表，点一项 = 把它设为正在编辑的目标（并保证可见）。
 // 旧版把「编辑目标」和「显示开关」放成两个几乎同名的列表，用户点了下面那个
 // 只是把曲线隐藏掉，于是"选了片段却画不动"。
 void PianoRollComponent::ApplyAutomationMenuResult (int result)
@@ -1938,9 +1923,9 @@ void PianoRollComponent::UpdateLaneModeButtonText()
                                : "CC " + juce::String (_lane.CurrentCcNumber()));
 }
 
-// 第 27 轮（"音符没法左右移动了"的教训）：把「切开工具」开着这件事**做得看得见** ——
+// （"音符没法左右移动了"的教训）：把「切开工具」开着这件事**做得看得见** ——
 // 打开时文字与勾选都变警示色，一眼能看出当前不在正常编辑模式。
-// 第 144 轮：颜色改走主题，并且换主题时重算（原来是一次性取色）。
+// 颜色改走主题，并且换主题时重算（原来是一次性取色）。
 void PianoRollComponent::RefreshSplitToolColours()
 {
     const auto& t = august::ui::Theme::Current();
@@ -1955,7 +1940,7 @@ void PianoRollComponent::SetLaneMode (int mode)
     if (next == _lane_mode)
         return;
 
-    // 第 126 轮：切到曲线模式时，顺手把"当前 CC 的曲线"补齐成可编辑状态
+    // 切到曲线模式时，顺手把"当前 CC 的曲线"补齐成可编辑状态
     //（空曲线 = 一条水平线都没有，用户双击就能加关键点，不需要先"创建曲线"）。
     _lane_mode = next;
     _lane.ClearCurveSelection();
@@ -1970,7 +1955,7 @@ void PianoRollComponent::SetLaneMode (int mode)
 
 void PianoRollComponent::ToggleLaneMode()
 {
-    // 第 131 轮：右键循环 力度 -> CC10 -> CC11 -> 自定义 CC -> 自动化片段 -> 力度。
+    // 右键循环 力度 -> CC10 -> CC11 -> 自定义 CC -> 自动化片段 -> 力度。
     _lane_mode = _lane_mode == LaneMode::kVelocity     ? LaneMode::kPan
                : _lane_mode == LaneMode::kPan          ? LaneMode::kExpression
                : _lane_mode == LaneMode::kExpression   ? LaneMode::kCc
@@ -1978,18 +1963,18 @@ void PianoRollComponent::ToggleLaneMode()
                                                        : LaneMode::kVelocity;
     _lane.ClearCurveSelection();
     _lane.ClearAutomationSelection();
-    // 第 132 轮：循环切到 A 与点 A 段走同一个入口（解析活动片段 / 主界面选中优先），
+    // 循环切到 A 与点 A 段走同一个入口（解析活动片段 / 主界面选中优先），
     // 不再只是把 mode 改掉。原来这里还把 Refresh 调了两遍。
     if (_lane_mode == LaneMode::kAutomation)
         EnterAutomationLane();
     UpdateLaneModeButtonText();
     _lane.repaint();
     _note_grid.repaint();
-    SaveSettings();   // 第 83 轮 B7：当前工具（lane 模式）持久化
+    SaveSettings();   //  B7：当前工具（lane 模式）持久化
 }
 
 //==============================================================================
-// 第 15 轮（用户问题 3）：力度/声像条以"拍位"为单位操作。
+// （用户问题 3）：力度/声像条以"拍位"为单位操作。
 // 一个 x 位置 = 一个拍位，作用于所有从该拍位起始的音符；手柄是与音符长度无关的
 // 竖直细线（原来画成跟音符等宽的矩形条，用户反馈"条的宽度与音符长度无关"）。
 
@@ -2016,24 +2001,21 @@ float PianoRollComponent::GetLaneValueAtY (float lane_y) const noexcept
     return juce::jlimit (0.0f, 1.0f, 1.0f - (lane_y - margin) / usable);
 }
 
-// 第 18 轮（用户问题："有时候在音符设置区滑动太快设置不了途径音符的参数"）。
-//
+// （用户问题："有时候在音符设置区滑动太快设置不了途径音符的参数"）。
 // 【为什么必须补中间的音符】鼠标移动是**离散事件**：快速横拖时，两次 mouseDrag
 // 之间可能跨过好几个音符（尤其网格细、缩放小的时候）。旧实现只在"事件落点那一个
 // 拍位"写值，于是路径中间被扫过的音符一个都没改——用户看到的就是"漏设"。
-//
 // 【现在的做法】以**音符**为单位扫掠（不是以网格为单位）：
-//   1. 取"上一次已处理的落点 → 本次落点"这段路径，把**起点落在该拍区间内的
-//      每一个音符**都算作被扫过。之所以不按网格步进取样：音符允许落在任意拍位
-//      （按住 Shift 放置 = 不吸附）、而且用户随时会切换网格细分，
-//      按网格步进取样必然漏掉不在网格线上的音符——而这正是"有时候"的来源。
-//   2. 每个被扫过的音符取"光标经过它的拍位时的高度"：在两端之间做**线性插值**。
-//      两点之间的真实鼠标轨迹无法得知，直线是最合理的假设（也是绘图工具的惯例）；
-//      若改成"整段都用起点值"，被扫过的音符会被改成一个跟光标路径无关的旧值。
-//   3. 写入是**绝对值**（"设为该值"而不是"加一点"），因此同一次手势中重复覆盖
-//      同一个音符不会累加、不需要"已处理集合"去重；撤销仍由手势开始时那一次
-//      BeginUndoTransaction 统一管理，选区/起点/长度一律不动。
-//
+// 1. 取"上一次已处理的落点 → 本次落点"这段路径，把**起点落在该拍区间内的
+// 每一个音符**都算作被扫过。之所以不按网格步进取样：音符允许落在任意拍位
+// （按住 Shift 放置 = 不吸附）、而且用户随时会切换网格细分，
+// 按网格步进取样必然漏掉不在网格线上的音符——而这正是"有时候"的来源。
+// 2. 每个被扫过的音符取"光标经过它的拍位时的高度"：在两端之间做**线性插值**。
+// 两点之间的真实鼠标轨迹无法得知，直线是最合理的假设（也是绘图工具的惯例）；
+// 若改成"整段都用起点值"，被扫过的音符会被改成一个跟光标路径无关的旧值。
+// 3. 写入是**绝对值**（"设为该值"而不是"加一点"），因此同一次手势中重复覆盖
+// 同一个音符不会累加、不需要"已处理集合"去重；撤销仍由手势开始时那一次
+// BeginUndoTransaction 统一管理，选区/起点/长度一律不动。
 // 注意：容差只影响"哪些音符算被扫过"（手柄只有几像素宽，没有容差就点不中），
 // 不影响写入的值（值永远来自路径插值）。
 void PianoRollComponent::ApplyLaneValueAlongPath (double from_beat, float from_value,
@@ -2045,17 +2027,17 @@ void PianoRollComponent::ApplyLaneValueAlongPath (double from_beat, float from_v
     if (! notes.isValid())
         return;
 
-    // 第 83 轮 B6：把"给一个音符写当前 lane 值"收成一处，广播分支与
+    // B6：把"给一个音符写当前 lane 值"收成一处，广播分支与
     // 逐音符分支共用（力度 / 声像 / 表情三种 lane 的换算集中在这里）。
     const auto write_value = [this] (int note_id, float value)
     {
-        // 第 124 轮（用户："编辑很卡"）：鼠标每个像素都会调到这里，值没变就别写。
+        // （用户："编辑很卡"）：鼠标每个像素都会调到这里，值没变就别写。
         // 每写一次模型都会触发 AudioEngine 重建整张播放快照，这是卡顿主因。
         const auto note = _model.GetNote (note_id);
         if (! note.isValid())
             return;
         if (_lane_mode == LaneMode::kCc)
-            return;   // 第 126 轮：曲线模式不写逐音符属性
+            return;   // 曲线模式不写逐音符属性
         if (_lane_mode == LaneMode::kVelocity)
         {
             const double next = (double) value;
@@ -2080,9 +2062,9 @@ void PianoRollComponent::ApplyLaneValueAlongPath (double from_beat, float from_v
     };
 
     //==========================================================================
-    // 第 83 轮 B6 + 第 103 轮（用户"参数按照音符而不是按照位置记"）：
+    // B6 + （用户"参数按照音符而不是按照位置记"）：
     // 只要**有选中**（≥1 个），lane 的值就写到**所有选中音符**——
-    // 与点击/拖动发生在哪个拍位无关。第 102 轮的探针证明旧条件（size>1）
+    // 与点击/拖动发生在哪个拍位无关。的探针证明旧条件（size>1）
     // 会漏掉"单选"场景：单选时走按位置匹配的扫掠分支，点的位置不在选中
     // 音符起点上就"什么都改不了"。现在统一：有选中 = 按音符广播；
     // 无选中 = 保持旧行为（按位置扫过谁改谁）。
@@ -2106,13 +2088,13 @@ void PianoRollComponent::ApplyLaneValueAlongPath (double from_beat, float from_v
         }
         if (changed > 0)
         {
-            // 第 84 轮 ①/②：lane 的手柄 + 音符本身都立刻反映新值
+            // ①/②：lane 的手柄 + 音符本身都立刻反映新值
             //（广播可能反复写同一个值，模型没有属性变更 → 不会走
-            //  valueTreePropertyChanged，所以这里显式重画网格）。
+            // valueTreePropertyChanged，所以这里显式重画网格）。
             _lane.repaint();
             _note_grid.repaint();
         }
-        // 第 83 轮 B6 / 硬约束：音符本身由 valueTreePropertyChanged 对
+        // B6 / 硬约束：音符本身由 valueTreePropertyChanged 对
         // velocity/pan/expression 做局部重画，这里不再整窗全量重绘网格。
         return;
     }
@@ -2122,14 +2104,13 @@ void PianoRollComponent::ApplyLaneValueAlongPath (double from_beat, float from_v
     const double span = to_beat - from_beat;
 
     //==========================================================================
-    // 【第 20 轮·用户问题 3】有选中音符时**只改选中的那些**。
-    //
+    // 【·用户问题 3】有选中音符时**只改选中的那些**。
     // 用户场景：同一时刻有三个音符 A/B/C，只选中了 A 和 B —— 那么这次调整
     // 只应该改 A 和 B，C 必须原样不动。旧实现按"拍位"操作，把该时刻的
     // 三个音符一起改了。现在：
-    //   · selection_only = true（有选中）：只处理在 _selected_note_ids 里的音符；
-    //   · selection_only = false（无选中）：保持旧行为（该拍位全部音符），
-    //     这样"什么都不选直接刷力度"仍然可用。
+    // · selection_only = true（有选中）：只处理在 _selected_note_ids 里的音符；
+    // · selection_only = false（无选中）：保持旧行为（该拍位全部音符），
+    // 这样"什么都不选直接刷力度"仍然可用。
     //==========================================================================
     const auto is_selected = [this] (int note_id)
     {
@@ -2146,7 +2127,7 @@ void PianoRollComponent::ApplyLaneValueAlongPath (double from_beat, float from_v
             continue;
 
         //==========================================================================
-        // 第 103 轮 d（用户："只选中一个和弦的部分音…同一个时间开始的音符只选中
+        // d（用户："只选中一个和弦的部分音…同一个时间开始的音符只选中
         // 一个会导致无法改变音量"）：
         // 旧实现在**有选中**时也要求"音符起点落在鼠标划过的拍位区间内"——
         // 于是选中一个音后，只要在 lane 上离开它起点几像素拖动，就一个音符都
@@ -2174,7 +2155,7 @@ void PianoRollComponent::ApplyLaneValueAlongPath (double from_beat, float from_v
         const float value = (float) ((double) from_value
                                      + ((double) to_value - (double) from_value) * t);
 
-        // 第 83 轮 B6：写值统一走 write_value（三种 lane 换算在该 lambda 里）。
+        // B6：写值统一走 write_value（三种 lane 换算在该 lambda 里）。
         write_value (note_id, value);
         ++changed;
     }
@@ -2183,7 +2164,7 @@ void PianoRollComponent::ApplyLaneValueAlongPath (double from_beat, float from_v
     {
         _lane.repaint();
         _note_grid.repaint();
-        // 第 102 轮（用户"选中了却把整和弦都改了"）：无选中时 lane 扫过会改
+        // （用户"选中了却把整和弦都改了"）：无选中时 lane 扫过会改
         // 一批音符 —— 这是既有语义，但用户若以为自己在"选中态"操作就会吓一跳。
         // 无选中且一次改到多于一个音符时，状态栏明说，消除"莫名其妙全改了"。
         if (! selection_only && changed > 1)
@@ -2193,30 +2174,28 @@ void PianoRollComponent::ApplyLaneValueAlongPath (double from_beat, float from_v
     }
 }
 
-// 第 20 轮（用户问题 4）：移动音符时同步它的"音量/声像条"。
+// （用户问题 4）：移动音符时同步它的"音量/声像条"。
 // 值来自拖拽手势开始时记录的条区高度（drag_lane_value），
 // 因此"拖着音符上下走"就等于"同时把它的条拖到那个高度"。
-//
-// 第 83 轮 B6（grep 全部分支后的取舍）：这里虽然也在改"一个音符的力度/
-// 声像/表情"，但它在**拖音符移动**这个高频手势里被逐事件调用。按本轮硬约束
+// B6（grep 全部分支后的取舍）：这里虽然也在改"一个音符的力度/
+// 声像/表情"，但它在**拖音符移动**这个高频手势里被逐事件调用。按硬约束
 // "高频手势里不要做全量模型写"，此处保持单音符写入、不做 B6 的多选广播；
 // 广播只在底部 lane 拖动（低频手势，ApplyLaneValueAlongPath）里进行。
-//
-// 第 84 轮 ②（"声像/表情改了没立刻生效"）：三条写入路径逐项核对过 ——
-//   · 属性名：`pan` / `expression` 与 ProjectModelInternal.h 的
-//     kPropNotePan / kPropNoteExpression 完全一致（写错名字会静默生成新属性，
-//     引擎读不到 → 看起来"改了没反应"）；
-//   · 引擎：模型属性一变，AudioEngine::valueTreePropertyChanged（Note 分支）
-//     就 RebuildPlaybackSnapshot()→PushNoteExpressionToGraph()（每个音符的
-//     velocity/pan 进 TrackOutProcessor）+ 播放时 NoteOn 前补发 CC10 / 表情 CC。
-//     这条链与力度**完全同一条**，钢琴窗侧无需（也没有入口）再调
-//     RefreshAllTrackOutParams；
-//   · 显示：写完后立刻重画 lane 与音符，不等下一次别的操作。
+// ②（"声像/表情改了没立刻生效"）：三条写入路径逐项核对过 ——
+// · 属性名：`pan` / `expression` 与 ProjectModelInternal.h 的
+// kPropNotePan / kPropNoteExpression 完全一致（写错名字会静默生成新属性，
+// 引擎读不到 → 看起来"改了没反应"）；
+// · 引擎：模型属性一变，AudioEngine::valueTreePropertyChanged（Note 分支）
+// 就 RebuildPlaybackSnapshot()→PushNoteExpressionToGraph()（每个音符的
+// velocity/pan 进 TrackOutProcessor）+ 播放时 NoteOn 前补发 CC10 / 表情 CC。
+// 这条链与力度**完全同一条**，钢琴窗侧无需（也没有入口）再调
+// RefreshAllTrackOutParams；
+// · 显示：写完后立刻重画 lane 与音符，不等下一次别的操作。
 void PianoRollComponent::SyncLaneValueForNote (int note_id, double lane_value)
 {
     if (! _model.GetNote (note_id).isValid())
         return;
-    // 第 126 轮：CC 曲线模式下，拖音符不该顺手改逐音符的 pan/expression。
+    // CC 曲线模式下，拖音符不该顺手改逐音符的 pan/expression。
     if (_lane_mode == LaneMode::kCc || _lane_mode == LaneMode::kAutomation)
         return;
     const double clamped = juce::jlimit (0.0, 1.0, lane_value);
@@ -2225,12 +2204,11 @@ void PianoRollComponent::SyncLaneValueForNote (int note_id, double lane_value)
     else if (_lane_mode == LaneMode::kPan)
         _model.SetNotePan (_clip_id, note_id, clamped * 2.0 - 1.0);
     else
-        _model.SetNoteExpression (_clip_id, note_id, clamped);   // 第 54 轮：表情 lane
+        _model.SetNoteExpression (_clip_id, note_id, clamped);   // 表情 lane
 
-    // 第 84 轮 ②：值的显示立刻跟上（lane 很矮，整体重画代价可忽略；
+    // ②：值的显示立刻跟上（lane 很矮，整体重画代价可忽略；
     // 音符那一小块由 valueTreePropertyChanged 的 vel/pan/expr 分支重画）。
-    //
-    // 第 92 轮（用户："改音符属性不同步，得切到另一个属性再改才生效"）：
+    // （用户："改音符属性不同步，得切到另一个属性再改才生效"）：
     // 局部 repaint 依赖 valueTreePropertyChanged 那一条链，任何一环早退/漏判
     // 都会表现为"改了没反应"。lane 拖动只有 15~60Hz、音符数百个，整块重画
     // 完全可接受 —— 这里直接整块重画，保证"改完立刻看见/听见"。
@@ -2239,14 +2217,13 @@ void PianoRollComponent::SyncLaneValueForNote (int note_id, double lane_value)
 }
 
 //==============================================================================
-// 第 15 轮：固定页脚中的力度/声像条（独立组件，不再随网格滚动）。
+// 固定页脚中的力度/声像条（独立组件，不再随网格滚动）。
 // 手柄 = 竖直细线（与音符长度无关）；一个拍位一条线，作用于该拍位起始的全部音符。
 //==============================================================================
-// 第 131 轮：叠加绘制与当前片段相交的自动化片段曲线。
-//
+// 叠加绘制与当前片段相交的自动化片段曲线。
 // 每个片段的关键点 beat 是**片段内相对拍**；要画到钢琴窗横轴（当前 MIDI 片段
 // 内相对拍）上，先换算成容器绝对拍再减去当前片段起点：
-//     lane_beat = auto.start_beat + point.beat - ClipStartInContainer()
+// lane_beat = auto.start_beat + point.beat - ClipStartInContainer()
 // 反过来编辑时 LaneBeatToAutomationBeat() 做逆变换。
 // 曲线只画片段时间范围内与当前片段可见范围相交的那一段，避免画到窗外。
 //==============================================================================
@@ -2277,7 +2254,7 @@ void PianoRollComponent::LaneComponent::DrawAutomationLanes (
         for (const auto& p : points)
             lane_pts.push_back ({ c.start_beat + p.first - clip_start, p.second });
 
-        // 第 158 轮：带张力的关键点（片段内相对拍，求值用；换成 lane 拍会错位）。
+        // 带张力的关键点（片段内相对拍，求值用；换成 lane 拍会错位）。
         std::vector<august::AutomationKey> auto_keys;
         std::vector<int> auto_key_ids;
         for (const auto& info : owner._model.GetAutomationKeyInfos (c.clip_id))
@@ -2377,7 +2354,7 @@ void PianoRollComponent::LaneComponent::DrawAutomationLanes (
             }
         }
 
-        // ---- 第 158 轮：段内渐变控制点（菱形），与自动化编辑器同一套几何 ----
+        // ---- 段内渐变控制点（菱形），与自动化编辑器同一套几何 ----
         if (mode != 0)
         {
             for (size_t i = 0; i + 1 < auto_keys.size(); ++i)
@@ -2414,7 +2391,7 @@ void PianoRollComponent::LaneComponent::DrawAutomationLanes (
         {
             g.setColour (colour.withAlpha (active ? 1.0f : 0.55f));
             g.fillRect (4.0f, ly + 3.0f, 7.0f, 7.0f);
-            // 第 144 轮：标签列底色已改为主题 canvas_bg，文字按底色明度取色
+            // 标签列底色已改为主题 canvas_bg，文字按底色明度取色
             //（以前硬编码白字是因为底色写死深色，浅色主题下这里会整片看不清）。
             const auto& th = august::ui::Theme::Current();
             g.setColour (active ? august::ui::Theme::ReadableTextOn (th.canvas_bg) : th.dim_text);
@@ -2558,7 +2535,7 @@ bool PianoRollComponent::LaneComponent::AutomationMouseDown (const juce::MouseEv
     int active = ResolveActiveAutoClip (_auto_active_clip);
     if (active == 0 && ! owner._auto_lane_candidates.empty())
     {
-        // 第 133 轮：全部隐藏 / 从未选过时兜底显示第一条候选，
+        // 全部隐藏 / 从未选过时兜底显示第一条候选，
         // 不再"吞掉事件却什么也不做"。
         active = owner._auto_lane_candidates.front().clip_id;
         if (std::find (owner._auto_lane_visible.begin(), owner._auto_lane_visible.end(), active)
@@ -2578,7 +2555,7 @@ bool PianoRollComponent::LaneComponent::AutomationMouseDown (const juce::MouseEv
     const double snapped = juce::jmax (0.0, std::round (beat / unit) * unit);
     const double value = (double) CurveValueAtY (event.position.y);
     const double raw_auto_beat = owner.LaneBeatToAutomationBeat (*c, snapped);
-    // 第 133 轮：片段起点晚于 MIDI 片段时，左侧点击换算出的片段内拍为负，
+    // 片段起点晚于 MIDI 片段时，左侧点击换算出的片段内拍为负，
     // AddAutomationPoint 只夹到 0 → 连续点击全堆在第 0 拍、点也不在鼠标位置，
     // 用户看到的就是"绘制完全没有反应"。现在显式夹到 [0, length] 并定位视图。
     const bool outside = raw_auto_beat < -1.0e-6
@@ -2623,7 +2600,7 @@ bool PianoRollComponent::LaneComponent::AutomationMouseDown (const juce::MouseEv
         hit_auto_beat = -1.0;
     }
 
-    // 第 158 轮：段中点渐变控制点（菱形）。优先级低于关键点、高于"新建点"；
+    // 段中点渐变控制点（菱形）。优先级低于关键点、高于"新建点"；
     // Ctrl 仍走框选/多选，不抢。
     if (hit_clip == 0 && ! outside && ! ctrl)
     {
@@ -2724,7 +2701,7 @@ bool PianoRollComponent::LaneComponent::AutomationMouseDrag (const juce::MouseEv
         : juce::jmax (0.0, std::round (beat / unit) * unit);
     const double value = (double) CurveValueAtY (event.position.y);
 
-    // 第 158 轮：拖段中点手柄 → 只改这一段张力（不做拍吸附、不增删关键点）。
+    // 拖段中点手柄 → 只改这一段张力（不做拍吸附、不增删关键点）。
     if (_auto_drag_mode == CurveDrag::kTension)
     {
         const double tension = august::ui::AutomationTensionFromDrag (
@@ -2799,7 +2776,7 @@ void PianoRollComponent::LaneComponent::paint (juce::Graphics& g)
     const float margin = 8.0f;
     const float usable = juce::jmax (1.0f, (float) getHeight() - margin * 2.0f);
     const bool pan_mode = _owner._lane_mode == PianoRollComponent::LaneMode::kPan;
-    // 第 54 轮（表现力层）：表情 lane 用紫罗兰色，与力度（蓝）/声像（黄绿）区分。
+    // （表现力层）：表情 lane 用紫罗兰色，与力度（蓝）/声像（黄绿）区分。
     const bool expr_mode = _owner._lane_mode == PianoRollComponent::LaneMode::kExpression;
     const float centre_y = margin + usable * 0.5f;
 
@@ -2840,20 +2817,20 @@ void PianoRollComponent::LaneComponent::paint (juce::Graphics& g)
     }
 
     //==========================================================================
-    // 第 103 轮 f（用户："同一位置有音量/声相等不同的音符时，只会出现高的那个
+    // f（用户："同一位置有音量/声相等不同的音符时，只会出现高的那个
     // 横线。正确来讲应该有两个横线分别代表两个音符"）：
-    // 第 45 轮为了 O(N) 性能做的"同拍位只画一次"是错的 —— 和弦里同一起拍
+    // 为了 O(N) 性能做的"同拍位只画一次"是错的 —— 和弦里同一起拍
     // 的几个音符值往往不同（力度/声像/表情），只画第一个就等于把其它音符
     // 藏起来了。现在去重键 = (拍位, 值档位)：
-    //   · 同拍位、不同值 -> 各画一条（顶部横条高度不同，一眼能分辨）；
-    //   · 同拍位、同值   -> 仍只画一条（两条完全重叠，重复画无意义）。
+    // · 同拍位、不同值 -> 各画一条（顶部横条高度不同，一眼能分辨）；
+    // · 同拍位、同值   -> 仍只画一条（两条完全重叠，重复画无意义）。
     // 值按 1/1000 量化；|值档位| << 50000（pan -1..1、力度/表情 0..1），
     // 所以 `beat_key * 100000 + value_key` 不会串到相邻拍位。仍是 O(N) 哈希。
     //==========================================================================
     std::unordered_set<juce::int64> drawn_keys;
     int handles_drawn = 0;
     const auto notes = _owner._model.GetNotesTree (_owner._clip_id);
-    // 第 126 轮：声像/表情改由 CC 曲线驱动，不再画"逐音符手柄"。
+    // 声像/表情改由 CC 曲线驱动，不再画"逐音符手柄"。
     if (notes.isValid() && ! IsCurveMode() && ! IsAutomationMode())
     {
         for (const auto& note : notes)
@@ -2909,11 +2886,11 @@ void PianoRollComponent::LaneComponent::paint (juce::Graphics& g)
 
     //==========================================================================
     //==========================================================================
-    // 第 127 轮（用户："曲线要像自动化一样的绘制方法"）：与自动化编辑器同一套画法 ——
-    //   2px 折线（颜色 0xFF4A90D9 同自动化）+ 关键点画成 8px 白色实心圆、描蓝边；
-    //   选中点再套一圈浅色环。缓动靠"按 1.5px 采样求值"体现，不做贝塞尔近似。
+    // （用户："曲线要像自动化一样的绘制方法"）：与自动化编辑器同一套画法 ——
+    // 2px 折线（颜色 0xFF4A90D9 同自动化）+ 关键点画成 8px 白色实心圆、描蓝边；
+    // 选中点再套一圈浅色环。缓动靠"按 1.5px 采样求值"体现，不做贝塞尔近似。
     //==========================================================================
-    // 第 131 轮：自动化片段模式独立于 CC 曲线，单独走一套绘制。
+    // 自动化片段模式独立于 CC 曲线，单独走一套绘制。
     if (IsAutomationMode())
     {
         DrawAutomationLanes (g, label_w, margin, usable);
@@ -2994,7 +2971,7 @@ void PianoRollComponent::LaneComponent::paint (juce::Graphics& g)
                                   std::memory_order_relaxed);
     }
 
-    // 左侧五段选择器（第 126 轮 / 第 131 轮）：V 力度 / P CC10 / E CC11 /
+    // 左侧五段选择器（ / ）：V 力度 / P CC10 / E CC11 /
     // C 自定义 CC / A 自动化片段。段宽与 LaneSegmentAtX() 一致。
     {
         static const char* const kNames[kNumLaneModes] = { "V", "P", "E", "C", "A" };
@@ -3017,7 +2994,7 @@ void PianoRollComponent::LaneComponent::paint (juce::Graphics& g)
         }
         g.setColour (august::ui::Theme::Current().dim_text);
         g.setFont (august::ui::UiFontOptions (8.5f));
-        // 第 129 轮（用户："这里字太小了"）：标签从 8.5px 调到 10.5px，
+        // （用户："这里字太小了"）：标签从 8.5px 调到 10.5px，
         // 并且把"CC 号"和"模式"分两行画（一行挤不下会互相压）。
         juce::String label_text;
         if (cur == 0)      label_text = juce::String (u8"力度");
@@ -3027,7 +3004,7 @@ void PianoRollComponent::LaneComponent::paint (juce::Graphics& g)
         else               label_text = _owner.ActiveAutomationLabel();
         if (cur != 0 && cur != 4)
         {
-            // 第 128 轮：把插值模式写在标签上（阶梯 / 线性），点这一行可以切。
+            // 把插值模式写在标签上（阶梯 / 线性），点这一行可以切。
             const int mode = _owner._model.GetCcCurveMode (_owner._clip_id, CurrentCcNumber());
             label_text += mode == august::kCcEaseHold ? juce::String (u8" · 阶梯")
                                                       : juce::String (u8" · 线性");
@@ -3213,7 +3190,7 @@ void PianoRollComponent::LaneComponent::ApplyAt (juce::Point<float> position)
     if (position.x < (float) PianoRollComponent::kKeyWidth)
         return;
 
-    // 第 126 轮：曲线模式不走"逐音符写值"，改由鼠标处理函数编辑关键点。
+    // 曲线模式不走"逐音符写值"，改由鼠标处理函数编辑关键点。
     if (IsCurveMode())
         return;
     const double beat = _owner.LaneXToBeat (position.x);
@@ -3224,34 +3201,33 @@ void PianoRollComponent::LaneComponent::ApplyAt (juce::Point<float> position)
     // 点在音符的力度/声像手柄上几乎打不中，这也是"有时候设置不了"的一半原因。
     const double tolerance = 4.0 / juce::jmax (1.0, _owner._pixels_per_beat);
 
-    // 第 18 轮（用户问题："有时候在音符设置区滑动太快设置不了途径音符的参数"）：
+    // （用户问题："有时候在音符设置区滑动太快设置不了途径音符的参数"）：
     // 不再只写"落点那一个拍位"，而是写**整段路径扫过的每一个音符**
     // （上一次落点 → 本次落点），值沿路径线性插值。细节见
     // PianoRollComponent::ApplyLaneValueAlongPath 上的说明。
-    //
-    // 第 20 轮（用户问题 3）：有选中音符时只改选中的那些
+    // （用户问题 3）：有选中音符时只改选中的那些
     // （"三个音符同一时刻、只选中 A 和 B"时 C 必须不动）。
     const bool selection_only = ! _owner._selected_note_ids.empty();
     if (! _has_last)
     {
         //======================================================================
-        // 第 123 轮（用户："一个位置多音符有不同参数，改一个却改了所有"）：
+        // （用户："一个位置多音符有不同参数，改一个却改了所有"）：
         // 没有选中时，若这一拍位上叠了多个音符，只锁定点中的那一个
         //（取 lane 值离点击位置最近的），整段手势只写它。
         // 只有一个音符时不锁定，保留"什么都不选也能刷力度"的旧行为。
         //======================================================================
         //==========================================================================
-        // 第 125 轮修正（用户："多个音符在同一位置，没选中却只改了一个"）：
-        // 第 123/124 轮为了避开"改一个影响整组"加了"锁定离落点最近的那个"，
+        // 修正（用户："多个音符在同一位置，没选中却只改了一个"）：
+        // 为了避开"改一个影响整组"加了"锁定离落点最近的那个"，
         // 但真正的病根是**选中态丢了**（点 lane 时被清空），不是广播语义。
         // 现在取消锁定：没选中 = 改该拍位扫过的全部；有选中 = 只改选中的
         //（选区内的全部，不再挑一个）。
         //==========================================================================
         //==========================================================================
-        // 第 126 轮（用户："vel 还是会被一起改变"）：按**手柄**决定作用范围。
-        //   · 点在某个音符的手柄方块上（±6px）→ 整段手势只改那一个音符；
-        //   · 点在空白处（没有手柄就在落点上）→ 改该拍位扫过的全部
-        //    （保持"什么都不选也能整段刷力度"的旧手感）。
+        // （用户："vel 还是会被一起改变"）：按**手柄**决定作用范围。
+        // · 点在某个音符的手柄方块上（±6px）→ 整段手势只改那一个音符；
+        // · 点在空白处（没有手柄就在落点上）→ 改该拍位扫过的全部
+        // （保持"什么都不选也能整段刷力度"的旧手感）。
         // 同一拍位叠了多个音符、手柄又完全重合时分不清是谁，仍按"整组"处理。
         //==========================================================================
         _solo_note_id = 0;
@@ -3271,7 +3247,7 @@ void PianoRollComponent::LaneComponent::ApplyAt (juce::Point<float> position)
                         continue;
                     const double v = (double) note.getProperty (kPropNoteVelocity, 0.8);
                     const float hy = margin + usable * (float) (1.0 - v);
-                    // 第 129 轮（用户："两个音符的力度还是被统一地传进去了"）：
+                    // （用户："两个音符的力度还是被统一地传进去了"）：
                     // 命中判定从"恰好一个手柄在 ±6px 内"改成"取**最近**的那个手柄"，
                     // 两个手柄挨得很近（力度接近）时也能锁定到点中的那一个。
                     const float dist = std::abs (hy - position.y);
@@ -3303,7 +3279,7 @@ void PianoRollComponent::LaneComponent::ApplyAt (juce::Point<float> position)
 
 void PianoRollComponent::LaneComponent::mouseDown (const juce::MouseEvent& event)
 {
-    // 第 132 轮：五段选择器 V / P / E / C / A。
+    // 五段选择器 V / P / E / C / A。
     // 命中与绘制共用 LaneSegmentAtX()；A 段直接切到自动化片段模式，切完就能在
     // 下方区域编辑选中的那条自动化，不再“只弹一个 CC 号菜单”。
     if (! event.mods.isPopupMenu()
@@ -3369,7 +3345,7 @@ void PianoRollComponent::LaneComponent::mouseDown (const juce::MouseEvent& event
         return;
     }
 
-    // 第 132 轮：A 模式下第二行显示“正在编辑的那条”，点它换一条。
+    // A 模式下第二行显示“正在编辑的那条”，点它换一条。
     if (! event.mods.isPopupMenu() && IsAutomationMode()
         && event.position.x < (float) PianoRollComponent::kKeyWidth
         && event.position.y >= 16.0f && event.position.y < 32.0f)
@@ -3378,7 +3354,7 @@ void PianoRollComponent::LaneComponent::mouseDown (const juce::MouseEvent& event
         return;
     }
 
-    // 第 128 轮：曲线模式下，左上角第二行是"CC 号 + 插值模式"，点它切阶梯/线性。
+    // 曲线模式下，左上角第二行是"CC 号 + 插值模式"，点它切阶梯/线性。
     if (! event.mods.isPopupMenu() && IsCurveMode() && ! IsAutomationMode()
         && event.position.x < (float) PianoRollComponent::kKeyWidth
         && event.position.y >= 16.0f && event.position.y < 32.0f)
@@ -3387,7 +3363,7 @@ void PianoRollComponent::LaneComponent::mouseDown (const juce::MouseEvent& event
         return;
     }
 
-    // 第 129 轮：这里原来在曲线模式下弹"关键点菜单"，把右键**扫掠擦除**整条挡住了
+    // 这里原来在曲线模式下弹"关键点菜单"，把右键**扫掠擦除**整条挡住了
     //（用户："CC 编辑还是没法像自动化一样右键删除经过时间的关键点"）。
     // 现在曲线模式的右键全部交给下面的擦除逻辑；力度模式保留"右键循环切模式"。
     if (event.mods.isPopupMenu() && ! IsCurveMode() && ! IsAutomationMode())
@@ -3396,8 +3372,8 @@ void PianoRollComponent::LaneComponent::mouseDown (const juce::MouseEvent& event
         return;
     }
 
-    // 第 130 轮（用户："还是不能扫略删除"）：这句早退挡在曲线分支之前，
-    // 右键（isPopupMenu）根本走不到下面的"扫掠擦除"分支 —— 第 129 轮删掉了
+    // （用户："还是不能扫略删除"）：这句早退挡在曲线分支之前，
+    // 右键（isPopupMenu）根本走不到下面的"扫掠擦除"分支 —— 删掉了
     // 旧的关键点菜单，却漏了这个更靠前的早退。曲线模式的右键 / Alt 是擦除
     // 手势，必须放行。
     const bool erase_gesture = IsCurveMode()
@@ -3437,12 +3413,12 @@ void PianoRollComponent::LaneComponent::mouseDown (const juce::MouseEvent& event
     _owner.grabKeyboardFocus();
 
     //----------------------------------------------------------------------
-    // 第 128 轮（用户："编辑方式没有和自动化编辑方式统一"）：
+    // （用户："编辑方式没有和自动化编辑方式统一"）：
     // 曲线模式改成与自动化编辑器完全一致的手势：
-    //   · 左键按住拖动  = 画曲线（沿网格逐格补点，阶梯/线性跟随模式）；
-    //   · 左键点已有点  = 拖动这个点；
-    //   · 右键按住拖动  = 扫掠擦除；
-    //   · 双击          = 输入精确数值（CC 0~127）。
+    // · 左键按住拖动  = 画曲线（沿网格逐格补点，阶梯/线性跟随模式）；
+    // · 左键点已有点  = 拖动这个点；
+    // · 右键按住拖动  = 扫掠擦除；
+    // · 双击          = 输入精确数值（CC 0~127）。
     //----------------------------------------------------------------------
     if (IsCurveMode())
     {
@@ -3558,7 +3534,7 @@ void PianoRollComponent::LaneComponent::mouseDown (const juce::MouseEvent& event
                                                  ? "edit note pan"
                                                  : "edit note expression"));
     _dragging = true;
-    _has_last = false;   // 第 18 轮：新手势，重置路径起点
+    _has_last = false;   // 新手势，重置路径起点
     ApplyAt (event.position);
 }
 
@@ -3569,7 +3545,7 @@ void PianoRollComponent::LaneComponent::mouseDrag (const juce::MouseEvent& event
         AutomationMouseDrag (event);
         return;
     }
-    // 第 128 轮：曲线手势（与自动化一致的三种：拖动点 / 逐格画 / 扫掠擦除）。
+    // 曲线手势（与自动化一致的三种：拖动点 / 逐格画 / 扫掠擦除）。
     if (IsCurveMode())
     {
         // 框选进行中：只更新矩形。
@@ -3647,7 +3623,7 @@ void PianoRollComponent::LaneComponent::mouseDrag (const juce::MouseEvent& event
 
 void PianoRollComponent::LaneComponent::mouseUp (const juce::MouseEvent&)
 {
-    // 第 131 轮：自动化片段框选结束，异或切换框到的关键点。
+    // 自动化片段框选结束，异或切换框到的关键点。
     if (_auto_marquee)
     {
         _auto_marquee = false;
@@ -3681,7 +3657,7 @@ void PianoRollComponent::LaneComponent::mouseUp (const juce::MouseEvent&)
         return;
     }
 
-    // 第 129 轮：框选结束 —— 与自动化一致：**异或**（框到的点切换选中态）。
+    // 框选结束 —— 与自动化一致：**异或**（框到的点切换选中态）。
     if (_cc_marquee)
     {
         _cc_marquee = false;
@@ -3719,17 +3695,17 @@ void PianoRollComponent::LaneComponent::mouseUp (const juce::MouseEvent&)
     }
 
     _dragging = false;
-    _has_last = false;   // 第 18 轮：手势结束，下次按下重新开始路径
-    _solo_note_id = 0;   // 第 123 轮：解除单音符锁定
-    _cc_dragging = false;   // 第 126 轮：结束曲线关键点拖动
-    _cc_drag_mode = CurveDrag::kNone;   // 第 128 轮：手势结束
+    _has_last = false;   // 手势结束，下次按下重新开始路径
+    _solo_note_id = 0;   // 解除单音符锁定
+    _cc_dragging = false;   // 结束曲线关键点拖动
+    _cc_drag_mode = CurveDrag::kNone;   // 手势结束
     _cc_last_beat = -1.0;
 }
 
 //==============================================================================
-// 第 83 轮 B9：小节/拍标尺。每整拍一个刻度：
-//   · 小节首拍 = 小节号（白、粗体），并画更亮更粗的**小节线**；
-//   · 小节内其余拍 = 拍号（灰），画暗细**拍线**；
+// B9：小节/拍标尺。每整拍一个刻度：
+// · 小节首拍 = 小节号（白、粗体），并画更亮更粗的**小节线**；
+// · 小节内其余拍 = 拍号（灰），画暗细**拍线**；
 // 于是从左到右读成 1 2 3 4 | 2 2 3 4（首拍位置显示小节号，其后是拍号）。
 // x 换算与 SeekBar / Lane 同用 BeatToLaneX，故与下方网格严格对齐。
 //==============================================================================
@@ -3751,14 +3727,14 @@ void PianoRollComponent::RulerComponent::paint (juce::Graphics& g)
                 juce::Rectangle<float> (2.0f, 0.0f, label_w - 4.0f, (float) getHeight()),
                 juce::Justification::centred, true);
 
-    // 第 141 轮：小节线不再用 "beat % beats_per_bar" —— 时间轴上有速度/拍号标记时
+    // 小节线不再用 "beat % beats_per_bar" —— 时间轴上有速度/拍号标记时
     // 拍号会在中途变（4/4 -> 3/4），等距取模会把后面所有小节线画错、小节号也数错。
     // 统一问曲速地图：本片段起点 = 第几小节、这一拍是不是小节线，都由它算。
     const auto& tempo_map = _owner._model.GetTempoMap();
     const double clip_start = _owner.ClipStartInContainer();
     const double px_per_beat = _owner._pixels_per_beat;
     const int view_x = _owner._grid_viewport.getViewPositionX();
-    // 第 103 轮：网格缓存/可见区宽度用**视口宽**（组件全宽在最大缩放时 = 32768，
+    // 网格缓存/可见区宽度用**视口宽**（组件全宽在最大缩放时 = 32768，
     // 会把按全宽建的背景缓存撑到 428MB 分配失败 —— 调内行/底色整体消失）。
     const int view_w = juce::jmax (1, _owner._grid_viewport.getWidth());
     const int first_beat = juce::jmax (0, (int) ((double) view_x / px_per_beat) - 1);
@@ -3781,12 +3757,12 @@ void PianoRollComponent::RulerComponent::paint (juce::Graphics& g)
         const auto bar = tempo_map.BarAt (abs_beat);
         const int beat_in_bar = juce::jmax (0, (int) std::lround (abs_beat - bar.start));
 
-        // 第 83 轮 B9：小节线比拍线更亮、更粗（2px vs 1px）。
+        // B9：小节线比拍线更亮、更粗（2px vs 1px）。
         g.setColour (august::ui::Theme::Shade (august::ui::Theme::Current().grid_line, 0.25f));
         g.drawLine (x, 0.0f, x, (float) getHeight(), 1.0f);
 
         //==========================================================================
-        // 第 134 轮（用户截图："标尺数字像渲染错了"）：
+        // （用户截图："标尺数字像渲染错了"）：
         // 旧实现小节号和拍号都用"线右侧左对齐 + 同样的白色"，
         // 于是第 2 小节读起来是 `2 2 3 4`、第 3 小节是 `3 2 3 4`——
         // 用户看到的就是"1 2 3 4 2 2 3 4 3 2 3"，像数字乱序。
@@ -3836,7 +3812,7 @@ void PianoRollComponent::RulerComponent::paint (juce::Graphics& g)
 }
 
 //==============================================================================
-// 第 83 轮 B21：键盘/网格区与底部 lane 之间的可拖动分界线（~6px）。
+// B21：键盘/网格区与底部 lane 之间的可拖动分界线（~6px）。
 //==============================================================================
 void PianoRollComponent::LaneDividerComponent::paint (juce::Graphics& g)
 {
@@ -3854,7 +3830,7 @@ void PianoRollComponent::LaneDividerComponent::paint (juce::Graphics& g)
 
 void PianoRollComponent::LaneDividerComponent::mouseDown (const juce::MouseEvent&)
 {
-    // 第 83 轮 B21：按下不立即改高度（分界线位置本就由当前比例决定，
+    // B21：按下不立即改高度（分界线位置本就由当前比例决定，
     // 点一下不该让 lane 突然跳），真正的比例更新在 mouseDrag。
 }
 
@@ -3871,11 +3847,11 @@ void PianoRollComponent::LaneDividerComponent::mouseDrag (const juce::MouseEvent
     if (std::fabs (clamped - _owner._lane_height_ratio) < 1.0e-6)
         return;
     _owner._lane_height_ratio = clamped;
-    _owner.resized();   // 第 83 轮 B21：重排，分界线跟随鼠标、lane 按比例伸缩
+    _owner.resized();   //  B21：重排，分界线跟随鼠标、lane 按比例伸缩
 }
 
 //==============================================================================
-// 【第 31 轮】顶部播放位置条（用户要求："像音量/声相调整一样固定显示，但放在
+// 【】顶部播放位置条（用户要求："像音量/声相调整一样固定显示，但放在
 // 最上面"）。布局：左侧 kKeyWidth 是状态文字区（非模态提示 + 当前拍位数字），
 // 右侧是刻度区（整拍亮线、网格细分暗线、播放头亮线 + 小三角）。
 // 点击/拖动 = 调整播放位置（细粒度，不吸附网格——seek 是定位不是画音符）。
@@ -3969,7 +3945,7 @@ void PianoRollComponent::SeekBarComponent::mouseDrag (const juce::MouseEvent& ev
 }
 
 //==============================================================================
-// 【第 31 轮】非模态状态提示：顶部条左侧显示约 4 秒后自动消失。
+// 【】非模态状态提示：顶部条左侧显示约 4 秒后自动消失。
 // 取代"工具未框选"场景下的 AlertWindow 模态弹窗（用户：弹窗能用但不流畅）。
 void PianoRollComponent::ShowStatusMessage (const juce::String& text)
 {
@@ -3978,7 +3954,7 @@ void PianoRollComponent::ShowStatusMessage (const juce::String& text)
     _seek_bar.repaint();
 }
 
-// 第 125 轮：快捷键反馈比普通状态消息短得多，只是"短暂浮现"。
+// 快捷键反馈比普通状态消息短得多，只是"短暂浮现"。
 void PianoRollComponent::ShowShortcutHint (const juce::String& text)
 {
     _status_text = text;
@@ -3989,7 +3965,7 @@ void PianoRollComponent::ShowShortcutHint (const juce::String& text)
 //==============================================================================
 void PianoRollComponent::SetLocalPlayhead (double beat)
 {
-    // 第 97 轮：快速乱拖时外部可能传来非法值，先挡住再算坐标。
+    // 快速乱拖时外部可能传来非法值，先挡住再算坐标。
     if (! std::isfinite (beat))
         return;
 
@@ -3997,7 +3973,7 @@ void PianoRollComponent::SetLocalPlayhead (double beat)
     if (! clip.isValid())
         return;
 
-    // 【第 32 轮·性能】同 timerCallback：seek 只重绘播放头窄带，不整窗重绘
+    // 【·性能】同 timerCallback：seek 只重绘播放头窄带，不整窗重绘
     // （拖动 seek 时每帧全量 paint 会让"拖动播放线"本身变成卡顿源）。
     const int old_x = (int) BeatToX (_local_playhead_beats);
     _local_playhead_beats = juce::jlimit (0.0, (double) clip.getProperty (kPropClipLengthBeats), beat);
@@ -4012,20 +3988,18 @@ void PianoRollComponent::SetLocalPlayhead (double beat)
     _note_grid.repaint (juce::Rectangle<int> (new_x - band_w / 2, 0, band_w,
                                               _note_grid.getHeight()));
 
-    // 第 96 轮：拖动播放线时拖影也要跟着刷（不只是那 4px 线）。
+    // 拖动播放线时拖影也要跟着刷（不只是那 4px 线）。
     _last_playhead_move_ms = (double) juce::Time::getMillisecondCounter();
     RepaintPlayheadEffectRegion();
 }
 
 //==============================================================================
-// 第 96 轮：算出"播放头效果"需要重绘的水平区间并整片重绘。
-//
+// 算出"播放头效果"需要重绘的水平区间并整片重绘。
 // 只挑可能被影响的音符：起点已经过去（或马上到）、且离开还不算太久的音符。
-// 区间再夹到视口可见范围，避免把屏幕外一整段都刷一遍（第 32 轮的性能教训）。
+// 区间再夹到视口可见范围，避免把屏幕外一整段都刷一遍（的性能教训）。
 //==============================================================================
 //==============================================================================
-// 第 97 轮：在**每次绘制之前**按全部音符重建特效状态。
-//
+// 在**每次绘制之前**按全部音符重建特效状态。
 // 旧实现把状态机塞在音符绘制循环里，而循环开头有"视口外的音符 continue"，
 // 于是被裁掉的音符状态永远不更新/不清理；快速拖动播放头时又会反复进出，
 // 三张 map 各自增删 → 屏幕上留下擦不掉的旧拖影（用户："移动后恢复正常"）。
@@ -4077,7 +4051,7 @@ void PianoRollComponent::UpdateNoteEffectStates (double now_ms) noexcept
         }
         else if (ph >= end && st.trail_beat >= 0.0)
         {
-            // 离开：拖影终点停在原地，只按时间衰减（第 97 轮：260ms，比 600ms 更快）。
+            // 离开：拖影终点停在原地，只按时间衰减（260ms，比 600ms 更快）。
             if (st.touch_ms > 0.0)
             {
                 st.leave_ms = now_ms;
@@ -4106,7 +4080,7 @@ void PianoRollComponent::RepaintPlayheadEffectRegion()
 {
     ++_effect_repaint_count;   // 探针可观测
 
-    // 第 97 轮：快速拖动播放头（SetLocalPlayhead）会在两帧 paint 之间连续调用本函数，
+    // 快速拖动播放头（SetLocalPlayhead）会在两帧 paint 之间连续调用本函数，
     // 若沿用上一次 paint 的旧状态表，脏区会算错、旧拖影擦不干净。
     // 这里重算一次（幂等；每帧最多两次，602 音符的 map 重建 < 0.1ms）。
     UpdateNoteEffectStates ((double) juce::Time::getMillisecondCounter());
@@ -4140,7 +4114,7 @@ void PianoRollComponent::RepaintPlayheadEffectRegion()
             if (_note_effects.find (id) == _note_effects.end())
                 continue;
             if (++used > kMaxEffectNotes)
-                break;                       // 性能上限（第 97 轮）
+                break;                       // 性能上限
 
             const double st_beat = (double) n.getProperty (kPropNoteStartBeat, 0.0);
             const double len = (double) n.getProperty (kPropNoteLengthBeats, 0.0);
@@ -4154,7 +4128,7 @@ void PianoRollComponent::RepaintPlayheadEffectRegion()
     }
 
     //--------------------------------------------------------------------------
-    // ★ 第 97 轮（用户第 2 项）：**先擦上一帧**，再画这一帧。
+    // ★ （用户第 2 项）：**先擦上一帧**，再画这一帧。
     // 旧版只按"当前有特效"的音符算脏区，快速跳转时旧拖影所在区域不在新脏区里，
     // 于是那块白永远留在屏幕上，直到用户再动一下窗口才被整体重绘擦掉。
     //--------------------------------------------------------------------------
@@ -4179,12 +4153,12 @@ void PianoRollComponent::UpdateClipLengthFromNotes (bool allow_shrink)
     }
 
     double new_length = juce::jmax (1.0, max_end_beat);
-    // pattern 内钢琴窗：片段长度固定为 pattern 循环长度（超出部分忽略，第 7 轮）。
+    // pattern 内钢琴窗：片段长度固定为 pattern 循环长度（超出部分忽略，）。
     if (_pattern_loop_beats > 0.0)
         return;
     else
     {
-        // 第 81 轮（用户："仍旧没等到小节结尾再循环"）：
+        // （用户："仍旧没等到小节结尾再循环"）：
         // 片段长度原来 = **最后一个音符的结束位置**（例如 4.5 拍），
         // 于是时间线上片段尾停在半小节处、播放/试听的回绕点也在那里。
         // 现在向上取整到小节线：片段尾、循环点、界面上的绿色片段框三者对齐
@@ -4200,17 +4174,17 @@ void PianoRollComponent::UpdateClipLengthFromNotes (bool allow_shrink)
         return;
 
     //==========================================================================
-    // 第 103 轮 d（用户："片段跨度这么长时，钢琴窗没有显示完全，疑似长度受限制"）：
+    // d（用户："片段跨度这么长时，钢琴窗没有显示完全，疑似长度受限制"）：
     // 打开钢琴窗 / 每次改音符都会走到这里，而旧实现**无条件**把片段长度写成
     // "最后一个音符末尾向上取整到小节" —— 用户刚在时间线上拉长的片段，一进
     // 钢琴窗就被缩回去（实测 300 拍变 4 拍，右侧整段"显示不全"）。
     // 改成**只增不减**：只有音符越过片段末尾时才把片段撑长；要缩短请到时间线拖。
     //==========================================================================
     //==========================================================================
-    // 第 121 轮（用户："让 MIDI 片段长度根据最后一个音符位置所在小节变化"）：
+    // （用户："让 MIDI 片段长度根据最后一个音符位置所在小节变化"）：
     // 片段长度 = **最后一个音符末尾所在小节的末尾**，并且**可增可减**
-    //（第 103 轮 d 曾经为了"别把用户在时间线拉长的片段缩回去"改成只增不减，
-    //  现在按用户要求恢复自动跟随）。
+    //（ d 曾经为了"别把用户在时间线拉长的片段缩回去"改成只增不减，
+    // 现在按用户要求恢复自动跟随）。
     // pattern 内不受影响（片段长度固定 = pattern 循环长度，上面已 return）。
     //==========================================================================
     const double current_length = (double) clip.getProperty (kPropClipLengthBeats, 1.0);
@@ -4221,12 +4195,12 @@ void PianoRollComponent::UpdateClipLengthFromNotes (bool allow_shrink)
 
 void PianoRollComponent::ZoomAt (juce::Point<float> position, double zoom_factor)
 {
-    // 第 17 轮（用户问题 11）：横纵缩放已可分别调整，这里保留"两者同比"的
+    // （用户问题 11）：横纵缩放已可分别调整，这里保留"两者同比"的
     // 兼容入口（Ctrl+滚轮仍按等比缩放）。
     ZoomAt (position, zoom_factor, true, true);
 }
 
-// 第 17 轮（用户问题 11）：横向（拍宽）与纵向（键高）缩放可分别调整。
+// （用户问题 11）：横向（拍宽）与纵向（键高）缩放可分别调整。
 // 分别缩放时必须各自保持锚点：横向缩放保持鼠标下的**拍**不变，
 // 纵向缩放保持鼠标下的**音高**不变；未参与缩放的那一维完全不动。
 void PianoRollComponent::ZoomAt (juce::Point<float> position, double zoom_factor,
@@ -4246,7 +4220,7 @@ void PianoRollComponent::ZoomAt (juce::Point<float> position, double zoom_factor
     if (new_ppb == old_ppb && new_key_height == old_key_height)
         return;
 
-    // 第 134 轮：直接缩放（滚轮 / 探针）要打断正在跑的补间，否则两套锚点打架。
+    // 直接缩放（滚轮 / 探针）要打断正在跑的补间，否则两套锚点打架。
     ++_zoom_anim_id;
 
     // 鼠标位于滚动内容上：position 是内容坐标（含滚动偏移）。
@@ -4264,7 +4238,7 @@ void PianoRollComponent::ZoomAt (juce::Point<float> position, double zoom_factor
 }
 
 //==============================================================================
-// 第 134 轮：一次缩放的真正落地。锚点用（拍, 音高）表示 —— 与缩放级别无关，
+// 一次缩放的真正落地。锚点用（拍, 音高）表示 —— 与缩放级别无关，
 // 所以补间的每一帧都能把同一个音乐位置钉在视口里的同一处，画面不会"游"。
 //==============================================================================
 void PianoRollComponent::ZoomToLevels (double anchor_beat, int anchor_pitch,
@@ -4289,11 +4263,11 @@ void PianoRollComponent::ZoomToLevels (double anchor_beat, int anchor_pitch,
     _keyboard.repaint();
     RefreshLaneForScroll();   // 缩放改变 BeatToX，条区需重新对齐
     if (persist)
-        SaveSettings();       // 第 83 轮 B7：横/纵缩放持久化
+        SaveSettings();       //  B7：横/纵缩放持久化
 }
 
 //==============================================================================
-// 第 134 轮（用户："增加一些提升手感的动画"）：缩放不再"啪"地跳一档，
+// （用户："增加一些提升手感的动画"）：缩放不再"啪"地跳一档，
 // 而是 5 帧 / ~80ms 平滑过渡（ease-out，快起慢收），像推子推上去。
 // 探针 / 截图模式（AnimationsEnabled() == false）仍然一步到位。
 //==============================================================================
@@ -4369,19 +4343,18 @@ void PianoRollComponent::UpdateZoomLabel()
                              + juce::String ("%"),
                          juce::dontSendNotification);
 
-    // 第 134 轮：顶栏只剩「视图 ▾」按钮，倍率直接写在按钮上，点开是列表。
+    // 顶栏只剩「视图 ▾」按钮，倍率直接写在按钮上，点开是列表。
     _view_menu_button.setButtonText (juce::String (u8"视图 ") + juce::String (x_percent)
                                      + "/" + juce::String (y_percent)
                                      + juce::String (u8"% ▾"));
 }
 
 //==============================================================================
-// 第 134 轮：顶栏「视图」列表。
-//
+// 顶栏「视图」列表。
 // 为什么用列表而不是四颗按钮 + 一行倍率文字：
-//   · 缩放是"偶尔调一次、但一次要调准"的操作，按钮逼着用户连点 5 下；
-//   · 倍率文字占 126px 却只是回显，列表里可以把当前值放在标题上；
-//   · 预设倍率（100/200/400%）用按钮得重复点，列表一步到位。
+// · 缩放是"偶尔调一次、但一次要调准"的操作，按钮逼着用户连点 5 下；
+// · 倍率文字占 126px 却只是回显，列表里可以把当前值放在标题上；
+// · 预设倍率（100/200/400%）用按钮得重复点，列表一步到位。
 //==============================================================================
 void PianoRollComponent::ShowViewMenu()
 {
@@ -4393,7 +4366,7 @@ void PianoRollComponent::ShowViewMenu()
     menu.addSectionHeader (juce::String (u8"当前：横 ") + juce::String (x_percent)
                            + juce::String (u8"%  纵 ") + juce::String (y_percent)
                            + juce::String ("%"));
-    // 第 139 轮：横/纵 ±25% 的逐级微调已恢复成顶栏按钮，列表只留预设。
+    // 横/纵 ±25% 的逐级微调已恢复成顶栏按钮，列表只留预设。
     menu.addSectionHeader (juce::String (u8"横向预设"));
     menu.addItem (20, juce::String (u8"100%（默认）"));
     menu.addItem (21, juce::String (u8"200%"));
@@ -4434,8 +4407,7 @@ void PianoRollComponent::ShowViewMenu()
 }
 
 //==============================================================================
-// 第 134 轮：顶栏「工具」列表 —— 量化 / 拆分 / 切割 / 人性化 + 三个开关（带 ✓）。
-//
+// 顶栏「工具」列表 —— 量化 / 拆分 / 切割 / 人性化 + 三个开关（带 ✓）。
 // 这几个按钮原来常驻顶栏（5 + 2 个），加起来 400 多 px，把网格/音阶下拉挤到了
 // 窗口最右边；而它们并不是"每几秒点一次"的操作。收进列表后顶栏只剩 4 项，
 // 开关状态仍然一眼可见（列表里的 ✓）。
@@ -4444,7 +4416,7 @@ void PianoRollComponent::ShowToolsMenu()
 {
     juce::PopupMenu menu;
     menu.addItem (10, juce::String (u8"量化到网格"));
-    // 第 139 轮（用户："按网格拆分音符和按网格分割好像什么区别都没有，请删去一个"）：
+    // （用户："按网格拆分音符和按网格分割好像什么区别都没有，请删去一个"）：
     // 两项都调 `NoteEdit::SplitNoteAtGrid` —— 差别只有"没选中时是否作用于全部音符"。
     // 删掉「按网格拆分音符」，保留行为更完整的「按网格切割」。
     menu.addItem (12, juce::String (u8"按网格切割"));
@@ -4495,7 +4467,7 @@ void PianoRollComponent::ShowToolsMenu()
 //==============================================================================
 void PianoRollComponent::PianoKeyboardComponent::resized()
 {
-    // 第 15 轮：力度/声像条切换按钮已移至固定页脚 LaneComponent，
+    // 力度/声像条切换按钮已移至固定页脚 LaneComponent，
     // 键盘列不再承载任何子控件（键盘列与网格等高）。
 }
 
@@ -4508,11 +4480,11 @@ void PianoRollComponent::PianoKeyboardComponent::paint (juce::Graphics& g)
     const int key_height = _owner._key_height;
 
     //==========================================================================
-    // 第 134 轮（用户截图里键盘"渲染错误"）：
+    // （用户截图里键盘"渲染错误"）：
     // 旧实现有两处硬伤：
-    //   ① 白键用 `august::ui::Theme::text` 填充 —— 浅色主题下 text 是近黑色，整排白键变黑；
-    //   ② 调内填充是**不透明整块覆盖**，把黑白键糊成同一种颜色：
-    //      F 大调里 B 那个白键本来该是白的，被涂成和黑键一样的深色块。
+    // ① 白键用 `august::ui::Theme::text` 填充 —— 浅色主题下 text 是近黑色，整排白键变黑；
+    // ② 调内填充是**不透明整块覆盖**，把黑白键糊成同一种颜色：
+    // F 大调里 B 那个白键本来该是白的，被涂成和黑键一样的深色块。
     // 现在：白/黑键用**固定键色**（不随主题变），调内只叠 30% 洗色 + 右缘 3px 亮条，
     // 黑白关系任何时候都成立；行之间补一条分隔线（浅色主题下白键不会连成一片）。
     //==========================================================================
@@ -4543,7 +4515,7 @@ void PianoRollComponent::PianoKeyboardComponent::paint (juce::Graphics& g)
         g.fillRect (getWidth() * 2 / 3, i * key_height, getWidth() / 3, key_height - 1);
     }
 
-    // 调内键（第 8 轮）：不再整块覆盖，只做"洗色 + 右缘亮条"。
+    // 调内键：不再整块覆盖，只做"洗色 + 右缘亮条"。
     for (int i = 0; i < total_keys; ++i)
     {
         const int pitch = kTopPitch - i;
@@ -4561,7 +4533,7 @@ void PianoRollComponent::PianoKeyboardComponent::paint (juce::Graphics& g)
         g.drawHorizontalLine (i * key_height - 1, 0.0f, (float) getWidth());
 
     // 音名：白键显示完整名称，黑键显示简名。
-    // 第 134 轮：键色固定以后，字色也必须固定（白键永远深字、黑键永远浅字），
+    // 键色固定以后，字色也必须固定（白键永远深字、黑键永远浅字），
     // 不能再跟着主题 text 走 —— 否则浅色主题下黑键上会压一层黑字。
     g.setFont (august::ui::UiFontOptions (9.0f));
     for (int i = 0; i < total_keys; ++i)
@@ -4593,11 +4565,11 @@ void PianoRollComponent::PianoKeyboardComponent::paint (juce::Graphics& g)
                     juce::Justification::centred);
     }
 
-    // 第 14 轮：底部条形编辑区（第 15 轮已移至固定页脚 LaneComponent，
+    // 底部条形编辑区（已移至固定页脚 LaneComponent，
     // 此处不再绘制，键盘列与内容等高）。
 }
 
-// 第 130 轮（用户："鼠标放在钢琴窗前面的钢琴键上时也能上下滚动"）：
+// （用户："鼠标放在钢琴窗前面的钢琴键上时也能上下滚动"）：
 // 钢琴键是 _keyboard_viewport 的 viewed component，滚轮事件先落到它身上；
 // 旧实现没有 mouseWheelMove，事件交回 Viewport 后因该视口关闭了滚动条、
 // 内容高度又与网格共享，实际不产生位移。这里显式把滚轮转给网格视口，
@@ -4625,10 +4597,10 @@ void PianoRollComponent::PianoKeyboardComponent::mouseDown (const juce::MouseEve
                                _owner._grid_division == div);
         }
         auto* owner = &_owner;
-        // 第 15 轮：用 SafePointer 捕获（菜单异步回调期间钢琴窗可能已被关闭，
+        // 用 SafePointer 捕获（菜单异步回调期间钢琴窗可能已被关闭，
         // 旧实现捕获裸指针会在关窗后悬垂）。
         juce::Component::SafePointer<PianoRollComponent> safe_owner (owner);
-        grid_menu.showMenuAsync (juce::PopupMenu::Options(),
+        grid_menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this),
                                  [safe_owner] (int result)
                                  {
                                      if (safe_owner == nullptr || result <= 0)
@@ -4641,7 +4613,7 @@ void PianoRollComponent::PianoKeyboardComponent::mouseDown (const juce::MouseEve
         return;
     }
 
-    // 点击钢琴键预览（第 4 轮）：按下发声，松开停止。
+    // 点击钢琴键预览：按下发声，松开停止。
     const int pitch = _owner.GetPitchAtY (event.position.y);
     if (_owner.OnPreviewNoteOn)
         _owner.OnPreviewNoteOn (pitch, 0.8f);
@@ -4659,32 +4631,29 @@ void PianoRollComponent::PianoKeyboardComponent::mouseUp (const juce::MouseEvent
 }
 
 //==============================================================================
-// 第 20 轮（用户问题 8）：音符用**渐变色**绘制，右端带圆角。
-//
+// （用户问题 8）：音符用**渐变色**绘制，右端带圆角。
 // 用户反馈"音符贴近时分隔不明显"：原来所有音符都是同一个平色矩形，
 // 首尾相接时两块完全同色的矩形贴在一起，看不出哪里是一个音符的结束。
 // 现在的画法：
-//   · 垂直渐变（顶部亮、底部暗）：音符内部有层次，堆叠时更容易分辨；
-//   · **右端圆角** + 右缘一条提亮竖线：明确标出"这个音符到这里就结束了"，
-//     紧贴的下一个音符是直角开始，两者视觉上天然分开；
-//   · 选中 = 暖色渐变 + 高亮描边；超出 pattern 循环 = 整体压暗。
+// · 垂直渐变（顶部亮、底部暗）：音符内部有层次，堆叠时更容易分辨；
+// · **右端圆角** + 右缘一条提亮竖线：明确标出"这个音符到这里就结束了"，
+// 紧贴的下一个音符是直角开始，两者视觉上天然分开；
+// · 选中 = 暖色渐变 + 高亮描边；超出 pattern 循环 = 整体压暗。
 //==============================================================================
-// 第 94 轮（用户第 4 项）：音符绘制**彻底重写**（第 32/83/89 轮的贴图方案保留思路，
+// （用户第 4 项）：音符绘制**彻底重写**（原有贴图方案保留思路，
 // 但形状、渐变、描边、高光全部重做，并把播放头效果做进同一个函数里）。
-//
 // 参考图的音符有四个特征，旧版缺了其中三个：
-//   ① 四个角都是圆角（旧版只圆右端，看起来像"色块"而不是"音符"）；
-//   ② 垂直方向有明暗（顶部提亮、底部压暗）—— 有厚度感；
-//   ③ 1px 暗色描边 —— 在浅色/网格背景上轮廓清楚；
-//   ④ 顶部一条 1px 内高光 —— 那个"塑料质感"的来源。
-//
+// ① 四个角都是圆角（旧版只圆右端，看起来像"色块"而不是"音符"）；
+// ② 垂直方向有明暗（顶部提亮、底部压暗）—— 有厚度感；
+// ③ 1px 暗色描边 —— 在浅色/网格背景上轮廓清楚；
+// ④ 顶部一条 1px 内高光 —— 那个"塑料质感"的来源。
 // 性能：基础层按 (颜色, 选中, 压暗, 高度, alpha 档) 缓存成一张窄贴图，
-// 每音符 = 左 cap + 中段拉伸 + 右 cap 三次 drawImage（第 32 轮的结论仍然成立：
+// 每音符 = 左 cap + 中段拉伸 + 右 cap 三次 drawImage（的结论仍然成立：
 // 上千音符时逐音符建 Path/渐变会到 300ms/帧）。叠加层只在有播放头效果时才有。
 //==============================================================================
-// 第 96 轮（用户："音符好丑，音符外形也要回退"）：
-// 音符本体**完整回退到第 93 轮**（只圆右端 / 两段垂直渐变 / 亮描边 / 右缘结束竖线），
-// 第 94 轮那套"四角圆角 + 三段渐变 + 暗描边 + 顶部高光"全部作废。
+// （用户："音符好丑，音符外形也要回退"）：
+// 音符本体**完整回退到**（只圆右端 / 两段垂直渐变 / 亮描边 / 右缘结束竖线），
+// 那套"四角圆角 + 三段渐变 + 暗描边 + 顶部高光"全部作废。
 // 播放头对音符的叠加效果（拖影 / 照亮 / 瞬态）保留，但裁剪形状跟着改回"只圆右端"。
 void PianoRollComponent::DrawNote (juce::Graphics& g, juce::Rectangle<int> rect,
                                    const NoteDrawStyle& style)
@@ -4699,14 +4668,14 @@ void PianoRollComponent::DrawNote (juce::Graphics& g, juce::Rectangle<int> rect,
     const float dim = style.dimmed ? 0.35f : 1.0f;
     const int tile_h = rect.getHeight();
 
-    // 【第 32 轮·性能】音符视觉只依赖 (颜色, 选中, 压暗, 高度) —— 同一帧里
+    // 【·性能】音符视觉只依赖 (颜色, 选中, 压暗, 高度) —— 同一帧里
     // 上千个音符往往完全同款。旧实现每个音符都：建 ColourGradient + 建 Path +
     // fillPath + strokePath + 右缘填充 —— 2000 个音符 = 331 ms/帧（实测）。
     // 现在按上述组合**缓存一张小贴图**（含渐变/右圆角/描边/右缘提亮线，全部
     // 一次渲染），之后每音符只做 1~2 次 drawImage。
     // 渐变是垂直的：中段水平拉伸不失真；右端圆角用独立 cap 段原比例绘制。
-    // 第 83 轮 B13：力度 -> 填充 alpha；量化成有限档位进缓存 key，
-    // 避免连续力度值把贴图缓存打散（第 32 轮的贴图缓存必须保持命中率）。
+    // B13：力度 -> 填充 alpha；量化成有限档位进缓存 key，
+    // 避免连续力度值把贴图缓存打散（的贴图缓存必须保持命中率）。
     const float velocity = juce::jlimit (0.0f, 1.0f, style.velocity);
     const float velocity_alpha = kNoteAlphaBase + kNoteAlphaRange * velocity;
     const int vel_step = juce::jlimit (
@@ -4714,17 +4683,17 @@ void PianoRollComponent::DrawNote (juce::Graphics& g, juce::Rectangle<int> rect,
     const float baked_alpha = (float) vel_step / (float) kNoteAlphaSteps;
     const float fill_alpha = dim * baked_alpha;
 
-    // 第 83 轮 B10：右端圆角半径 = 音符高度的 10%，cap 段宽度随之变化。
-    // 第 84 轮 ⑤：比例改成 20%；半径不得超过音符高度的**一半**（再大就不再是
+    // B10：右端圆角半径 = 音符高度的 10%，cap 段宽度随之变化。
+    // ⑤：比例改成 20%；半径不得超过音符高度的**一半**（再大就不再是
     // "圆角"而是半圆/越界），因此显式夹到 tile_h * 0.5。
     const float note_radius = juce::jlimit (1.0f, (float) tile_h * 0.5f,
                                             (float) tile_h * kNoteCornerRadiusRatio);
     const int cap = juce::jlimit (2, juce::jmax (2, tile_h / 2),
                                   (int) std::ceil (note_radius) + 2);
 
-    // 第 176 轮（性能）：原 std::map<std::tuple<...>, Image> 每画一个音符就做一次
+    // （性能）：原 std::map<std::tuple<...>, Image> 每画一个音符就做一次
     // 5 元组字典序比较的树查找（密集片段一帧上千次）。改成紧凑 64 位键 + 哈希表：
-    //   bits 32..63 = ARGB，bits 10..21 = tile_h，bits 0..4 = vel_step，bit5 = 选中，bit6 = 压暗。
+    // bits 32..63 = ARGB，bits 10..21 = tile_h，bits 0..4 = vel_step，bit5 = 选中，bit6 = 压暗。
     static std::unordered_map<juce::uint64, juce::Image> s_tiles;
     const juce::uint64 cache_key =
         ((juce::uint64) base.getARGB() << 32)
@@ -4744,7 +4713,7 @@ void PianoRollComponent::DrawNote (juce::Graphics& g, juce::Rectangle<int> rect,
                                                         (float) tile_w, (float) tile_h);
             const float radius = juce::jmin (note_radius, bounds.getHeight() * 0.5f,
                                              bounds.getWidth() * 0.5f);
-            // 第 176 轮（UI 评审：钢琴窗音符是全应用少见的"立体"元素）：改扁平 ——
+            // （UI 评审：钢琴窗音符是全应用少见的"立体"元素）：改扁平 ——
             // 纯色填充 + 1px 同色系描边，与时间线里的片段是同一套语言。
             const juce::Colour flat_fill = base.withMultipliedAlpha (fill_alpha);
             const juce::Colour flat_edge = base.darker (0.38f).withMultipliedAlpha (fill_alpha);
@@ -4753,7 +4722,7 @@ void PianoRollComponent::DrawNote (juce::Graphics& g, juce::Rectangle<int> rect,
             juce::Path shape;
             shape.addRoundedRectangle (bounds.getX(), bounds.getY(),
                                        bounds.getWidth(), bounds.getHeight(),
-                                       // 第 89 轮（用户："圆角全部在右侧，不应该是一个右上一个左下"）：
+                                       // （用户："圆角全部在右侧，不应该是一个右上一个左下"）：
                                        // addRoundedRectangle 的四个开关顺序是
                                        // (topLeft, topRight, bottomLeft, bottomRight) ——
                                        // 原来是 false,true,true,false（右上 + 左下），写错了。
@@ -4763,9 +4732,9 @@ void PianoRollComponent::DrawNote (juce::Graphics& g, juce::Rectangle<int> rect,
             tg.setColour (flat_edge);
             tg.strokePath (shape, juce::PathStrokeType (1.0f));
             // 右缘提亮竖线（"到这里结束"的视觉标记，也一并烘进贴图）。
-            // 第 83 轮 B10：右缘"结束标记"竖线上下各内缩 radius，
+            // B10：右缘"结束标记"竖线上下各内缩 radius，
             // 不伸进右端圆角被切掉的区域（否则线会戳出圆角外）。
-            // 第 84 轮 ⑤：半径涨到 20% 后内缩更多；剩余高度 <= 0 时干脆不画
+            // ⑤：半径涨到 20% 后内缩更多；剩余高度 <= 0 时干脆不画
             //（极扁的音符上，竖线没有位置可放，画出来只会戳出圆角）。
             const float end_mark_h = bounds.getHeight() - 2.0f - 2.0f * radius;
             if (end_mark_h > 0.5f)
@@ -4787,7 +4756,7 @@ void PianoRollComponent::DrawNote (juce::Graphics& g, juce::Rectangle<int> rect,
     if (w <= tile_w)
     {
         //==========================================================================
-        // 第 106 轮（用户："有时还是有白线" + 截图里密集段像一片白梳子）：
+        // （用户："有时还是有白线" + 截图里密集段像一片白梳子）：
         // 极窄音符（w <= tile_w，含 4px 最小宽）旧实现是直接取贴图左侧 —— 那里面
         // 烘着 **1px 亮描边 + 2px 右缘提亮竖线**。密集段落里每个音符都只有 1~4px
         // 宽，这些亮边连成一片就成了"白线梳子"，看起来像渲染故障，其实是标注
@@ -4806,24 +4775,22 @@ void PianoRollComponent::DrawNote (juce::Graphics& g, juce::Rectangle<int> rect,
     {
         // 中段（可水平拉伸，垂直渐变不失真）+ 右端 cap（原比例，圆角不变形）。
         const int stretch_w = juce::jmax (1, w - cap);
-        // 第 89 轮（用户："音符最右端与主体有断裂"）：中段多画 1px 与 cap 重叠。
+        // （用户："音符最右端与主体有断裂"）：中段多画 1px 与 cap 重叠。
         // 取整时 stretch_w 和 cap 的边界会落在两个像素之间，中间就出现一条缝。
         g.drawImage (tile, x, y, stretch_w + 1, tile_h, 0, 0, tile_w - cap, tile_h);
         g.drawImage (tile, x + stretch_w, y, cap, tile_h, tile_w - cap, 0, cap, tile_h);
     }
 
     //--------------------------------------------------------------------------
-    // 叠加层（第 95 轮，按用户逐条描述重写；第 92/93/94 三版的画法全部作废）：
-    //
-    //   ① 刚碰到开头 → **整块**猛地变亮（遮罩），随后渐渐变回正常；
-    //   ② 经过中间   → 播放头扫过的地方留下**白色拖影**：贴播放头最白、越远越淡；
-    //   ③ 同时播放头**右侧一小段**被"照亮"，渐隐距离远小于拖影（44px vs 整段）；
-    //   ④ 离开       → 影响不立即消失：拖影停在原地，只按时间继续变淡。
-    //
+    // 叠加层（，按用户逐条描述重写；第 92/93/94 三版的画法全部作废）：
+    // ① 刚碰到开头 → **整块**猛地变亮（遮罩），随后渐渐变回正常；
+    // ② 经过中间   → 播放头扫过的地方留下**白色拖影**：贴播放头最白、越远越淡；
+    // ③ 同时播放头**右侧一小段**被"照亮"，渐隐距离远小于拖影（44px vs 整段）；
+    // ④ 离开       → 影响不立即消失：拖影停在原地，只按时间继续变淡。
     // 全部裁在音符形状内（与 r93 外形一致：只圆右端） —— 描边和垂直渐变始终清楚，不会糊成一块白玻璃。
     // 填充次数：拖影 1 次 + 照亮 1 次 + 整块 1 次（渐变填充，不逐列画）。
     //--------------------------------------------------------------------------
-    // 第 97 轮：极小缩放/异常 rect 时圆角路径会退化，画出来是错乱的色块。
+    // 极小缩放/异常 rect 时圆角路径会退化，画出来是错乱的色块。
     const bool shape_ok = rect.getWidth() >= 2 && rect.getHeight() >= 2;
     const bool has_overlay = shape_ok && ! style.dimmed
                              && (style.trail_end_px >= 0 || style.flash > 0.004f);
@@ -4835,7 +4802,7 @@ void PianoRollComponent::DrawNote (juce::Graphics& g, juce::Rectangle<int> rect,
         const float glow_a = juce::jlimit (0.0f, 0.5f, style.glow_alpha);
         const float flash_a = juce::jlimit (0.0f, 0.6f, style.flash);
         const int trail_x = juce::jlimit (-1000000, 1000000, style.trail_end_px);
-        // 第 176 轮：高亮/拖影改用主题主文字色（深色主题是近白，浅色主题是深灰）——
+        // 高亮/拖影改用主题主文字色（深色主题是近白，浅色主题是深灰）——
         // 原来写死白色，浅色主题下音符本身是浅色，白色高亮完全看不见。
         const juce::Colour fx_highlight = august::ui::Theme::Current().text;
 
@@ -4899,11 +4866,10 @@ void PianoRollComponent::DrawNote (juce::Graphics& g, juce::Rectangle<int> rect,
 void PianoRollComponent::NoteGridComponent::paint (juce::Graphics& g)
 {
     //==========================================================================
-    // 第 84 轮（用户 15：音符上百后卡）：把"与音符无关的固定背景"缓存成一张图。
-    //
+    // （用户 15：音符上百后卡）：把"与音符无关的固定背景"缓存成一张图。
     // 实测：50 个音符 = 22.2ms/帧，1000 个 = 27.9ms/帧 ——
     // 也就是说 90% 的时间花在**固定开销**上（128 行调内填充 + 音高网格 + 时间网格），
-    // 音符本身只占 0.006ms/个（第 32 轮的贴图缓存是有效的）。
+    // 音符本身只占 0.006ms/个（的贴图缓存是有效的）。
     // 这一层只在 尺寸/缩放/滚动/网格/拍号/调式 变化时重建。
     //==========================================================================
     const auto clip = _owner.GetClip();
@@ -4916,21 +4882,21 @@ void PianoRollComponent::NoteGridComponent::paint (juce::Graphics& g)
         return;
     }
 
-    // 第 97 轮：每次绘制前统一重建特效状态（全部音符，不受下面视口裁剪影响）。
+    // 每次绘制前统一重建特效状态（全部音符，不受下面视口裁剪影响）。
     _owner.UpdateNoteEffectStates ((double) juce::Time::getMillisecondCounter());
 
     const double clip_length = (double) clip.getProperty (kPropClipLengthBeats);
     const double grid_unit = _owner.GetLocalGridUnitBeats();
     const double px_per_beat = _owner._pixels_per_beat;
     const int key_height = _owner._key_height;
-    // 第 141 轮：小节线来自曲速地图（拍号可中途变化），不再按全局拍号等距取模。
+    // 小节线来自曲速地图（拍号可中途变化），不再按全局拍号等距取模。
     const auto& tempo_map = _owner._model.GetTempoMap();
     const double clip_start = _owner.ClipStartInContainer();
 
     const int total_keys = kTopPitch - kBottomPitch + 1;
 
-    // 【第 32 轮·性能】先算出**可视拍位范围**——网格线/音符都只画视口内的。
-    // 第 103 轮修正：这里必须是**视口宽**，不是组件自身宽（组件宽 = 内容全宽，
+    // 【·性能】先算出**可视拍位范围**——网格线/音符都只画视口内的。
+    // 修正：这里必须是**视口宽**，不是组件自身宽（组件宽 = 内容全宽，
     // 256px/拍时 = 32768 —— 它会把背景缓存撑成 32768 宽，drawImageAt 对这么宽
     // 的图合成失败（8192 正常、32768 黑屏），可见拍范围也全错）。
     const int view_x = _owner._grid_viewport.getViewPositionX();
@@ -4943,7 +4909,7 @@ void PianoRollComponent::NoteGridComponent::paint (juce::Graphics& g)
     august::ui::Theme::FillBackground (*this, g, getLocalBounds().toFloat(),
                                         august::ui::Theme::Current().canvas_bg);
 
-    // 调内行填充（第 7 轮；第 8 轮统一为同一浅色，根音不再单独更浅）。
+    // 调内行填充（；统一为同一浅色，根音不再单独更浅）。
     for (int i = 0; i < total_keys; ++i)
     {
         const int pitch = kTopPitch - i;
@@ -4954,7 +4920,7 @@ void PianoRollComponent::NoteGridComponent::paint (juce::Graphics& g)
     }
 
     // 音高网格：每个半音一条细线，C（八度）加亮。
-    // 第 8 轮修复：调内行的分界线与其他行一致（不再用异常的浅蓝色线）。
+    // 修复：调内行的分界线与其他行一致（不再用异常的浅蓝色线）。
     for (int i = 0; i <= total_keys; ++i)
     {
         const int pitch = kTopPitch - i;
@@ -4974,7 +4940,7 @@ void PianoRollComponent::NoteGridComponent::paint (juce::Graphics& g)
     };   // draw_background（只含**不随横向滚动变化**的部分）
 
     //==========================================================================
-    // 第 84 轮修正（用户："钢琴窗奇卡无比，尤其是横向"）：
+    // 修正（用户："钢琴窗奇卡无比，尤其是横向"）：
     // 上一版把时间网格也塞进缓存，且 key 里带了 `view_x` —— 横向一滚，key 每帧变，
     // 于是每帧都重建一张 1400×820 的 ARGB 图 + 重画 128 行，越滚越卡。
     // 现在：静态层（底色/调内行/音高横线）缓存；**竖向网格线每帧现画**
@@ -4983,11 +4949,11 @@ void PianoRollComponent::NoteGridComponent::paint (juce::Graphics& g)
 
     // 缓存 key：只含**静态层**真正依赖的量。
     // ★ 绝不能放 `view_x`（横向滚动位置）—— 一滚就变 → 每帧重建整张图 → 横向卡死。
-    // 第 89 轮（用户："横向放大缩小奇卡，比例较大时黑白渲染不出来"）：
+    // （用户："横向放大缩小奇卡，比例较大时黑白渲染不出来"）：
     // 缩放必须进 key —— 否则放大后仍贴旧密度的背景图，小节线/音高行错位。
-    // 滚动位置仍然**不进**（否则每帧重建，横向滚动会卡死，见第 85 轮教训）。
+    // 滚动位置仍然**不进**（否则每帧重建，横向滚动会卡死，见教训）。
     //==========================================================================
-    // 第 103 轮（用户"横向拉伸过大时调内颜色/网格线渲染失败"）：
+    // （用户"横向拉伸过大时调内颜色/网格线渲染失败"）：
     // 旧实现按**组件全宽**建缓存 —— 最大缩放时组件宽 = 128拍 × 256px = 32768，
     // 这张 32768×820 的 ARGB 图 ≈ 428MB，分配失败 → 缓存无效 → 缓存里的
     // 调内行/底色全部消失（竖向网格线是现画的所以还在，与用户现象完全一致）。
@@ -4995,7 +4961,7 @@ void PianoRollComponent::NoteGridComponent::paint (juce::Graphics& g)
     // 不重建（key 不含 view_x/view_y），内存从 428MB 降到 ~3MB。
     //==========================================================================
     //==========================================================================
-    // 第 103 轮 d（用户："横向提示调内音的黑白条被固定，不能随上下滚动跟随"）：
+    // d（用户："横向提示调内音的黑白条被固定，不能随上下滚动跟随"）：
     // 上一版把缓存建成"**当前滚动位置**开窗"的视口图（setOrigin(-view_x,-view_y)）
     // 却把 view_y 排除在 key 之外 → 纵向一滚，同一张图被贴到新的 y 偏移上，
     // 行纹相对内容就相差 (new_y - old_y)，看着就是"钉在屏幕上不动"。
@@ -5023,15 +4989,15 @@ void PianoRollComponent::NoteGridComponent::paint (juce::Graphics& g)
         draw_background (bg_graphics);
         _bg_key = bg_key;
     }
-    // 第 103 轮 d（用户："有时候播放头会产生白色竖条"）：
-    // 第 96/97 轮的播放头特效走**局部 repaint**，脏区是 [view_l-4, view_r+64]，
+    // d（用户："有时候播放头会产生白色竖条"）：
+    // 播放头特效走**局部 repaint**，脏区是 [view_l-4, view_r+64]，
     // 比缓存图（宽 = view_w，贴到 view_x）左右各宽出约 68px。缓存图没盖到的
     // 那两条边缘这里不铺底 → JUCE 局部重绘时保留上一帧像素 → 旧的白色拖影
     // 擦不掉，看起来就是"播放头旁边挂一条白竖线"。先给整个脏区铺一次底色，
     // 随后不透明的缓存图会原样盖回主体，正常画面零变化。
     august::ui::Theme::FillBackground (*this, g, getLocalBounds().toFloat(),
                                         august::ui::Theme::Current().canvas_bg);
-    // 第 134 轮（用户截图里网格区有一片"擦不掉的竖线残影"）：
+    // （用户截图里网格区有一片"擦不掉的竖线残影"）：
     // 缓存图的宽度是**建缓存那一刻的视口宽**，而 `drawImageAt` 只贴一张。
     // 视口变宽 / 贴图位置与视口错开时，右边会留一条没被不透明底色盖住的缝，
     // 上一帧画的竖网格线就留在那儿（每帧叠一点 → 越来越亮，位置还不规则）。
@@ -5040,7 +5006,7 @@ void PianoRollComponent::NoteGridComponent::paint (juce::Graphics& g)
         g.drawImageAt (_bg_cache, tile_x, 0);
 
     //==========================================================================
-    // 第 84 轮修正：竖向网格每次现画（只画可见区，几十条），不进缓存 ——
+    // 修正：竖向网格每次现画（只画可见区，几十条），不进缓存 ——
     // 缓存一旦依赖横向滚动位置，滚动时就会每帧重建整图，横向拖动直接卡死。
     //==========================================================================
     {
@@ -5067,9 +5033,9 @@ void PianoRollComponent::NoteGridComponent::paint (juce::Graphics& g)
             g.drawLine (x, 0.0f, x, (float) getHeight(), 1.0f);
         }
 
-        // 第 89 轮（用户："让钢琴窗偶数个小节的格子显示地更白一点点"）：
+        // （用户："让钢琴窗偶数个小节的格子显示地更白一点点"）：
         // 偶数小节用更亮的线 + 更宽，眼睛能一眼数清"第几小节"，而不用数格子。
-        // 第 141 轮：小节按地图一小节一小节往前走（拍号变化处长度自动变短/变长）。
+        // 小节按地图一小节一小节往前走（拍号变化处长度自动变短/变长）。
         {
             const double last_bar_beat = std::ceil (last_visible_beat);
             auto bar = tempo_map.BarAt (clip_start + first_visible_beat);
@@ -5097,22 +5063,21 @@ void PianoRollComponent::NoteGridComponent::paint (juce::Graphics& g)
         }
     }
 
-    // 第 22 轮：其它轨道的音符（幽灵层）—— 画在本片段音符**之前**，
+    // 其它轨道的音符（幽灵层）—— 画在本片段音符**之前**，
     // 因此本片段音符永远压在幽灵之上，不会被遮挡。
-    // 第 90 轮：绘制前先把"当前轨道 / 当前片段"纠正一致（见 ReconcileClipAndTrack）。
+    // 绘制前先把"当前轨道 / 当前片段"纠正一致（见 ReconcileClipAndTrack）。
     _owner.ReconcileClipAndTrack();
 
     _owner.PaintGhostNotes (g);
 
     //==========================================================================
-    // 第 90 轮（用户第三次反馈"两个以上轨道时本轨也变透明"，并给了截图）：
+    // （用户第三次反馈"两个以上轨道时本轨也变透明"，并给了截图）：
     // 截图里音符的实际像素反解出来 alpha 只有 0.12~0.19 —— 那是**幽灵层的透明度**，
     // 说明画面里根本没有"实色的本轨音符"，用户看到的其实是幽灵层。
-    //
     // 两个不可靠点一起修掉：
-    //  ① 本轨身份原来只认 `_track_id`：一旦它和 `_clip_id` 的归属不一致（切轨/切换片段/
-    //     打开旧工程后 ID 变化），本轨音符会**同时**被幽灵层画一遍（淡），而主层颜色又取错轨道；
-    //  ② 轨道颜色如果是深色（旧工程/用户自选），即使 alpha=1 也像"半透明"。
+    // ① 本轨身份原来只认 `_track_id`：一旦它和 `_clip_id` 的归属不一致（切轨/切换片段/
+    // 打开旧工程后 ID 变化），本轨音符会**同时**被幽灵层画一遍（淡），而主层颜色又取错轨道；
+    // ② 轨道颜色如果是深色（旧工程/用户自选），即使 alpha=1 也像"半透明"。
     // 现在：颜色按 **clip 的真实归属轨道**解析；亮度低于阈值自动提亮，保证"看得见"。
     //==========================================================================
     const auto resolve_clip_owner_track = [this]() -> juce::ValueTree
@@ -5147,11 +5112,11 @@ void PianoRollComponent::NoteGridComponent::paint (juce::Graphics& g)
         const int editing_note_id = _owner._edit_state.mode != EditMode::kNone
                                         ? _owner._edit_state.note_id
                                         : -1;
-        // 【第 32 轮·性能】选区查询由每音符 std::find（O(N×M)）改为一次哈希集
+        // 【·性能】选区查询由每音符 std::find（O(N×M)）改为一次哈希集
         // 构建 + O(1) 查询——音符多且选区大时逐帧省掉大量线性扫描。
         const std::unordered_set<int> selected_lookup (
             _owner._selected_note_ids.begin(), _owner._selected_note_ids.end());
-        // 第 84 轮（用户 15）：只画**视口内**的音符。音符上百时绝大多数不在屏幕上，
+        // （用户 15）：只画**视口内**的音符。音符上百时绝大多数不在屏幕上，
         // 之前仍然逐个走 DrawNote（贴图查找 + 2 次 drawImage），白白浪费。
         const int vis_top = _owner._grid_viewport.getViewPositionY();
         const int vis_bottom = vis_top + _owner._grid_viewport.getViewHeight();
@@ -5163,7 +5128,7 @@ void PianoRollComponent::NoteGridComponent::paint (juce::Graphics& g)
             const double length_beats = (double) note.getProperty (kPropNoteLengthBeats);
             const int pitch = (int) note.getProperty (kPropNotePitch);
 
-            // 第 20 轮（用户问题 8）：宽度至少 4px（细音符也点得到），
+            // （用户问题 8）：宽度至少 4px（细音符也点得到），
             // 高度内缩 2px（相邻音高之间自然分开）。
             const int note_id = (int) note.getProperty (kPropNoteId);
             const auto rect = juce::Rectangle<int> ((int) _owner.BeatToX (start_beat),
@@ -5171,30 +5136,30 @@ void PianoRollComponent::NoteGridComponent::paint (juce::Graphics& g)
                                                     juce::jmax (4, (int) (length_beats * px_per_beat)),
                                                     juce::jmax (2, key_height - 2));
 
-            // 第 84 轮：视口外直接跳过（水平/垂直都判）。
+            // 视口外直接跳过（水平/垂直都判）。
             if (rect.getRight() < vis_left || rect.getX() > vis_right
                 || rect.getBottom() < vis_top || rect.getY() > vis_bottom)
                 continue;
 
-            // 超出 pattern 循环长度的音符：忽略（不发声），变暗显示（第 7 轮）。
+            // 超出 pattern 循环长度的音符：忽略（不发声），变暗显示。
             const bool out_of_loop = loop_beats > 0.0 && start_beat >= loop_beats;
             const bool selected = selected_lookup.count (note_id) != 0;
             const bool editing = note_id == editing_note_id;
 
-            // 第 20 轮（用户问题 8）：渐变色 + 右端圆角（见 DrawNote 的说明）。
+            // （用户问题 8）：渐变色 + 右端圆角（见 DrawNote 的说明）。
             NoteDrawStyle style;
             style.base = note_colour;
             style.selected = selected || editing;
             style.dimmed = out_of_loop;
-            // 第 83 轮 B13：把力度交给 DrawNote，让填充 alpha 随力度变化。
-            // 第 85/95 轮的"幽灵模式强制不透明"是权宜之计 —— 真因是幽灵层污染
-            // Graphics 状态（第 95 轮 ScopedSaveState 已根治）。
-            // 第 99 轮（用户："音符随音量逐渐变透明的效果消失了"）：恢复力度透明。
-            // 第 106 轮：逐音符力度（缺属性 = 0.8，避免画成"全透明"又听不见）。
+            // B13：把力度交给 DrawNote，让填充 alpha 随力度变化。
+            // "幽灵模式强制不透明"曾是权宜之计 —— 真因是幽灵层污染
+            // Graphics 状态（ ScopedSaveState 已根治）。
+            // （用户："音符随音量逐渐变透明的效果消失了"）：恢复力度透明。
+            // 逐音符力度（缺属性 = 0.8，避免画成"全透明"又听不见）。
             style.velocity = juce::jlimit (0.0f, 1.0f,
                                            (float) (double) note.getProperty (kPropNoteVelocity, 0.8));
             //==========================================================================
-            // 第 97 轮：只**读**状态表（更新已移到 UpdateNoteEffectStates）。
+            // 只**读**状态表（更新已移到 UpdateNoteEffectStates）。
             // 视口外的音符照样有正确状态，但这里被 continue 掉不画 —— 不会出现
             // "状态一半更新一半残留"导致的错误渲染。
             //==========================================================================
@@ -5210,7 +5175,7 @@ void PianoRollComponent::NoteGridComponent::paint (juce::Graphics& g)
                     if (st.touch_ms > 0.0)
                     {
                         // 刚碰到开头：整块猛地变亮后按 200ms 指数回落。
-                        // 第 103 轮 e（用户："让音符瞬间变亮的峰值变为原来的 125%"）：
+                        // e（用户："让音符瞬间变亮的峰值变为原来的 125%"）：
                         // 峰值 0.45f → 0.5625f。上限 clamp 0.6f 仍留有余量，不会被截。
                         style.flash = 0.5625f * (float) std::exp (
                             -juce::jmax (0.0, now_ms - st.touch_ms) / 200.0);
@@ -5221,7 +5186,7 @@ void PianoRollComponent::NoteGridComponent::paint (juce::Graphics& g)
                     }
                     else if (st.leave_ms > 0.0)
                     {
-                        // 离开：拖影停在原地，按 260ms 更快衰减（第 97 轮用户第 4 项）。
+                        // 离开：拖影停在原地，按 260ms 更快衰减（用户第 4 项）。
                         const float fade = (float) std::exp (
                             -juce::jmax (0.0, now_ms - st.leave_ms) / 260.0);
                         style.trail_end_px = ClampEffectX (
@@ -5257,12 +5222,11 @@ void PianoRollComponent::NoteGridComponent::paint (juce::Graphics& g)
     }
 
     // 播放指针（本地：仅在钢琴窗内操作时移动）
-    //
-    // 第 93 轮（用户第 8 项）：按参考图加粗到 4px，并加一圈很淡的白色外光 ——
+    // （用户第 8 项）：按参考图加粗到 4px，并加一圈很淡的白色外光 ——
     // 参考图里橙线两侧是"发亮"的，纯 2px 实线看起来只是一根线，不像"正在扫"的光标。
     {
         const float x = (float) _owner.BeatToX (_owner._local_playhead_beats);
-        // 第 94 轮（用户第 4 项）：按参考图 —— 5px 橙芯 + 两侧各 1px 白边 + 极淡外光。
+        // （用户第 4 项）：按参考图 —— 5px 橙芯 + 两侧各 1px 白边 + 极淡外光。
         // 旧版是 4px 纯橙 + 两层很宽的白色矩形，看起来像"贴了一条半透明白胶带"。
         if (x > -12.0f && x < (float) getWidth() + 12.0f)
         {
@@ -5281,7 +5245,7 @@ void PianoRollComponent::NoteGridComponent::paint (juce::Graphics& g)
     g.setColour (august::ui::Theme::Shade (august::ui::Theme::Current().grid_line, 0.5f));
     g.drawVerticalLine ((int) _owner.BeatToX (clip_length), 0.0f, (float) getHeight());
 
-    // pattern 循环结束线（第 7 轮：pattern 内钢琴窗；与时间线 loop 边界一致）。
+    // pattern 循环结束线（pattern 内钢琴窗；与时间线 loop 边界一致）。
     if (_owner._pattern_loop_beats > 0.0)
     {
         g.setColour (august::ui::Theme::Current().warning.withAlpha (0.7f));
@@ -5296,51 +5260,60 @@ void PianoRollComponent::NoteGridComponent::mouseDown (const juce::MouseEvent& e
     if (! _owner.GetClip().isValid())
         return;
 
+    UpdateHoverCursor (event.mods);
+
     // 右键：橡皮擦模式——删除路径上的所有音符（按下即删悬停音符，拖动沿路径删）。
-    // Alt+点击：删除悬停音符。
-    if (event.mods.isPopupMenu() || event.mods.isAltDown())
+    if (event.mods.isPopupMenu())
     {
-        if (event.mods.isPopupMenu())
-        {
-            _owner._edit_state.mode = EditMode::kErase;
-            _owner._edit_state.note_id = -1;
-            EraseNoteAt (event.position);
-        }
-        else
-        {
-            const int note_id = _owner.HitTestNote (event.position);
-            if (note_id >= 0)
-                _owner._model.RemoveNote (_owner._clip_id, note_id);
-        }
+        _owner._edit_state.mode = EditMode::kErase;
+        _owner._edit_state.note_id = -1;
+        EraseNoteAt (event.position);
+        return;
+    }
+
+    // Alt + 左键 = 画笔模式。按下即在该格放一个音符，
+    // 拖动时沿笔路径续画（不再是旧的 Alt+点击删除；删除用右键橡皮擦）。
+    if (event.mods.isAltDown() && event.mods.isLeftButtonDown())
+    {
+        _owner.grabKeyboardFocus();
+        _owner._pan_view_state = PanViewState {};
+        _owner._edit_state = EditState {};
+        _owner._edit_state.brush_active = true;
+        _owner._edit_state.brush_last_pos = event.position;
+        _owner._model.BeginUndoTransaction (juce::String (u8"画笔画音符"));
+        _owner.PaintBrushNoteAt (event.position);
+        UpdateHoverCursor (event.mods);
+        _owner._note_grid.repaint();
         return;
     }
 
     if (! event.mods.isLeftButtonDown())
         return;
 
-    // 第 84 轮 ⑥：新手势开始，先清掉上一次的"平移视图"状态
+    // ⑥：新手势开始，先清掉上一次的"平移视图"状态
     //（若上一次的 mouseUp 丢在窗口外，不能让下一次拖音符被误判成平移）。
     _owner._pan_view_state = PanViewState {};
 
-    // 第 15 轮：力度/声像条已独立为固定页脚 LaneComponent，本组件不再处理它
+    // 力度/声像条已独立为固定页脚 LaneComponent，本组件不再处理它
     // （旧实现的 IsInLane 分支基于滚动内容坐标，条区在视口外时判断失效）。
 
     const double click_beat = _owner.XToBeat (event.position.x);
     const int click_pitch = _owner.GetPitchAtY (event.position.y);
     const int hit_note_id = _owner.HitTestNote (event.position);
 
-    // 第 19 轮（用户问题 8）：切开工具。打开时，左键点击 = 在**点击位置**
+    // （用户问题 8）：切开工具。打开时，左键点击 = 在**点击位置**
     // （吸附到当前网格）把所有选中音符切开；点到的那个音符若没被选中，
     // 就先只切它自己（不然"点了没反应"）。
-    //
-    // 第 27 轮（**用户报告"音符没法左右移动了"的修复**）：切分**推迟到 mouseUp**。
+    // （**用户报告"音符没法左右移动了"的修复**）：切分**推迟到 mouseUp**。
     // 旧实现按下就切、然后 return —— 只要这个开关是打开的，"拖动音符"这个
     // 最常用的手势就被整条吞掉，音符完全动不了（而开关很小，误触后很难察觉）。
     // 现在：空白处照旧立刻切（那里没音符可拖）；点到音符上时只记下意图，
     // 由 mouseDrag（移动过 → 取消切分）与 mouseUp（没移动 → 执行切分）来决断。
     if (_owner._split_tool_button.getToggleState())
     {
-        const double cut_beat = _owner.LocalSnapBeatToGrid (click_beat);
+        // 切割时按住 Shift 不对齐网格。
+        const double cut_beat = event.mods.isShiftDown() ? click_beat
+                                                         : _owner.LocalSnapBeatToGrid (click_beat);
         std::vector<int> targets = _owner.GetSelectedNoteIds();
         if (std::find (targets.begin(), targets.end(), hit_note_id) == targets.end()
             && hit_note_id >= 0)
@@ -5366,7 +5339,7 @@ void PianoRollComponent::NoteGridComponent::mouseDown (const juce::MouseEvent& e
 
     _owner.grabKeyboardFocus();
     _owner._model.BeginUndoTransaction ("edit notes");
-    // 第 15 轮：记录本次交互的吸附偏好（Shift = 自由），供拖拽与 mouseUp 共用。
+    // 记录本次交互的吸附偏好（Shift = 自由），供拖拽与 mouseUp 共用。
     _owner._edit_state.snap_enabled = ! event.mods.isShiftDown();
 
     // Ctrl+左键空白处：开始框选音符（框选操作会移动播放指针）。
@@ -5382,7 +5355,7 @@ void PianoRollComponent::NoteGridComponent::mouseDown (const juce::MouseEvent& e
     }
 
     // 编辑已有音符（移动/改长/新建）：不移动播放指针——编辑操作不应影响播放位置
-    // （#2：新建不跳指针；本轮修复：移动/拖动音符也不跳指针）。
+    // （#2：新建不跳指针；修复：移动/拖动音符也不跳指针）。
 
     if (hit_note_id >= 0)
     {
@@ -5394,7 +5367,7 @@ void PianoRollComponent::NoteGridComponent::mouseDown (const juce::MouseEvent& e
         const double note_length = (double) note.getProperty (kPropNoteLengthBeats);
         const int note_pitch = (int) note.getProperty (kPropNotePitch);
 
-        // 第 124 轮（用户："多选统一用 ctrl"）：Ctrl+点音符 = 切换加入/移出；
+        // （用户："多选统一用 ctrl"）：Ctrl+点音符 = 切换加入/移出；
         // 普通点击已选中的音符保留整组选区，否则只选这一个。
         const auto sel_pos = std::find (_owner._selected_note_ids.begin(),
                                         _owner._selected_note_ids.end(), hit_note_id);
@@ -5418,12 +5391,12 @@ void PianoRollComponent::NoteGridComponent::mouseDown (const juce::MouseEvent& e
         _owner._edit_state.note_original_length = note_length;
         _owner._edit_state.note_original_pitch = note_pitch;
 
-        // 第 20 轮（用户问题 4）：本次拖拽要**同步移动底部对应条**。
+        // （用户问题 4）：本次拖拽要**同步移动底部对应条**。
         // 只对"拖拽目标本身被选中"的情况生效（否则拖一个未选中的音符会连带
         // 改掉别的音符的力度/声像——那属于误伤）。
         const double note_velocity = (double) note.getProperty (kPropNoteVelocity, 0.8);
         const double note_pan = (double) note.getProperty (kPropNotePan, 0.0);
-        // 第 84 轮 ②：初值必须按**当前 lane 模式**取，而且这里也顺手暴露了
+        // ②：初值必须按**当前 lane 模式**取，而且这里也顺手暴露了
         // "表情 lane 立即生效"的第二个真因 —— 旧实现只区分力度/声像，
         // 于是表情模式下按住音符一拖，会把 `pan * 0.5 + 0.5` 写进 expression，
         // 表情值被声像值改写（看起来就是"改表情没效果 / 表情乱跳"）。
@@ -5438,7 +5411,7 @@ void PianoRollComponent::NoteGridComponent::mouseDown (const juce::MouseEvent& e
                        : (float) note_expression);
 
         // 右缘：改长度；否则移动。
-        // 第 116 轮（用户："音符拉长的判定区大一点"）：原来固定 6px，短音符
+        // （用户："音符拉长的判定区大一点"）：原来固定 6px，短音符
         //（一格 = 十几像素）几乎点不中。现在取音符宽度的 35%，夹在 4..10px：
         // 长音符有 10px 好点，短音符也不会整条都变成"拉伸区"（那样就拖不动了）。
         const float note_px = juce::jmax (0.0f,
@@ -5474,7 +5447,7 @@ void PianoRollComponent::NoteGridComponent::mouseDown (const juce::MouseEvent& e
                         (int) selected_note.getProperty (kPropNotePitch),
                         (double) selected_note.getProperty (kPropNoteStartBeat),
                         (double) selected_note.getProperty (kPropNoteLengthBeats),
-                        // 第 20 轮（用户问题 4）：力度/声像一起收集——
+                        // （用户问题 4）：力度/声像一起收集——
                         // 移动音符时底部条要跟着动（见 mouseDrag 的 kMove）。
                         (double) selected_note.getProperty (kPropNoteVelocity, 0.8),
                         (double) selected_note.getProperty (kPropNotePan, 0.0));
@@ -5485,19 +5458,19 @@ void PianoRollComponent::NoteGridComponent::mouseDown (const juce::MouseEvent& e
     else
     {
         //==========================================================================
-        // 第 85 轮修正（用户："钢琴窗不能正常放置音符了，变成了拖动"）：
-        // 第 84 轮把"空白处拖动"改成了平移视图 —— 那是**节点图**的需求
+        // 修正（用户："钢琴窗不能正常放置音符了，变成了拖动"）：
+        // 把"空白处拖动"改成了平移视图 —— 那是**节点图**的需求
         //（用户说的"流程图"），钢琴窗不该这样。现在恢复钢琴窗的老手感：
-        //   · 按下空白处 = 立刻放一个音符（一个网格单元长）；
-        //   · 继续拖动 = 拉长这个音符（走 kResize 分支，与拖右缘同一条代码）；
-        //   · 平移视图改用**中键拖动**（见 mouseDrag 的 kPan 分支）。
+        // · 按下空白处 = 立刻放一个音符（一个网格单元长）；
+        // · 继续拖动 = 拉长这个音符（走 kResize 分支，与拖右缘同一条代码）；
+        // · 平移视图改用**中键拖动**（见 mouseDrag 的 kPan 分支）。
         //==========================================================================
         _owner._selected_note_ids.clear();
         _owner._edit_state.mode = EditMode::kNone;
         _owner._edit_state.snap_enabled = ! event.mods.isShiftDown();
 
         //==========================================================================
-        // 第 85 轮（用户 6）：开着"看其他轨道"时，点幽灵音符 = 跳到那条轨道那个片段，
+        // （用户 6）：开着"看其他轨道"时，点幽灵音符 = 跳到那条轨道那个片段，
         // 并把播放头停在这个音符上（切换后立刻听到的是这里，省掉重新找位置）。
         //==========================================================================
         {
@@ -5562,24 +5535,24 @@ void PianoRollComponent::NoteGridComponent::mouseDown (const juce::MouseEvent& e
 }
 
 //==============================================================================
-// 第 84 轮 ⑥：空白处"单击"建音符（从 mouseUp 调用，拖动则走平移）。
+// ⑥：空白处"单击"建音符（从 mouseUp 调用，拖动则走平移）。
 // 逻辑与原 mouseDown 的空白分支一致：起点吸附网格、长度 = 一个网格单元。
 // 试听在 mouseDown 按下时就已开始，由调用方（mouseUp）负责收掉。
 //==============================================================================
-// 第 87 轮：原地切换片段（不重建窗口）。
+// 原地切换片段（不重建窗口）。
 // 只重置"与片段绑定"的状态（选区/编辑态/框选/试听），**保留**缩放、网格、lane 模式、
 // 滚动位置 —— 这正是用户要的"无缝"。
 //==============================================================================
 void PianoRollComponent::SetCurrentClip (int track_id, int clip_id, double pattern_loop_beats)
 {
-    // 第 131 轮：换片段后候选集合要重算（交集随时间区间变化）。
+    // 换片段后候选集合要重算（交集随时间区间变化）。
     if (track_id == _track_id && clip_id == _clip_id)
         return;
 
     // 收掉正在试听的音（旧片段的音符不能继续响）。
     if (_edit_state.preview_pitch >= 0 && OnPreviewNoteOff)
         OnPreviewNoteOff (_edit_state.preview_pitch);
-    EndMoveAudition();   // 第 155 轮：拖动试听的多音集合（EditState{} 会丢掉发声记录）
+    EndMoveAudition();   // 拖动试听的多音集合（EditState{} 会丢掉发声记录）
     _edit_state = EditState {};
     _selected_note_ids.clear();
     _marquee_state.active = false;
@@ -5607,6 +5580,63 @@ void PianoRollComponent::SetCurrentClip (int track_id, int clip_id, double patte
     _keyboard.repaint();
 }
 
+// Alt+滑动画笔模式。
+void PianoRollComponent::PaintBrushNoteAt (juce::Point<float> position)
+{
+    if (! GetClip().isValid())
+        return;
+    const double raw_beat = XToBeat (position.x);
+    double start = LocalSnapBeatToGrid (raw_beat);
+    if (_pattern_loop_beats > 0.0)
+        start = juce::jmin (start, juce::jmax (0.0, _pattern_loop_beats - kMinNoteBeats));
+    const int pitch = GetPitchAtY (position.y);
+    const double unit = juce::jmax (kMinNoteBeats, GetLocalGridUnitBeats());
+    const auto notes = _model.GetNotesTree (_clip_id);
+    if (notes.isValid())
+    {
+        for (const auto& n : notes)
+        {
+            if ((int) n.getProperty (kPropNotePitch) == pitch
+                && std::abs ((double) n.getProperty (kPropNoteStartBeat) - start) < 1.0e-6)
+                return;   // 这个格子已有音符：不重复放
+        }
+    }
+    _model.AddNote (_clip_id, pitch, start, unit, 0.8);
+}
+
+void PianoRollComponent::PaintBrushStroke (juce::Point<float> from, juce::Point<float> to)
+{
+    const double grid = juce::jmax (kMinNoteBeats, GetLocalGridUnitBeats());
+    const double b0 = XToBeat (from.x);
+    const double b1 = XToBeat (to.x);
+    const int p0 = GetPitchAtY (from.y);
+    const int p1 = GetPitchAtY (to.y);
+    const int pitch_steps = std::abs (p1 - p0);
+    const int beat_steps = (int) std::ceil (std::abs (b1 - b0) / juce::jmax (1.0e-4, grid));
+    const int steps = juce::jmax (pitch_steps, beat_steps);
+    for (int i = 0; i <= steps; ++i)
+    {
+        const float t = steps > 0 ? (float) i / (float) steps : 0.0f;
+        PaintBrushNoteAt ({ from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t });
+    }
+}
+
+void PianoRollComponent::NoteGridComponent::mouseMove (const juce::MouseEvent& event)
+{
+    UpdateHoverCursor (event.mods);
+}
+
+void PianoRollComponent::NoteGridComponent::UpdateHoverCursor (const juce::ModifierKeys& mods)
+{
+    // Alt = 画笔（十字）；Ctrl = 框选（手型）；切开工具 = 十字；其余普通。
+    if (mods.isAltDown() || _owner._split_tool_button.getToggleState())
+        setMouseCursor (juce::MouseCursor::CrosshairCursor);
+    else if (mods.isCtrlDown())
+        setMouseCursor (juce::MouseCursor::PointingHandCursor);
+    else
+        setMouseCursor (juce::MouseCursor::NormalCursor);
+}
+
 int PianoRollComponent::CreateNoteAt (juce::Point<float> position, bool snap_enabled)
 {
     if (! GetClip().isValid())
@@ -5616,12 +5646,12 @@ int PianoRollComponent::CreateNoteAt (juce::Point<float> position, bool snap_ena
     const int pitch = GetPitchAtY (position.y);
 
     double snapped_start = LocalSnapBeatToGrid (click_beat);
-    // pattern 内钢琴窗：音符起点限制在循环长度内（超出部分忽略，第 7 轮）。
+    // pattern 内钢琴窗：音符起点限制在循环长度内（超出部分忽略，）。
     if (_pattern_loop_beats > 0.0)
         snapped_start = juce::jmin (snapped_start,
                                     juce::jmax (0.0, _pattern_loop_beats - kMinNoteBeats));
 
-    // 第 15 轮（用户问题 3）：最小长度 = 一个网格单元（与最细网格一致）。
+    // （用户问题 3）：最小长度 = 一个网格单元（与最细网格一致）。
     const double grid_unit = GetLocalGridUnitBeats();
     const double initial_length = juce::jmax (kMinNoteBeats, grid_unit);
 
@@ -5644,15 +5674,14 @@ int PianoRollComponent::CreateNoteAt (juce::Point<float> position, bool snap_ena
 
 void PianoRollComponent::NoteGridComponent::mouseDrag (const juce::MouseEvent& event)
 {
-    // 第 27 轮（"音符没法左右移动了"的修复，见 mouseDown 里的说明）：
+    // （"音符没法左右移动了"的修复，见 mouseDown 里的说明）：
     // 切开工具的"待切分"状态一旦遇到真实移动就作废 —— 用户在拖，那就是想移动音符。
     // 阈值 4px 与 kCreate 分支的"单击/拖拽"判据保持一致（手抖不算拖）。
     if (_owner._edit_state.split_on_click && event.getDistanceFromDragStart() > 4.0f)
         _owner._edit_state.split_on_click = false;
 
     //==========================================================================
-    // 第 84 轮 ⑥：空白处拖动 = 平移视图（水平/垂直滚动）。
-    //
+    // ⑥：空白处拖动 = 平移视图（水平/垂直滚动）。
     // 用**屏幕坐标**算位移：视口一滚动，NoteGridComponent 自己在窗口里就跟着移动，
     // 用它内部的坐标算增量会变成"滚一下→内容跟着鼠标跑→再滚一下"的正反馈。
     // 屏幕坐标与滚动无关，位移才是用户真正拖了多少。
@@ -5689,6 +5718,14 @@ void PianoRollComponent::NoteGridComponent::mouseDrag (const juce::MouseEvent& e
         return;
     }
 
+    if (_owner._edit_state.brush_active)
+    {
+        _owner.PaintBrushStroke (_owner._edit_state.brush_last_pos, event.position);
+        _owner._edit_state.brush_last_pos = event.position;
+        _owner._note_grid.repaint();
+        return;
+    }
+
     if (_owner._marquee_state.active)
     {
         _owner._marquee_state.current_beat = _owner.XToBeat (event.position.x);
@@ -5721,7 +5758,7 @@ void PianoRollComponent::NoteGridComponent::mouseDrag (const juce::MouseEvent& e
         _owner._edit_state.mode = EditMode::kNone;
         _owner._edit_state.group_drag = false;
         _owner._edit_state.group_notes.clear();
-        _owner.EndMoveAudition();   // 第 155 轮：中止手势时拖动试听也要收掉
+        _owner.EndMoveAudition();   // 中止手势时拖动试听也要收掉
         _owner._note_grid.repaint();
         return;
     }
@@ -5731,10 +5768,9 @@ void PianoRollComponent::NoteGridComponent::mouseDrag (const juce::MouseEvent& e
     const bool snap_enabled = ! event.mods.isShiftDown();
     _owner._edit_state.snap_enabled = snap_enabled;
 
-    // 第 15 轮（用户问题 5）：拖拽到视口上下边缘 24px 内自动垂直滚动，
+    // （用户问题 5）：拖拽到视口上下边缘 24px 内自动垂直滚动，
     // 否则全音域下无法把音符移到当前可见音域之外（C1/C8 需要滚动才能到达）。
-    //
-    // 第 174 轮（测评 §6.5）：旧实现只要指针落在可见区上下 24px 内就滚 ——
+    // （测评 §6.5）：旧实现只要指针落在可见区上下 24px 内就滚 ——
     // 用户只是横着拖长和弦、手落到边界附近，画面就自己滚走；而滚屏会让指针下的
     // 内容音高跟着变，松手时音符落到完全不同的音上。
     // 现在改成：指针仍在可见音域内时**绝不**自动滚屏；只有指针真的拖出可见音域
@@ -5766,13 +5802,13 @@ void PianoRollComponent::NoteGridComponent::mouseDrag (const juce::MouseEvent& e
     {
         case EditMode::kCreate:
         {
-            // 第 84 轮 ⑥：空白处拖动已改为平移视图，音符在 mouseUp 里一次性
+            // ⑥：空白处拖动已改为平移视图，音符在 mouseUp 里一次性
             // 建好（CreateNoteAt 结束时立刻回到 kNone），因此本分支不再被
             // 拖动路径触发；保留它是为了让"建音符 + 拖尾部改长度"这条能力
             // 仍有一个完整入口（将来若加修饰键恢复，逻辑不必重写）。
-            // 第 17 轮（用户问题 9）：单击（未真正移动光标）不得改写音符。
+            // （用户问题 9）：单击（未真正移动光标）不得改写音符。
             // 用 4px 阈值区分"单击"与"拖拽"，避免手抖把刚放下的音符改掉。
-            // 第 20 轮（用户问题 9）：阈值从 3px 提到 4px，并且**只有超过阈值
+            // （用户问题 9）：阈值从 3px 提到 4px，并且**只有超过阈值
             // 才允许改写音符头/长度**——旧实现下"放置后鼠标稍微一动"就会走进
             // 下面的重算分支，音符头于是被往前挪一小段时值。
             if (! _owner._edit_state.did_drag)
@@ -5785,13 +5821,12 @@ void PianoRollComponent::NoteGridComponent::mouseDrag (const juce::MouseEvent& e
 
             // 音符尾部对齐网格（按住 Shift 自由）。
             const double end_beat = snap_enabled ? _owner.LocalSnapBeatToGrid (beat) : beat;
-            // 第 20 轮（用户问题 9）：**音符头固定不动**。
-            //
+            // （用户问题 9）：**音符头固定不动**。
             // 旧实现把"起点"也按落点重算（length < 最小长度时甚至反过来改起点），
             // 于是放置音符后只要鼠标动一下，音符头就会往前挪一小段时值 ——
             // 用户看到的就是"音符头错误的向前移了一小段"。现在语义收紧为：
-            //   按下时的吸附起点 = 这个音符的起点（除非用户显式拖到起点左边）；
-            //   拖拽只决定尾部。
+            // 按下时的吸附起点 = 这个音符的起点（除非用户显式拖到起点左边）；
+            // 拖拽只决定尾部。
             double start = _owner._edit_state.note_original_start;
             double length = end_beat - start;
             if (length < kMinNoteBeats)
@@ -5809,7 +5844,7 @@ void PianoRollComponent::NoteGridComponent::mouseDrag (const juce::MouseEvent& e
                 _owner._edit_state.note_original_start = start;
             }
 
-            // 第 17 轮（用户问题 9 的"真正影响时值"部分）：模型层把长度下限钳在
+            // （用户问题 9 的"真正影响时值"部分）：模型层把长度下限钳在
             // 0.25 拍（十六分音符），网格比它更细时（1/32、1/64）鼠标拖出的
             // 短音符会被 Model 抬高到 0.25 —— 看起来就是"放置后长度自己变了"。
             // 这里以**当前网格单元**为下限，与模型同值或更细，保证所见即所得。
@@ -5849,7 +5884,7 @@ void PianoRollComponent::NoteGridComponent::mouseDrag (const juce::MouseEvent& e
                                                       - _owner._edit_state.drag_offset_pitch
                                                       - _owner._edit_state.note_original_pitch);
 
-            // 第 155 轮（用户："移动音符也要有试听"）：超过 4px 才算真的在拖，
+            // （用户："移动音符也要有试听"）：超过 4px 才算真的在拖，
             // 单击不改音高也就不该发声（JUCE 在"按下-松开未移动"时也会派发一次
             // mouseDrag）。判定与 kResize 分支同款，复用同一个 did_drag 标志。
             if (! _owner._edit_state.did_drag)
@@ -5864,26 +5899,23 @@ void PianoRollComponent::NoteGridComponent::mouseDrag (const juce::MouseEvent& e
             if (_owner._edit_state.group_drag)
             {
                 // 群组移动：吸附量化整体位移（保持音符相对间距，不逐个吸附导致错位）。
-                //
-                // 第 28 轮（用户报告"**框选的多个音符无法左右移动**"）：这里原先写的是
-                //     LocalSnapBeatToGrid (delta_beats)
+                // （用户报告"**框选的多个音符无法左右移动**"）：这里原先写的是
+                // LocalSnapBeatToGrid (delta_beats)
                 // 但那个函数是给**绝对拍位**用的（`jmax(0, floor(x/unit)*unit)`）。
                 // 拿它吸附"位移量"有两个致命后果：
-                //   · 向左的位移是**负数** → 被 `jmax(0, …)` 夹成 0 → **完全不能左移**；
-                //   · 不足一个网格单位的位移 → `floor` 成 0 → 看起来"拖不动"。
+                // · 向左的位移是**负数** → 被 `jmax(0, …)` 夹成 0 → **完全不能左移**；
+                // · 不足一个网格单位的位移 → `floor` 成 0 → 看起来"拖不动"。
                 // 于是框选一堆音符之后只能原地不动（或只能往右跳整格）。
-                //
                 // 正确做法：把位移量吸附到"**围绕 0 的最近网格倍数**"（round 保留正负），
                 // 再整体夹紧一次，保证没有音符被推到 0 之前（否则相对间距会被破坏）。
-                // 第 45 轮（用户报告"框选多个音符移动**有时会偏离网格**"）：
+                // （用户报告"框选多个音符移动**有时会偏离网格**"）：
                 // 旧实现量化的是**位移量** `delta_beats`，结果 = 锚点原位置 + 网格倍数。
                 // 锚点本来在网格上时没问题；但它一旦**不在网格上**（录制/humanize/导入 MIDI/
                 // 上一次拖动留下的微小误差），量化位移只会把这个偏差**原样保留** ——
                 // 拖多少次都回不到网格上，甚至每次再叠一点，表现就是"有时偏了"。
-                //
                 // 正确做法（主流 DAW）：量化**锚点音符的落点**，再由落点反推位移。
-                //   · 被抓住的那个音符一定落在网格上；
-                //   · 其余音符只跟随同一个位移 ⇒ **相对间距不变**（和弦/微差不会被抹平）。
+                // · 被抓住的那个音符一定落在网格上；
+                // · 其余音符只跟随同一个位移 ⇒ **相对间距不变**（和弦/微差不会被抹平）。
                 double snapped_delta = delta_beats;
                 if (snap_enabled)
                 {
@@ -5900,7 +5932,7 @@ void PianoRollComponent::NoteGridComponent::mouseDrag (const juce::MouseEvent& e
                     if (min_start + snapped_delta < 0.0)
                         snapped_delta = -min_start;   // 整组贴到 0，保持间距
                 }
-                // 第 46 轮（性能）：位移**没变**就整个跳过（网格内拖动时绝大多数事件都命中）。
+                // （性能）：位移**没变**就整个跳过（网格内拖动时绝大多数事件都命中）。
                 if (_owner._edit_state.group_move_applied
                     && snapped_delta == _owner._edit_state.group_move_delta_beats
                     && delta_pitch == _owner._edit_state.group_move_delta_pitch)
@@ -5916,7 +5948,7 @@ void PianoRollComponent::NoteGridComponent::mouseDrag (const juce::MouseEvent& e
                     const int g_id = std::get<0> (entry);
                     const int g_pitch = std::get<1> (entry);
                     const double g_start = std::get<2> (entry);
-                    // 第 20 轮（用户问题 4）：群组移动逐个保留自己的力度/声像
+                    // （用户问题 4）：群组移动逐个保留自己的力度/声像
                     // （不统一改成拖拽目标的值——那会破坏整组的相对动态）。
                     const double g_velocity = std::get<4> (entry);
                     const double g_pan = std::get<5> (entry);
@@ -5939,7 +5971,7 @@ void PianoRollComponent::NoteGridComponent::mouseDrag (const juce::MouseEvent& e
                                             juce::jlimit (kBottomPitch, kTopPitch,
                                                           _owner.GetPitchAtY (event.position.y)
                                                               - _owner._edit_state.drag_offset_pitch));
-                // 第 20 轮（用户问题 4）：移动音符时**同步移动**该音符在底部
+                // （用户问题 4）：移动音符时**同步移动**该音符在底部
                 // 力度/声像条上的条与手柄——手柄位置本来就跟着起点走，
                 // 这里显式把"值"按手势高度写回去，于是"移动音符"这件事
                 // 在两类视图里是同一个手势。
@@ -5959,7 +5991,7 @@ void PianoRollComponent::NoteGridComponent::mouseDrag (const juce::MouseEvent& e
 
             if (_owner._edit_state.group_drag)
             {
-                // 第 46 轮（性能）：位移没变就不用逐个重算/重写（同 kMove 的说明）。
+                // （性能）：位移没变就不用逐个重算/重写（同 kMove 的说明）。
                 if (_owner._edit_state.group_resize_applied
                     && delta_beats == _owner._edit_state.group_resize_delta_beats)
                 {
@@ -5987,8 +6019,7 @@ void PianoRollComponent::NoteGridComponent::mouseDrag (const juce::MouseEvent& e
             else
             {
                 //==========================================================================
-                // 第 92 轮（用户："放置音符时鼠标移动到起点前面要把音符起点前移"）。
-                //
+                // （用户："放置音符时鼠标移动到起点前面要把音符起点前移"）。
                 // 旧实现只按"尾部位移"改长度：光标越过起点后 raw_end < 起点，
                 // 长度被夹到 kMinNoteBeats、起点却不动 —— 用户看到"音符缩成一个点，
                 // 继续往左拖也没用"。现在：光标落到起点左侧时**起点跟着走**，
@@ -6029,10 +6060,10 @@ void PianoRollComponent::NoteGridComponent::mouseDrag (const juce::MouseEvent& e
                 }
                 _owner._model.SetNoteLengthBeats (_owner._clip_id, _owner._edit_state.note_id, length);
 
-                // 第 87 轮（用户："放音符时上下移动鼠标能切换音高"）：
+                // （用户："放音符时上下移动鼠标能切换音高"）：
                 // 只有"空白处按下新建"的手势才用纵向位移定音高；拖已有音符的右缘
                 // 只改长度 —— 否则调长度时手一抖音高就变了（那是个更糟的 bug）。
-                // 第 89 轮：判定"本次是空白新建手势"不用额外 bool（它会被别处
+                // 判定"本次是空白新建手势"不用额外 bool（它会被别处
                 // 的 EditState 重置吃掉），而用 preview_pitch —— 只有空白按下建音符
                 // 时才 >= 0，拖已有音符的右缘一直是 -1。
                 if (_owner._edit_state.created_by_drag
@@ -6045,7 +6076,7 @@ void PianoRollComponent::NoteGridComponent::mouseDrag (const juce::MouseEvent& e
                                                     new_pitch);
                         _owner._edit_state.note_original_pitch = new_pitch;
 
-                        // 第 88 轮（用户："更改音高同样更改试听的音符，你不要乱删我的功能"）：
+                        // （用户："更改音高同样更改试听的音符，你不要乱删我的功能"）：
                         // 拖动换音高时，正在试听的那个音也要跟着换 —— 先收旧音再发新音，
                         // 否则用户听到的还是按下时那个音高（"改了没反应"）。
                         if (_owner._edit_state.preview_pitch >= 0)
@@ -6075,8 +6106,15 @@ void PianoRollComponent::NoteGridComponent::mouseDrag (const juce::MouseEvent& e
 
 void PianoRollComponent::NoteGridComponent::mouseUp (const juce::MouseEvent& event)
 {
+    if (_owner._edit_state.brush_active)
+    {
+        _owner._edit_state.brush_active = false;
+        UpdateHoverCursor (event.mods);
+        _owner._note_grid.repaint();
+        return;
+    }
     //==========================================================================
-    // 第 89 轮（用户："放音符时上下拖要换音高"）：在**抬起时**用最终位置再定一次音高。
+    // （用户："放音符时上下拖要换音高"）：在**抬起时**用最终位置再定一次音高。
     // 拖动途中每帧也算（见 kResize 分支），但鼠标事件的 y 在某些缩放下取整后
     // 可能一直落在同一行，抬起时补一次最稳 —— 用户要的是"拖到哪就是哪个音"。
     //==========================================================================
@@ -6093,7 +6131,7 @@ void PianoRollComponent::NoteGridComponent::mouseUp (const juce::MouseEvent& eve
         _owner._edit_state.created_by_drag = false;
     }
 
-    // 第 27 轮（"音符没法左右移动了"的修复）：切开工具的延迟执行。
+    // （"音符没法左右移动了"的修复）：切开工具的延迟执行。
     // 拖到这里还没被 mouseDrag 取消，说明用户确实只是"点了一下" → 执行切分。
     // 单击不该留下任何拖拽残留状态，所以这里把编辑状态一并复位。
     if (_owner._edit_state.split_on_click)
@@ -6121,9 +6159,9 @@ void PianoRollComponent::NoteGridComponent::mouseUp (const juce::MouseEvent& eve
     }
 
     //==========================================================================
-    // 第 84 轮 ⑥：空白处的鼠标手势收尾。
-    //   · 拖动过（panning）→ 只是平移视图，什么都不建；
-    //   · 没拖动（= 单击）→ 在按下点放一个音符（原"单击放音符"语义）。
+    // ⑥：空白处的鼠标手势收尾。
+    // · 拖动过（panning）→ 只是平移视图，什么都不建；
+    // · 没拖动（= 单击）→ 在按下点放一个音符（原"单击放音符"语义）。
     //==========================================================================
     if (_owner._pan_view_state.active)
     {
@@ -6150,14 +6188,12 @@ void PianoRollComponent::NoteGridComponent::mouseUp (const juce::MouseEvent& eve
 
     if (_owner._marquee_state.active)
     {
-        // 【第 31 轮·用户要求】Ctrl+拖拽 = 对框选区域内音符的选中状态**取反**：
+        // 【·用户要求】Ctrl+拖拽 = 对框选区域内音符的选中状态**取反**：
         // 矩形内"未选中 → 选中、已选中 → 取消"；矩形外音符保持原状。
-        //
         // 旧实现是"clear + 追加矩形内音符"= 替换语义：想给现有选区**补选**或
         // **减选**几个音符，只能一次框完，否则先前的选择全部丢失 —— 能用但
-        // 不流畅。改为 xor 后：选区保持到"放置新音符"（第 84 轮：单击空白处
+        // 不流畅。改为 xor 后：选区保持到"放置新音符"（单击空白处
         // 建音符，见 CreateNoteAt）或用户显式单选 / Ctrl+A / 删除为止，中途不被清空。
-        //
         // 实现基于一个不变量：从 mouseDown 进入框选到 mouseUp 之间没有任何
         // 代码改动 _selected_note_ids（mouseDown 的 Ctrl 分支只置 marquee 状态，
         // mouseDrag 只更新矩形终点），因此直接以当前选区为 xor 基准，无需快照。
@@ -6167,6 +6203,7 @@ void PianoRollComponent::NoteGridComponent::mouseUp (const juce::MouseEvent& eve
         const int bottom_pitch = juce::jmin (_owner._marquee_state.start_pitch, _owner._marquee_state.current_pitch);
 
         std::vector<int> selection = _owner._selected_note_ids;
+        bool hit_any = false;
         const auto notes = _owner._model.GetNotesTree (_owner._clip_id);
         if (notes.isValid())
         {
@@ -6179,6 +6216,7 @@ void PianoRollComponent::NoteGridComponent::mouseUp (const juce::MouseEvent& eve
                 if (start_beat < right && start_beat + length_beats > left
                     && pitch <= top_pitch && pitch >= bottom_pitch)
                 {
+                    hit_any = true;
                     const int note_id = (int) note.getProperty (kPropNoteId);
                     const auto it = std::find (selection.begin(), selection.end(), note_id);
                     if (it != selection.end())
@@ -6188,6 +6226,9 @@ void PianoRollComponent::NoteGridComponent::mouseUp (const juce::MouseEvent& eve
                 }
             }
         }
+        // 空框选（没碰到任何音符）取消当前所有选中。
+        if (! hit_any)
+            selection.clear();
         _owner._selected_note_ids = std::move (selection);
 
         _owner._marquee_state.active = false;
@@ -6205,14 +6246,13 @@ void PianoRollComponent::NoteGridComponent::mouseUp (const juce::MouseEvent& eve
             _owner.OnPreviewNoteOff (_owner._edit_state.preview_pitch);
         _owner._edit_state.preview_pitch = -1;
     }
-    _owner.EndMoveAudition();   // 第 155 轮：拖动试听（含和弦）在松手时收掉
+    _owner.EndMoveAudition();   // 拖动试听（含和弦）在松手时收掉
 
     // 移动结束时吸附起点到网格（按住 Shift 保持自由位置）。
     // 群组移动已在拖拽中按量化位移移动（保持相对间距），此处不再逐个吸附。
-    // 第 15 轮：改用 mouseDown 时记录的吸附偏好——mouseUp 的 event.mods 在
+    // 改用 mouseDown 时记录的吸附偏好——mouseUp 的 event.mods 在
     // 某些平台上已不可靠，会与拖拽中的吸附决策不一致。
-    //
-    // 第 17 轮（用户问题 9，根因之一）：这里曾经用 LocalSnapBeatToGrid（= floor）
+    // （用户问题 9，根因之一）：这里曾经用 LocalSnapBeatToGrid（= floor）
     // 对**已经吸附过的**起点再吸附一次。floor 只向下取整，而拖拽期间起点是
     // 由整数倍网格位移算出来的、可能带 1e-16 级浮点尾差；floor 会把它再降一格
     // → 音符头"往前（更早）移动一部分"，且长度随之变长（真的改变时值）。
@@ -6242,7 +6282,7 @@ void PianoRollComponent::NoteGridComponent::mouseUp (const juce::MouseEvent& eve
     _owner._edit_state.group_drag = false;
     _owner._edit_state.did_drag = false;
     _owner._edit_state.group_notes.clear();
-    // 第 20 轮（用户问题 4）：结束"移动同步驱动底部条"的状态。
+    // （用户问题 4）：结束"移动同步驱动底部条"的状态。
     _owner._edit_state.drag_links_lane = false;
     _owner._note_grid.repaint();
 }
@@ -6261,14 +6301,14 @@ void PianoRollComponent::NoteGridComponent::EraseNoteAt (juce::Point<float> posi
 void PianoRollComponent::NoteGridComponent::mouseWheelMove (const juce::MouseEvent& event,
                                                            const juce::MouseWheelDetails& wheel)
 {
-    // 第 17 轮（用户问题 11）：横向与纵向缩放可分别调整。
-    //   Ctrl+滚轮          = 仅横向（拍宽）
-    //   Ctrl+Shift+滚轮    = 仅纵向（键高）
-    //   Ctrl+Alt+滚轮      = 横纵等比（旧行为，保留）
-    //   无修饰键            = 普通滚动
+    // （用户问题 11）：横向与纵向缩放可分别调整。
+    // Ctrl+滚轮          = 仅横向（拍宽）
+    // Ctrl+Shift+滚轮    = 仅纵向（键高）
+    // Ctrl+Alt+滚轮      = 横纵等比（旧行为，保留）
+    // 无修饰键            = 普通滚动
     if (! event.mods.isCtrlDown())
     {
-        // 第 129 轮（用户："让我在绘制区也能左右滚动钢琴窗"）：
+        // （用户："让我在绘制区也能左右滚动钢琴窗"）：
         // Shift+滚轮 = 横向滚动（Viewport 自己只做纵向），否则仍交给视口。
         if (event.mods.isShiftDown() || std::abs (wheel.deltaX) > std::abs (wheel.deltaY))
         {
@@ -6322,7 +6362,7 @@ void PianoRollComponent::PasteNotes()
         min_start = juce::jmin (min_start, std::get<1> (entry));
 
     //==========================================================================
-    // 第 136 轮（用户："让我可以跨窗口复制粘贴剪切音符"）：
+    // （用户："让我可以跨窗口复制粘贴剪切音符"）：
     // 剪贴板本身是 `static`（跨窗口共用），但落点用的是**本窗口的播放头**。
     // 如果这个窗口的播放头在片段范围之外（刚从别的窗口切过来、还没点标尺），
     // 音符会全落到片段外面的负拍/超长拍上 —— 看起来就是"粘贴没反应"。
@@ -6346,7 +6386,7 @@ void PianoRollComponent::PasteNotes()
                                             std::get<2> (entry), std::get<3> (entry));
         if (note_id > 0)
         {
-            // 第 14 轮：粘贴声像。
+            // 粘贴声像。
             _model.SetNotePan (_clip_id, note_id, std::get<4> (entry));
             _selected_note_ids.push_back (note_id);
         }
@@ -6396,20 +6436,18 @@ bool PianoRollComponent::keyPressed (const juce::KeyPress& key)
     const auto modifiers = key.getModifiers();
     const int code = key.getKeyCode();
 
-    // 空格 = 播放/暂停（第 4 轮）。
-    //
+    // 空格 = 播放/暂停。
     //==========================================================================
-    // 第 92 轮（用户："空格和开始键试听不同步，会卡出同时播放，空格试听橙色竖线不动"）。
-    //
+    // （用户："空格和开始键试听不同步，会卡出同时播放，空格试听橙色竖线不动"）。
     // 真因：空格走 `OnToggleAudition`（引擎的"片段试听"），▶ 走 `OnPlayClicked`
     //（PlayMode 播放）。两条完全独立的播放路径：
-    //   · 互不知情 → 先按空格再按 ▶ = 两路同时响；
-    //   · 试听那条不推进引擎播放头 → 钢琴窗橙色竖线不动（用户看到的正是这个）。
+    // · 互不知情 → 先按空格再按 ▶ = 两路同时响；
+    // · 试听那条不推进引擎播放头 → 钢琴窗橙色竖线不动（用户看到的正是这个）。
     // 现在空格与 ▶ 统一走 HandlePlayButton()，进入前先把另一条收掉。
     //==========================================================================
     if (key == juce::KeyPress::spaceKey)
     {
-        // 第 175 轮：主走带/试听在响时，空格先暂停（与其它标签页一致）。
+        // 主走带/试听在响时，空格先暂停（与其它标签页一致）。
         if (august::ui::TryConsumeSpaceForPlaybackStop())
             return true;
         HandlePlayButton();
@@ -6417,9 +6455,8 @@ bool PianoRollComponent::keyPressed (const juce::KeyPress& key)
         return true;
     }
 
-    // 第 22 轮（用户要求）：上下键 = 在相邻轨道之间快速切换（不用关窗再开）。
-    //
-    // 【第 24 轮修正】这里**不能用 `isAnyModifierKeyDown()`** 当"有没有按修饰键"的
+    // （用户要求）：上下键 = 在相邻轨道之间快速切换（不用关窗再开）。
+    // 【修正】这里**不能用 `isAnyModifierKeyDown()`** 当"有没有按修饰键"的
     // 判据：JUCE 把它实现成"Shift/Ctrl/Alt/Command **或 CapsLock/NumLock/ScrollLock**"，
     // 于是"↑/↓ 能不能切轨道"取决于用户的锁键状态（NumLock 默认是开的）——
     // 表现就是同样的按键在不同机器/不同时刻行为不一样，与 Ctrl+↑/↓ 的八度功能
@@ -6430,7 +6467,7 @@ bool PianoRollComponent::keyPressed (const juce::KeyPress& key)
                             && ! modifiers.isShiftDown() && ! modifiers.isAltDown();
 
     //==========================================================================
-    // 第 124 轮（用户："让我可以用上下（音高平移，ctrl+上下移动一个八度）
+    // （用户："让我可以用上下（音高平移，ctrl+上下移动一个八度）
     // 左右（移动网格中的一格，ctrl+左右移动一个小节）移动音符"）：
     // 有选中音符时方向键一律用于**移动音符**；没选中时 ↑/↓ 仍是原来的快速切轨。
     // Ctrl+↑/↓ 的"移动一个八度"沿用下面的 TransposeSelectedNotes(±12)。
@@ -6527,7 +6564,7 @@ bool PianoRollComponent::keyPressed (const juce::KeyPress& key)
             _model.Redo();
             return true;
         }
-        // Ctrl+上/下：选中的音符升/降一个八度（第 8 轮）。
+        // Ctrl+上/下：选中的音符升/降一个八度。
         if (code == juce::KeyPress::upKey)
         {
             TransposeSelectedNotes (12);
@@ -6542,7 +6579,7 @@ bool PianoRollComponent::keyPressed (const juce::KeyPress& key)
         }
     }
 
-    // Esc：清空当前选区（第 31 轮）。xor 框选让选区会"留下来"，需要一个标准的
+    // Esc：清空当前选区。xor 框选让选区会"留下来"，需要一个标准的
     // "一键清空"逃生门；Esc 是主流 DAW 的通用约定（同时退出切开工具）。
     if (code == juce::KeyPress::escapeKey)
     {
@@ -6556,7 +6593,7 @@ bool PianoRollComponent::keyPressed (const juce::KeyPress& key)
 
     if (code == juce::KeyPress::deleteKey || code == juce::KeyPress::backspaceKey)
     {
-        // 第 131 轮：自动化片段模式 → 删选中的自动化关键点（不动音符）。
+        // 自动化片段模式 → 删选中的自动化关键点（不动音符）。
         if (_lane.IsAutomationMode() && ! _lane._auto_selected.empty())
         {
             _lane.DeleteSelectedAutomationPoints();
@@ -6564,7 +6601,7 @@ bool PianoRollComponent::keyPressed (const juce::KeyPress& key)
             return true;
         }
 
-        // 第 126 轮：曲线模式且选了一个关键点 → 先删那个点（不动音符）。
+        // 曲线模式且选了一个关键点 → 先删那个点（不动音符）。
         if (_lane.IsCurveMode() && ! _lane.IsAutomationMode() && _lane.HasCurveSelection())
         {
             _model.BeginUndoTransaction (juce::String (u8"删除 CC 关键点"));
@@ -6597,7 +6634,7 @@ void PianoRollComponent::valueTreePropertyChanged (juce::ValueTree& tree,
     else if (tree.getType() == juce::Identifier ("Note"))
     {
         //======================================================================
-        // 第 83 轮 B6：多选广播会连续写多个音符的 velocity / pan / expression。
+        // B6：多选广播会连续写多个音符的 velocity / pan / expression。
         // 这些属性只影响该音符自身的颜色(B13)与条高，不影响片段长度，
         // 因此：① 跳过 UpdateClipLengthFromNotes；② 只重画该音符那一小块
         //（旧实现每次属性变更都整窗 _note_grid.repaint()，N 个选中音符
@@ -6620,7 +6657,7 @@ void PianoRollComponent::valueTreePropertyChanged (juce::ValueTree& tree,
 
         // 位置 / 长度 / 音高变化：片段长度跟随音符内容（编辑过程中自动伸缩）。
         UpdateClipLengthFromNotes();
-        // 第 84 轮 ①：lane 的手柄位置跟着音符**起点**走、条高跟着力度/声像走。
+        // ①：lane 的手柄位置跟着音符**起点**走、条高跟着力度/声像走。
         // 旧实现只重画网格，底部 lane 停在旧位置，要等别的操作才刷新。
         _lane.repaint();
     }
@@ -6632,7 +6669,7 @@ void PianoRollComponent::valueTreeChildAdded (juce::ValueTree& parentTree,
                                              juce::ValueTree& childWhichHasBeenAdded)
 {
     ignoreUnused (parentTree);
-    // 第 131 轮：自动化片段被创建/删除时，相交候选集合要及时变化。
+    // 自动化片段被创建/删除时，相交候选集合要及时变化。
     if (childWhichHasBeenAdded.getType() == juce::Identifier ("Clip")
         || childWhichHasBeenAdded.getType() == juce::Identifier ("Point"))
     {
@@ -6643,13 +6680,12 @@ void PianoRollComponent::valueTreeChildAdded (juce::ValueTree& parentTree,
         }
     }
     //==========================================================================
-    // 第 81 轮（用户："在钢琴窗中放置音符没有及时更新，在拉长/移动时才更新结尾"）：
+    // （用户："在钢琴窗中放置音符没有及时更新，在拉长/移动时才更新结尾"）：
     // 移动/改长音符走 valueTreePropertyChanged（那里会调 UpdateClipLengthFromNotes），
     // 但**新增音符走的是 childAdded** —— 这里原来只 repaint()。
     // 于是刚放下的音符超出片段尾时片段长度不动，只有再拖一下那个音符
     //（触发 propertyChanged）结尾才"突然"跟上。
-    //
-    // 第 84 轮 ①：同理，新音符的力度/声像手柄也要出现在底部 lane 上 ——
+    // ①：同理，新音符的力度/声像手柄也要出现在底部 lane 上 ——
     // 旧实现只重画网格，lane 里没有这个音符，看起来像"放上去没生效"。
     // lane 很小（占高 15%~60%，一屏几千像素的填充），整体重画代价可忽略，
     // 且只在增删音符这种低频事件里做，不违反"属性变化不做全量重建"。
@@ -6667,7 +6703,7 @@ void PianoRollComponent::valueTreeChildRemoved (juce::ValueTree& parentTree,
                                                int indexFromWhichChildWasRemoved)
 {
     ignoreUnused (parentTree, indexFromWhichChildWasRemoved);
-    // 第 131 轮：自动化片段/关键点删除后刷新相交候选。
+    // 自动化片段/关键点删除后刷新相交候选。
     if (childWhichHasBeenRemoved.getType() == juce::Identifier ("Clip")
         || childWhichHasBeenRemoved.getType() == juce::Identifier ("Point"))
     {
@@ -6680,25 +6716,23 @@ void PianoRollComponent::valueTreeChildRemoved (juce::ValueTree& parentTree,
     if (childWhichHasBeenRemoved.getType() == juce::Identifier ("Note"))
     {
         UpdateClipLengthFromNotes();
-        _lane.repaint();   // 第 84 轮 ①：删音符后底部 lane 的手柄同步消失
+        _lane.repaint();   //  ①：删音符后底部 lane 的手柄同步消失
     }
     _note_grid.repaint();
 }
 
 //==============================================================================
-// 第 22 轮（用户要求 ①）：其它轨道的音符以**超低透明度**叠加显示。
-//
+// （用户要求 ①）：其它轨道的音符以**超低透明度**叠加显示。
 // 设计上的三个"刻意"：
-//   ① 只画在 paint 里，**完全不进入 HitTestNote / 框选 / 编辑路径** ——
-//      于是幽灵音符在结构上就"点不到、改不了"（用户明确要求不可编辑），
-//      不需要任何"如果命中幽灵就忽略"的散落判断；
-//   ② 用**各自轨道的颜色**但把透明度压到 ~16%（填充）/ 28%（描边）：
-//      既能分辨"这是哪条轨道的音"，又不会与本片段音符争夺注意力；
-//   ③ 坐标按"绝对拍 - 本片段起点拍"折算到本片段的局部拍（钢琴窗的 x 轴就是局部拍）。
-//
+// ① 只画在 paint 里，**完全不进入 HitTestNote / 框选 / 编辑路径** ——
+// 于是幽灵音符在结构上就"点不到、改不了"（用户明确要求不可编辑），
+// 不需要任何"如果命中幽灵就忽略"的散落判断；
+// ② 用**各自轨道的颜色**但把透明度压到 ~16%（填充）/ 28%（描边）：
+// 既能分辨"这是哪条轨道的音"，又不会与本片段音符争夺注意力；
+// ③ 坐标按"绝对拍 - 本片段起点拍"折算到本片段的局部拍（钢琴窗的 x 轴就是局部拍）。
 // 性能：只画视口附近（左右各留 200px 余量）的音符，避免大工程里把整首歌都遍历一遍。
 //==============================================================================
-// 第 85 轮（用户 6）：命中测试幽灵层。
+// （用户 6）：命中测试幽灵层。
 // 点击频率低，现场遍历即可（不做每帧缓存，避免和 30Hz 重绘抢时间）。
 //==============================================================================
 bool PianoRollComponent::HitTestGhostNote (juce::Point<float> position, int& out_track_id,
@@ -6712,7 +6746,7 @@ bool PianoRollComponent::HitTestGhostNote (juce::Point<float> position, int& out
         return false;
 
     const double clip_start_beat = (double) clip.getProperty (kPropClipStartBeat);
-    // 第 92 轮：长度缺失（旧工程）时不能当 0 —— 那会把幽灵层/命中判定全部否掉。
+    // 长度缺失（旧工程）时不能当 0 —— 那会把幽灵层/命中判定全部否掉。
     // 用 1e9 当"无上限"，语义是"只按视口裁剪"，保持旧行为。
     const double clip_len_raw = (double) clip.getProperty (kPropClipLengthBeats);
     const double clip_len = clip_len_raw > 1.0e-6 ? clip_len_raw : 1.0e9;
@@ -6736,15 +6770,14 @@ bool PianoRollComponent::HitTestGhostNote (juce::Point<float> position, int& out
         for (const auto& other_clip : clips)
         {
             const int other_clip_id = (int) other_clip.getProperty (kPropClipId);
-            // 第 90 轮：正在编辑的这个片段**永远**不当幽灵画 —— 即使 _track_id 与
+            // 正在编辑的这个片段**永远**不当幽灵画 —— 即使 _track_id 与
             // 片段归属不一致（切轨/旧工程 ID 变化），也不会让本轨音符"看起来透明"。
             if (other_clip_id == _clip_id)
                 continue;
 
             //==========================================================================
-            // 第 92 轮（用户："打开看全部/他轨音符，本轨变透明；只渲染开始时间在
+            // （用户："打开看全部/他轨音符，本轨变透明；只渲染开始时间在
             // 这个片段长度内的音符"）。
-            //
             // 旧实现把**其它轨道所有片段的所有音符**都画进来（只做了视口裁剪），
             // 于是打开"他轨音符"时屏幕上塞满几十万个 0.10 透明度的幽灵，
             // 本轨那几十个实色音符被彻底淹没 —— 视觉上就是"本轨也透明了"。
@@ -6791,15 +6824,13 @@ bool PianoRollComponent::HitTestGhostNote (juce::Point<float> position, int& out
 }
 
 //==============================================================================
-// 第 90 轮：把"当前轨道 / 当前片段"互相纠正到一致状态。
-//
+// 把"当前轨道 / 当前片段"互相纠正到一致状态。
 // 钢琴窗的绘制分两遍：① 幽灵层（其它轨道，alpha 0.10）② 本片段音符（实色）。
 // 两遍各自独立判断"哪个是本轨"。一旦 `_track_id` 与 `_clip_id` 的归属不一致
 // （切轨、点幽灵音符跳转、打开旧工程后 ID 变化），就会出现最糟的组合：
-//   主层按 _clip_id 找不到音符 → 什么都不画；
-//   幽灵层按 _track_id 把**本轨**当成别人的轨 → 按 0.10 画一遍。
+// 主层按 _clip_id 找不到音符 → 什么都不画；
+// 幽灵层按 _track_id 把**本轨**当成别人的轨 → 按 0.10 画一遍。
 // 用户看到的就是"两个以上轨道时本轨变透明"（像素反解 alpha=0.10，与幽灵填充一致）。
-//
 // 纠正以**片段**为准（片段才是内容）：片段有效就同步 _track_id；片段失效才退回
 // 用 _track_id 找片段；都没有就找全工程第一个有音符的片段。
 //==============================================================================
@@ -6858,7 +6889,7 @@ void PianoRollComponent::PaintGhostNotes (juce::Graphics& g)
     if (! _show_ghost_notes)
         return;
 
-    // 第 95 轮（用户："看他轨音符还是会导致本轨变透明"）：
+    // （用户："看他轨音符还是会导致本轨变透明"）：
     // 逐点实测确认 —— 开幽灵后本轨音符的实色像素有 40%~80% 变成"幽灵色"，
     // 即主层根本没画上去。幽灵层是唯一受该开关影响的绘制路径，
     // 所以这里用 ScopedSaveState 把它的 g 状态（clip / transform / fill）完全隔离，
@@ -6870,8 +6901,8 @@ void PianoRollComponent::PaintGhostNotes (juce::Graphics& g)
         return;
 
     const double clip_start_beat = (double) clip.getProperty (kPropClipStartBeat);
-    // 第 92 轮：命中判定与绘制保持同一范围（只认落在片段长度内的幽灵音符）。
-    // 第 92 轮：长度缺失（旧工程）时不能当 0 —— 那会把幽灵层/命中判定全部否掉。
+    // 命中判定与绘制保持同一范围（只认落在片段长度内的幽灵音符）。
+    // 长度缺失（旧工程）时不能当 0 —— 那会把幽灵层/命中判定全部否掉。
     // 用 1e9 当"无上限"，语义是"只按视口裁剪"，保持旧行为。
     const double clip_len_raw = (double) clip.getProperty (kPropClipLengthBeats);
     const double clip_len = clip_len_raw > 1.0e-6 ? clip_len_raw : 1.0e9;
@@ -6913,7 +6944,7 @@ void PianoRollComponent::PaintGhostNotes (juce::Graphics& g)
                                            + (double) note.getProperty (kPropNoteStartBeat)
                                            - clip_start_beat;
                 const double length_beats = (double) note.getProperty (kPropNoteLengthBeats);
-                // 第 92 轮：只看**开始时间落在本片段长度内**的幽灵音符。
+                // 只看**开始时间落在本片段长度内**的幽灵音符。
                 if (local_start < -1.0e-6 || local_start >= clip_len)
                     continue;
                 if (local_start > visible_right_beat || local_start + length_beats < visible_left_beat)
@@ -6926,7 +6957,7 @@ void PianoRollComponent::PaintGhostNotes (juce::Graphics& g)
                     juce::jmax (3, (int) (length_beats * px_per_beat)),
                     juce::jmax (2, key_height - 3));
 
-                // 第 86 轮（用户两次反馈"本轨也变透明"）：幽灵层再压淡一档。
+                // （用户两次反馈"本轨也变透明"）：幽灵层再压淡一档。
                 // 本轨音符在幽灵模式下强制不透明（见上方 style.velocity），
                 // 这里把背景幽灵降到 0.10/0.18 —— 只做"参照"，不抢本轨的视觉权重。
                 g.setColour (track_colour.withAlpha (0.10f));
@@ -6939,8 +6970,7 @@ void PianoRollComponent::PaintGhostNotes (juce::Graphics& g)
 }
 
 //==============================================================================
-// 第 22 轮（用户要求 ②）：上下键在轨道之间快速切换。
-//
+// （用户要求 ②）：上下键在轨道之间快速切换。
 // 候选 = "有音符的 MIDI 片段"（空片段切过去只会看到一张空网格，没意义），
 // 顺序 = 轨道树顺序（与左侧轨道栏一致）。只有一条候选时原地返回 true（吃掉按键），
 // 避免把方向键漏给上层去做别的事。
@@ -6949,7 +6979,7 @@ bool PianoRollComponent::SwitchTrackBy (int direction)
     if (direction == 0 || ! OnRequestOpenClip)
         return false;
 
-    // 【第 24 轮】在途去重（见头文件 _track_switch_pending 的说明）：
+    // 【】在途去重（见头文件 _track_switch_pending 的说明）：
     // 按住方向键时系统连发重复键，若每次都请求重建窗口，就会在几毫秒内反复
     // 销毁/重建钢琴窗 —— 窗口还在处理自己的按键消息时被销毁 = use-after-free
     // （退出时的 HEAP CORRUPTION 就属于这一族）。这里只放行第一次，
@@ -7007,7 +7037,7 @@ bool PianoRollComponent::SwitchTrackBy (int direction)
 }
 
 
-// 第 103 轮 f 探针用（声明在 PianoRollComponent.h）。
+// f 探针用（声明在 PianoRollComponent.h）。
 int GetDebugLaneHandleCount() noexcept
 {
     return g_lane_handle_count.load (std::memory_order_relaxed);

@@ -19,6 +19,12 @@
 
 - 本项目**不分发** VST2 SDK 头文件（`third_party/vst2sdk/README.md` 仅作说明），默认构建也不启用 VST2 宿主，软件界面中不显示任何 VST2 入口与文案（开关见 `Source/BuildFeatures.h`）。如需自行启用 VST2 构建，请自行取得 Steinberg 的书面许可与相应 SDK。
 
+## CLAP 头文件
+
+- 权利方：CLAP contributors（https://github.com/free-audio/clap）
+- 许可：MIT（见 `third_party/clap/LICENSE`）
+- 说明：本项目在 `third_party/clap/include` 分发 CLAP 1.x 的官方 C ABI 头文件，用于宿主/扫描 `.clap` 插件；宿主适配代码为本项目独立实现。CLAP 名称及相关标识为其各自权利人的名称/商标。
+
 ## MP3 编码器（LAME，可选外部程序）
 
 - 权利方：The LAME Project（https://lame.sourceforge.io/）

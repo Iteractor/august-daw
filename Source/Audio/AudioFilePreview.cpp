@@ -59,7 +59,7 @@ bool DecodeFileToBuffer (const juce::File& file, double max_seconds,
 }
 
 //==============================================================================
-// 后台解码线程（第 72 轮：60 秒素材同步解码要 ~110ms，点一下会明显卡）。
+// 后台解码线程（60 秒素材同步解码要 ~110ms，点一下会明显卡）。
 class DecodeThread final : public juce::Thread
 {
 public:

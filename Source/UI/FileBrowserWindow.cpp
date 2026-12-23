@@ -2,12 +2,12 @@
 #include "Theme.h"
 #include "SpaceKeyHandler.h"
 #include "Audio/AudioFilePreview.h"
-#include "Plugins/PluginDragHint.h"   // 第 79 轮：拖拽带上插件名
-#include "FileSearch.h"      // 第 72 轮：递归搜索的纯函数实现   // 第 71 轮：点音频文件试听
-#include "ManualButton.h"               // 第 79 轮：右上角「书」按钮
-#include "Plugins/PluginLibrary.h"   // 第 58 轮：插件库（扫描 + 分类）
+#include "Plugins/PluginDragHint.h"   // 拖拽带上插件名
+#include "FileSearch.h"      // 递归搜索的纯函数实现   // 点音频文件试听
+#include "ManualButton.h"               // 右上角「书」按钮
+#include "Plugins/PluginLibrary.h"   // 插件库（扫描 + 分类）
 #include "AppLog.h"
-#include "AppSettings.h"   // 第 171 轮：插件库分类栏折叠状态
+#include "AppSettings.h"   // 插件库分类栏折叠状态
 
 #include <algorithm>
 
@@ -29,7 +29,7 @@ const juce::Colour kFolderColour { 0xffd8b04a };
 const juce::Colour kAudioColour { 0xff5fd08a };
 const juce::Colour kPluginColour { 0xffff8a3d };
 
-// 第 144 轮：收藏态的颜色走主题"警告/注意"槽位 —— 以前是另一个写死的金色，
+// 收藏态的颜色走主题"警告/注意"槽位 —— 以前是另一个写死的金色，
 // 和全局状态色不是同一套。
 static juce::Colour kStarColour() { return august::ui::Theme::Current().warning; }
 
@@ -60,16 +60,16 @@ struct FileBrowserEntry
     bool is_plugin = false;    // .vst3 包（Windows 上是目录，视作"文件"拖出）
     bool is_audio = false;
 
-    // 第 71 轮：递归搜索的结果行显示"相对当前目录"的路径（否则满屏同名文件分不清）。
+    // 递归搜索的结果行显示"相对当前目录"的路径（否则满屏同名文件分不清）。
     juce::String relative_path;
 
-    // 第 58 轮：**插件库模式**下的补充信息（文件模式下一律为空）。
+    // **插件库模式**下的补充信息（文件模式下一律为空）。
     // 用 plugin_group 非空来判断"这是插件库的一行"。
     juce::String plugin_display_name;   // 插件真实名字（一个包常含多个类型，不能只显示文件名）
     juce::String plugin_vendor;
     juce::String plugin_group;      // 乐器 / 效果
     juce::String plugin_subgroup;   // Synth / Reverb / …
-    // 第 81 轮：插件库里那一行的大小（`.vst3` 在 Windows 上是目录，
+    // 插件库里那一行的大小（`.vst3` 在 Windows 上是目录，
     // `File::getSize()` 恒为 0 —— 之前整列都显示 "0 bytes"）。
     juce::int64 plugin_bytes = 0;
 
@@ -82,7 +82,8 @@ bool CanDragOut (const FileBrowserEntry& entry)
     if (entry.is_parent)
         return false;
     const auto path = entry.file.getFullPathName();
-    return entry.is_audio || entry.is_plugin || (! entry.file.isDirectory() && IsAudioFilePath (path));
+    return entry.is_audio || entry.is_plugin || path.endsWithIgnoreCase (".sf2")
+           || (! entry.file.isDirectory() && IsAudioFilePath (path));
 }
 
 // 修改时间（相对表述，比裸时间戳更容易扫）。目录不显示时间。
@@ -97,7 +98,7 @@ juce::String DescribeModified (const juce::File& file)
     return modified.formatted ("%Y-%m-%d");
 }
 
-// 第 83 轮（C19）：路径标签本身不吃"点击回上级"的语义，挂一个 MouseListener
+// （C19）：路径标签本身不吃"点击回上级"的语义，挂一个 MouseListener
 // 把单击转成一个回调（Label 默认拦截鼠标，见 JUCE Label 构造器）。
 class ClickablePathListener final : public juce::MouseListener
 {
@@ -121,11 +122,9 @@ class FileBrowserContent;
 
 //==============================================================================
 // 列表行：自绘 + 自己处理鼠标。
-//
 // 为什么不用 ListBox 自带的行绘制：ListBox 的默认行不是组件，鼠标事件由 ListBox
 // 统一处理，拿不到"开始拖拽"的时机；而外部文件拖放必须在 drag 里调用
 // performExternalDragDropOfFiles。用 refreshComponentForRow 换成本组件即可。
-//
 // 副作用：行被本组件接管后，ListBox 自己也收不到鼠标事件了，多选（Ctrl/Shift 点击）
 // 必须由本组件转发给 ListBox::selectRowsBasedOnModifierKeys —— 这样修饰键语义
 // 仍由 JUCE 决定，不会和各平台习惯打架。
@@ -154,8 +153,7 @@ private:
 //==============================================================================
 // 内容组件：快速位置 / 收藏 / 上级 / 筛选 / 路径 / 列表 / 提示。
 //==============================================================================
-// 插件扫描线程（第 58 轮）。
-//
+// 插件扫描线程。
 // 刻意**不引用 FileBrowserContent 类型** —— 只吃"目录列表 + 两个回调"，
 // 回调里由调用方用 SafePointer 兜住"扫描期间窗口被关掉"的情况。
 // 这样线程类可以放在内容组件定义之前，避免 unique_ptr 需要完整类型的老问题。
@@ -196,12 +194,10 @@ private:
 };
 
 //==============================================================================
-// 第 71 轮（用户："给文件加上搜索…"）：**递归搜索**线程。
-//
+// （用户："给文件加上搜索…"）：**递归搜索**线程。
 // 只在勾了「含子目录」且关键词 ≥2 字时启动：当前目录 + 子目录（深度上限 8、
 // 结果上限 600）。不这么做的话，一个"鼓"可能散落在十几个素材子目录里，
 // 靠逐层点进去找不现实。
-//
 // 刻意不引用 FileBrowserContent：回调放消息线程前由调用方用 SafePointer 兜住。
 class FileSearchThread final : public juce::Thread
 {
@@ -216,7 +212,7 @@ public:
     }
     void run() override
     {
-        // 第 72 轮：真正的遍历逻辑抽到 `FileSearch.cpp`（纯函数，可 headless 测）。
+        // 真正的遍历逻辑抽到 `FileSearch.cpp`（纯函数，可 headless 测）。
         auto result = august::SearchFiles (_root, _needle, _options,
                                            [this] { return threadShouldExit(); });
 
@@ -246,12 +242,14 @@ public:
     bool keyPressed (const juce::KeyPress& key) override;
     void Refresh();
     void OpenEntry (int row);
+    // （用户："在文件浏览器或者插件库右键要可以打开系统文件管理器"）。
+    void ShowEntryContextMenu (int row);
     void ShowHint (const juce::String& text);
-    // 第 175 轮：按工程恢复目录（和用户自己点进去走同一条 SetDirectory 路径）。
+    // 按工程恢复目录（和用户自己点进去走同一条 SetDirectory 路径）。
     void NavigateToDirectoryExternal (const juce::File& dir) { SetDirectory (dir); }
 
     //==========================================================================
-    // 第 71 轮（用户："给文件加上搜索和试听功能（点击一个文件自动播放）"）
+    // （用户："给文件加上搜索和试听功能（点击一个文件自动播放）"）
     //==========================================================================
     // 试听由 AudioEngine 提供（混进主输出）；空指针 = 没有音频引擎（测试/宿主死亡）。
     void SetPreviewPlayer (AudioFilePreview* preview) noexcept { _preview = preview; }
@@ -265,7 +263,7 @@ public:
     double GetPreviewProgress() const;      // 0..1，供行内进度条
     void RepaintPreviewRow();               // 只重画"正在试听"那一行
 
-    // 第 170 轮：路径栏可直接输入（回车跳转；文件/目录都认）。
+    // 路径栏可直接输入（回车跳转；文件/目录都认）。
     void CommitTypedPath();
     void RestorePathText();
     void DebugSetPathText (const juce::String& text) { _path_editor.setText (text, juce::dontSendNotification); }
@@ -273,7 +271,7 @@ public:
     void DebugCommitTypedPath() { CommitTypedPath(); }
     bool DebugHasPreviewPlayer() const noexcept { return _preview != nullptr; }
 
-    // 第 171 轮探针：分类栏折叠 / 宽度。
+    // 探针：分类栏折叠 / 宽度。
     bool DebugIsCategoryCollapsed() const noexcept { return _category_collapsed; }
     void DebugSetCategoryCollapsed (bool collapsed) { SetCategoryCollapsed (collapsed, false); }
     int DebugGetCategoryWidth() const noexcept
@@ -287,7 +285,7 @@ public:
     void CancelSearch();
     void OnSearchFinished (const juce::File& root, const juce::String& needle,
                            std::vector<juce::File> hits, bool truncated);
-    // 第 72 轮：取消搜索时**不阻塞**消息线程（见 CancelSearch 的注释）。
+    // 取消搜索时**不阻塞**消息线程（见 CancelSearch 的注释）。
     void ReapRetiredSearches();
 
 
@@ -295,11 +293,11 @@ public:
     juce::ListBox& GetList() noexcept { return _list; }
 
     //==========================================================================
-    // 第 58 轮（用户要求："让用户可以扫描所有 VST3，并且在文件里可以按照类别列出
+    // （用户要求："让用户可以扫描所有 VST3，并且在文件里可以按照类别列出
     // 所有插件（即使不在一个目录）"）：**插件库模式**。
-    //   · 一次扫描所有标准/自定义 VST3 目录，结果按类别列出（不关心它们在哪个目录）；
-    //   · 左侧选类别（全部 / 乐器 / 效果 + 细分），右侧是插件；
-    //   · 扫描在后台线程（几百个插件要几十秒），界面先显示缓存、扫完自动刷新。
+    // · 一次扫描所有标准/自定义 VST3 目录，结果按类别列出（不关心它们在哪个目录）；
+    // · 左侧选类别（全部 / 乐器 / 效果 + 细分），右侧是插件；
+    // · 扫描在后台线程（几百个插件要几十秒），界面先显示缓存、扫完自动刷新。
     //==========================================================================
     enum class Mode { kFiles, kPlugins };
 
@@ -307,7 +305,7 @@ public:
     void SetDedicatedMode (bool plugins);
     Mode GetMode() const noexcept { return _mode; }
     void StartPluginScan();          // 后台扫描（可重复调用）
-    void ChooseAdditionalPluginDir();  // 第 175 轮：多选文件夹加入扫描目录
+    void ChooseAdditionalPluginDir();  // 多选文件夹加入扫描目录
     void CancelPluginScan();
     void timerCallback() override;   // 扫描期间刷新进度文字（节流，别每个插件都刷）
     void RebuildCategoryList();      // 左栏：全部 / 乐器 / 效果 + 细分
@@ -340,7 +338,7 @@ public:
             const auto text = _owner._category_rows[row];
             const bool is_all = row == 0;
             g.setColour (is_all ? kTextColour() : kDimTextColour());
-            // 第 171 轮：分类栏收窄后字也跟着收一档，长分类名能多露几个字。
+            // 分类栏收窄后字也跟着收一档，长分类名能多露几个字。
             g.setFont (august::ui::UiFontOptions (11.5f, is_all ? juce::Font::bold : juce::Font::plain));
             g.drawText (text, juce::Rectangle<int> (5, 0, width - 8, height),
                         juce::Justification::centredLeft, true);
@@ -356,7 +354,7 @@ public:
     };
 
     void SelectCategoryRow (int row);
-    // 第 171 轮：分类栏折叠（宽 96..116，可收起让列表占满整栏）。
+    // 分类栏折叠（宽 96..116，可收起让列表占满整栏）。
     void SetCategoryCollapsed (bool collapsed, bool persist);
     void UpdateCategoryVisibility();
 
@@ -373,7 +371,7 @@ private:
     bool IsCurrentDirBookmarked() const;
     void UpdateBookmarkButtonState();
     void GoUp();
-    // 第 83 轮（C19）：目录历史后退/前进。
+    // （C19）：目录历史后退/前进。
     void NavigateHistory (int delta);
     void UpdateHistoryButtons();
 
@@ -389,22 +387,22 @@ private:
     juce::TextButton _up_button { u8"↑ 上级" };
     juce::TextButton _star_button { u8"★ 收藏" };
     juce::TextEditor _filter;
-    // 第 83 轮（C19）：后退/前进按钮 + 可点击的完整路径（回上级）。
+    // （C19）：后退/前进按钮 + 可点击的完整路径（回上级）。
     juce::TextButton _back_button { juce::String (u8"←") };
     juce::TextButton _forward_button { juce::String (u8"→") };
     // 声明在 _path_label 之前 -> 析构晚于它，监听器不会先于被监听者失效。
     std::unique_ptr<ClickablePathListener> _path_click_listener;
     juce::Label _path_label;
-    juce::TextEditor _path_editor;             // 第 170 轮：直接输入路径
+    juce::TextEditor _path_editor;             // 直接输入路径
     bool _path_editing = false;
     juce::Array<juce::File> _history;
     int _history_index = -1;
     bool _navigating_history = false;
-    // 第 79 轮：右上角「书」按钮（原来底行那句常驻操作提示已改成一闪即消的状态）。
+    // 右上角「书」按钮（原来底行那句常驻操作提示已改成一闪即消的状态）。
     august::ui::ManualButton _manual_button { juce::String (u8"11. 文件管理器") };
     juce::Label _hint_label;
 
-    // ---- 第 58 轮：插件库模式 ----
+    // ---- 插件库模式 ----
     Mode _mode = Mode::kFiles;
     bool _dedicated = false;
     juce::TextButton _mode_files_button { u8"文件" };
@@ -415,8 +413,8 @@ private:
     juce::Label _scan_status;
     juce::ListBox _category_list;                 // 左栏：类别
     std::unique_ptr<CategoryModel> _category_model;
-    bool _category_collapsed = false;             // 第 171 轮：分类栏折叠状态
-    juce::TextButton _category_toggle { juce::String (u8"\u2039") };   // 第 171 轮：折叠开关
+    bool _category_collapsed = false;             // 分类栏折叠状态
+    juce::TextButton _category_toggle { juce::String (u8"\u2039") };   // 折叠开关
     august::PluginScanResult _scan_result;        // 当前结果（缓存或扫描所得）
     juce::String _category_filter;                // 选中的一级类别（空 = 全部）
     juce::String _subgroup_filter;                // 选中的细分（空 = 不限）
@@ -432,17 +430,17 @@ private:
     std::unique_ptr<juce::PropertiesFile> _settings;
     juce::StringArray _bookmarks;               // 收藏的绝对路径（有序）
     std::vector<FileBrowserEntry> _all_entries; // 磁盘上的全部条目
-    // 第 58 轮：插件库双击的转发函数（存成成员，生命周期与本组件一致）。
+    // 插件库双击的转发函数（存成成员，生命周期与本组件一致）。
     std::function<void (const juce::String&, const juce::String&)> _plugin_chosen_forwarder;
 
     std::vector<FileBrowserEntry> _entries;     // 经过筛选后的可见条目
 
-    // ---- 第 71 轮：试听 + 递归搜索 ----
+    // ---- 试听 + 递归搜索 ----
     AudioFilePreview* _preview = nullptr;
     juce::File _preview_file;                   // 正在试听的文件（画 ▶ 标记用）
-    juce::TextButton _deep_search { u8"含子目录" };   // 第 72 轮：改用按钮（按下就变绿，看得见）
-    juce::TextButton _clear_search { u8"✕" };   // 第 72 轮：一键清空关键词
-    juce::String _default_hint;                 // 第 74 轮：临时提示过期后回到这句
+    juce::TextButton _deep_search { u8"含子目录" };   // 改用按钮（按下就变绿，看得见）
+    juce::TextButton _clear_search { u8"✕" };   // 一键清空关键词
+    juce::String _default_hint;                 // 临时提示过期后回到这句
     double _hint_reset_ms = 0.0;                // 0 = 不需要恢复
     void UpdateClearSearchVisibility();
     std::unique_ptr<juce::Thread> _search_thread;
@@ -450,7 +448,7 @@ private:
     // 跑完后由 ReapRetiredSearches() 清掉 —— 只销毁 isThreadRunning()==false 的对象。
     std::vector<std::unique_ptr<juce::Thread>> _retired_search_threads;
     juce::String _search_needle;                // 当前搜索关键词（同词不重开线程）
-    // 第 72 轮：搜索进度（工作线程写、界面读；只用于显示"已扫 N 个目录"）。
+    // 搜索进度（工作线程写、界面读；只用于显示"已扫 N 个目录"）。
     std::shared_ptr<std::atomic<int>> _search_dirs { std::make_shared<std::atomic<int>> (0) };
     std::shared_ptr<std::atomic<int>> _search_hits_seen { std::make_shared<std::atomic<int>> (0) };
     bool _filter_debounce = false;              // 输入防抖（避免每敲一个字扫一次盘）
@@ -486,10 +484,16 @@ void FileRowComponent::mouseUp (const juce::MouseEvent& event)
         return;
     }
 
+    if (event.mods.isPopupMenu())
+    {
+        _content.ShowEntryContextMenu (_row);
+        return;
+    }
+
     // mouseUp 再转发一次：JUCE 用它收尾"Shift 拖选"的锚点语义。
     _content.GetList().selectRowsBasedOnModifierKeys (_row, event.mods, true);
 
-    // 第 71 轮（用户："点击一个文件自动播放"）：单击音频文件 = 试听/停止。
+    // （用户："点击一个文件自动播放"）：单击音频文件 = 试听/停止。
     // 带修饰键 / 右键不算（那些是选择与菜单语义）。
     if (! event.mods.isPopupMenu() && ! event.mods.isShiftDown()
         && ! event.mods.isCtrlDown() && ! event.mods.isCommandDown())
@@ -507,7 +511,7 @@ void FileRowComponent::mouseDrag (const juce::MouseEvent& event)
 
     _drag_started = true;
 
-    // 第 79 轮：外部拖放只带路径，而一个 .vst3 包里可能有几百个插件。
+    // 外部拖放只带路径，而一个 .vst3 包里可能有几百个插件。
     // 拖拽开始时把"用户点的那个插件名"记进进程内的提示里，节点图落点再取用
     // （否则拖谁进来都变成包里第一个 = "A/B Tester x2 Mono"）。
     if (const auto* entry = GetEntry())
@@ -527,6 +531,41 @@ void FileRowComponent::mouseDoubleClick (const juce::MouseEvent&)
     _content.OpenEntry (_row);
 }
 
+void FileBrowserContent::ShowEntryContextMenu (int row)
+{
+    if (row < 0 || row >= (int) _entries.size())
+        return;
+    const auto entry = _entries[(size_t) row];   // PopupMenu 是异步的：值拷贝，别存 _entries 指针
+    if (! entry.file.exists())
+        return;
+
+    const bool enter_folder = entry.is_parent || (entry.is_dir && ! entry.is_plugin);
+    juce::PopupMenu menu;
+    menu.addItem (1, enter_folder
+                         ? juce::String (u8"在文件资源管理器中打开")
+                         : juce::String (u8"在文件资源管理器中显示"));
+    menu.addItem (2, juce::String (u8"复制路径"));
+
+    juce::Component::SafePointer<FileBrowserContent> safe (this);
+    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this),
+                        [safe, entry, enter_folder] (int result)
+                        {
+                            if (result == 1)
+                            {
+                                if (enter_folder)
+                                    entry.file.startAsProcess();
+                                else
+                                    entry.file.revealToUser();
+                            }
+                            else if (result == 2)
+                            {
+                                juce::SystemClipboard::copyTextToClipboard (
+                                    entry.file.getFullPathName());
+                            }
+                            juce::ignoreUnused (safe);
+                        });
+}
+
 void FileRowComponent::paint (juce::Graphics& g)
 {
     g.fillAll (_selected ? kSelectedColour() : (_row % 2 == 0 ? kRowDark() : kRowLight()));
@@ -537,7 +576,7 @@ void FileRowComponent::paint (juce::Graphics& g)
 
     auto area = getLocalBounds().reduced (4, 0);
 
-    // 第 71 轮：正在试听的那一行 —— 左侧画 ▶（替代圆点），底部画进度条。
+    // 正在试听的那一行 —— 左侧画 ▶（替代圆点），底部画进度条。
     const bool previewing = _content.IsPreviewingFile (entry->file);
 
     juce::Colour dot = kDimTextColour();
@@ -565,13 +604,13 @@ void FileRowComponent::paint (juce::Graphics& g)
     }
     area.removeFromLeft (6);
 
-    // ---- 第 171 轮：插件库行 —— 名称优先 ----
+    // ---- 插件库行 —— 名称优先 ----
     if (entry->IsLibraryRow())
     {
         // 用户："插件库窗口应该优先显示名称再是其他的"。
         // 旧实现让插件行复用文件行的"大小 / 修改时间 / VST3 / 厂商类别"四列，
         // 窄栏里名字被挤到只剩几个像素。现在插件行只画：
-        //   名字（第一优先、亮色、占主宽度）  +  厂商 · 类别（灰字，次要）
+        // 名字（第一优先、亮色、占主宽度）  +  厂商 · 类别（灰字，次要）
         // 空间不够时先省掉次要信息；拖拽把手留最右。
         if (CanDragOut (*entry))
         {
@@ -645,9 +684,10 @@ void FileRowComponent::paint (juce::Graphics& g)
         suffix = u8"上级目录";
     else if (entry->is_plugin)
 #if AUGUST_VST2_ENABLED
-        suffix = IsVST2Path (entry->file.getFullPathName()) ? "VST2" : "VST3";
+        suffix = IsVST2Path (entry->file.getFullPathName()) ? "VST2"
+                 : (IsClapPath (entry->file.getFullPathName()) ? "CLAP" : "VST3");
 #else
-        suffix = "VST3";
+        suffix = IsClapPath (entry->file.getFullPathName()) ? "CLAP" : "VST3";
 #endif
     else if (entry->is_dir)
         suffix = u8"目录";
@@ -720,7 +760,7 @@ FileBrowserContent::FileBrowserContent (FileBrowserWindow& owner) : _owner (owne
     _filter.setFont (august::ui::UiFontOptions (12.5f));
     august::ui::Theme::BindColour (_filter, juce::TextEditor::backgroundColourId, august::ui::ThemeSlot::control_bg);
     august::ui::Theme::BindColour (_filter, juce::TextEditor::outlineColourId, august::ui::ThemeSlot::grid_line);
-    // 第 144 轮：文字色原来是一次性取的（浅色主题下建窗、再切深色 → 深字压深底）。
+    // 文字色原来是一次性取的（浅色主题下建窗、再切深色 → 深字压深底）。
     august::ui::Theme::BindColour (_filter, juce::TextEditor::textColourId, august::ui::ThemeSlot::text);
     // 占位文字的颜色没有独立的 colourId（是 setTextToShowWhenEmpty 的参数），
     // 只能换主题时重设一次。
@@ -731,7 +771,7 @@ FileBrowserContent::FileBrowserContent (FileBrowserWindow& owner) : _owner (owne
                 self->_filter.setTextToShowWhenEmpty (
                     juce::String (u8"搜索文件名…（Ctrl+F）"), kDimTextColour());
         }, this);
-    // 第 71 轮：勾了「含子目录」时，每敲一个字都会触发一次磁盘遍历 → 做 350ms 防抖；
+    // 勾了「含子目录」时，每敲一个字都会触发一次磁盘遍历 → 做 350ms 防抖；
     // 未勾选时仍是原来的即时过滤（内存里筛，零成本）。
     _filter.onTextChange = [this]
     {
@@ -753,7 +793,7 @@ FileBrowserContent::FileBrowserContent (FileBrowserWindow& owner) : _owner (owne
     _filter.onReturnKey = [this] { _list.grabKeyboardFocus(); };
     addAndMakeVisible (_filter);
 
-    // 第 71 轮：递归搜索开关（勾上后关键词会连子目录一起找）。
+    // 递归搜索开关（勾上后关键词会连子目录一起找）。
     _deep_search.setTooltip (juce::String (u8"按下后连**子目录**一起搜（素材散在多层文件夹里时用）"));
     _deep_search.setClickingTogglesState (true);
     august::ui::Theme::BindColour (_deep_search, juce::TextButton::buttonOnColourId, august::ui::ThemeSlot::control_on);
@@ -765,7 +805,7 @@ FileBrowserContent::FileBrowserContent (FileBrowserWindow& owner) : _owner (owne
     };
     addAndMakeVisible (_deep_search);
 
-    // 第 72 轮：清除按钮（有内容才显示；Esc 也行，但按钮更容易被发现）。
+    // 清除按钮（有内容才显示；Esc 也行，但按钮更容易被发现）。
     _clear_search.setTooltip (juce::String (u8"清空关键词（Esc）"));
     _clear_search.setWantsKeyboardFocus (false);
     _clear_search.onClick = [this]
@@ -782,11 +822,11 @@ FileBrowserContent::FileBrowserContent (FileBrowserWindow& owner) : _owner (owne
     _path_label.setTooltip (juce::String (u8"当前完整路径 · 单击回到上级目录"));
     addAndMakeVisible (_path_label);
 
-    // 第 83 轮（C19）：完整路径可点击回上级 + 后退/前进历史导航。
+    // （C19）：完整路径可点击回上级 + 后退/前进历史导航。
     _path_click_listener = std::make_unique<ClickablePathListener> ([this] { GoUp(); });
     _path_label.addMouseListener (_path_click_listener.get(), false);
 
-    // 第 170 轮（用户："让文件浏览器可以直接输入路径"）：
+    // （用户："让文件浏览器可以直接输入路径"）：
     // 路径栏就是输入框，回车跳转；不再要求一层层点进去。
     _path_editor.setFont (august::ui::UiFontOptions (12.0f));
     august::ui::Theme::BindColour (_path_editor, juce::TextEditor::textColourId,
@@ -830,13 +870,13 @@ FileBrowserContent::FileBrowserContent (FileBrowserWindow& owner) : _owner (owne
     addAndMakeVisible (_manual_button);
 
     //==========================================================================
-    // 第 58 轮：插件库模式的控件与接线。
+    // 插件库模式的控件与接线。
     //==========================================================================
     _mode_files_button.setClickingTogglesState (false);
     _mode_plugins_button.setClickingTogglesState (false);
     _mode_files_button.setTooltip (juce::String (u8"浏览磁盘目录"));
     _mode_plugins_button.setTooltip (
-        u8"插件库：一次列出**所有目录**里的 VST3，按乐器 / 效果分类");
+        u8"插件库：一次列出所有目录里的 VST3 / CLAP，按乐器 / 效果分类");
     _mode_files_button.onClick = [this] { SetMode (Mode::kFiles); };
     _mode_plugins_button.onClick = [this] { SetMode (Mode::kPlugins); };
     _mode_files_button.setWantsKeyboardFocus (false);
@@ -844,14 +884,14 @@ FileBrowserContent::FileBrowserContent (FileBrowserWindow& owner) : _owner (owne
     addAndMakeVisible (_mode_files_button);
     addAndMakeVisible (_mode_plugins_button);
 
-    _rescan_button.setTooltip (juce::String (u8"重新扫描 VST3 目录"));
+    _rescan_button.setTooltip (juce::String (u8"重新扫描 VST3 / CLAP 目录"));
     _rescan_button.setWantsKeyboardFocus (false);
     _rescan_button.onClick = [this] { StartPluginScan(); };
     addChildComponent (_rescan_button);
 
-    // 第 175 轮（用户："让插件库可以扫描的更全面"）：可以自己添加扫描目录
+    // （用户："让插件库可以扫描的更全面"）：可以自己添加扫描目录
     //（多选文件夹，加入后立刻重新扫描；以后一直记住）。
-    _add_dir_button.setTooltip (juce::String (u8"添加自定义 VST3 扫描目录（可多选）"));
+    _add_dir_button.setTooltip (juce::String (u8"添加自定义 VST3 / CLAP 扫描目录（可多选）"));
     _add_dir_button.setWantsKeyboardFocus (false);
     _add_dir_button.onClick = [this] { ChooseAdditionalPluginDir(); };
     addChildComponent (_add_dir_button);
@@ -871,7 +911,7 @@ FileBrowserContent::FileBrowserContent (FileBrowserWindow& owner) : _owner (owne
     _category_list.setWantsKeyboardFocus (false);
     addChildComponent (_category_list);
 
-    // 第 171 轮（用户："分类栏再窄一点而且要可折叠"）：行首小箭头折叠/展开，
+    // （用户："分类栏再窄一点而且要可折叠"）：行首小箭头折叠/展开，
     // 状态记在本机设置里，下次打开插件库仍按上次的折叠习惯。
     _category_collapsed = august::GetAppSettings().getValue ("ui.pluginCategoryCollapsed", "0") == "1";
     _category_toggle.setWantsKeyboardFocus (false);
@@ -886,10 +926,10 @@ FileBrowserContent::FileBrowserContent (FileBrowserWindow& owner) : _owner (owne
     RebuildCategoryList();
 
     setWantsKeyboardFocus (true);
-    // 第 79 轮：不再常驻那句操作提示（用户反馈小字碍事）。
+    // 不再常驻那句操作提示（用户反馈小字碍事）。
     // 底行只显示**临时反馈**（正在试听 / 无法试听：原因 / 已停止），3.5 秒后自动清空。
     _default_hint = {};
-    // 第 58 轮：插件库双击 -> 转发给主窗口（主窗口知道当前选中轨）。
+    // 插件库双击 -> 转发给主窗口（主窗口知道当前选中轨）。
     _plugin_chosen_forwarder = [this] (const juce::String& path, const juce::String& name)
     {
         if (_owner.OnPluginChosen)
@@ -921,7 +961,7 @@ FileBrowserContent::~FileBrowserContent()
     stopTimer();
     CancelPluginScan();
 
-    // 第 71 轮：窗口关了就别再响（试听缓冲直接丢掉），搜索线程也要收掉。
+    // 窗口关了就别再响（试听缓冲直接丢掉），搜索线程也要收掉。
     if (_preview != nullptr)
         _preview->Stop();
     CancelSearch();
@@ -958,11 +998,11 @@ void FileBrowserContent::resized()
         _up_button.setBounds (top.removeFromLeft (60).reduced (0, 1));
         top.removeFromLeft (4);
         _star_button.setBounds (top.removeFromLeft (62).reduced (0, 1));
-        // 第 83 轮（C19）：完整路径移到下面的导航行，别再挤在这 40px 里。
+        // （C19）：完整路径移到下面的导航行，别再挤在这 40px 里。
     }
 
     area.removeFromTop (4);
-    // 第 83 轮（C19）：文件模式的导航行 = [←][→][完整路径(可点回上级)]。
+    // （C19）：文件模式的导航行 = [←][→][完整路径(可点回上级)]。
     // 单独占一行，路径才有足够宽度显示全，而不是被顶行挤成省略号。
     if (_mode == Mode::kFiles)
     {
@@ -975,7 +1015,7 @@ void FileBrowserContent::resized()
         area.removeFromTop (4);
     }
     {
-        // 第 71 轮：搜索行 = 关键词框 + 「含子目录」（后者只在文件模式出现）
+        // 搜索行 = 关键词框 + 「含子目录」（后者只在文件模式出现）
         auto search_row = area.removeFromTop (24);
         if (_mode == Mode::kFiles)
         {
@@ -994,7 +1034,7 @@ void FileBrowserContent::resized()
     // ---- 底行：文件模式=临时状态；插件库=扫描状态 ----
     auto bottom = area.removeFromBottom (18);
     {
-        // 第 79 轮：底行最右侧放「书」按钮（常驻提示那行小字已删）。
+        // 底行最右侧放「书」按钮（常驻提示那行小字已删）。
         auto button_area = bottom.removeFromRight (24);
         _manual_button.setBounds (button_area.withSizeKeepingCentre (
             august::ui::ManualButton::kPreferredSize,
@@ -1015,7 +1055,7 @@ void FileBrowserContent::resized()
     // ---- 主体：插件库左侧多一栏"类别" ----
     if (_mode == Mode::kPlugins && ! _category_collapsed)
     {
-        // 第 171 轮（用户："分类栏再窄一点"）：宽度 = 可用宽度的 38%，夹在
+        // （用户："分类栏再窄一点"）：宽度 = 可用宽度的 38%，夹在
         // 76..116 —— 宽窗口约 100px（旧 150+），窄窗口跟着收，列表仍有空间。
         const int cat_w = juce::jlimit (76, 116,
                                         juce::roundToInt ((float) area.getWidth() * 0.38f));
@@ -1034,7 +1074,7 @@ bool FileBrowserContent::keyPressed (const juce::KeyPress& key)
         GoUp();
         return true;
     }
-    // 第 83 轮（C19）：历史导航快捷键 Alt+← / Alt+→（仅文件模式）。
+    // （C19）：历史导航快捷键 Alt+← / Alt+→（仅文件模式）。
     if (key.getModifiers().isAltDown() && _mode == Mode::kFiles
         && (key.getKeyCode() == juce::KeyPress::leftKey
             || key.getKeyCode() == juce::KeyPress::rightKey))
@@ -1047,10 +1087,10 @@ bool FileBrowserContent::keyPressed (const juce::KeyPress& key)
         GoUp();
         return true;
     }
-    // 第 72 轮：空格 = 试听/停止**选中**的那一项（键盘操作不用来回摸鼠标）。
+    // 空格 = 试听/停止**选中**的那一项（键盘操作不用来回摸鼠标）。
     if (key.getKeyCode() == juce::KeyPress::spaceKey && _mode == Mode::kFiles)
     {
-        // 第 175 轮：主走带/试听在响时，空格先暂停（不再只是试听文件）。
+        // 主走带/试听在响时，空格先暂停（不再只是试听文件）。
         if (august::ui::TryConsumeSpaceForPlaybackStop())
             return true;
         const int row = _list.getSelectedRow();
@@ -1092,7 +1132,7 @@ void FileBrowserContent::GoUp()
         ShowHint (juce::String (u8"已经在最顶层了"));
 }
 
-// 第 83 轮（C19）：后退/前进。delta = -1 后退、+1 前进。
+// （C19）：后退/前进。delta = -1 后退、+1 前进。
 void FileBrowserContent::NavigateHistory (int delta)
 {
     const int target = _history_index + delta;
@@ -1111,7 +1151,7 @@ void FileBrowserContent::NavigateHistory (int delta)
     UpdateHistoryButtons();
 }
 
-// 第 83 轮（C19）：没有可去的方向时把按钮置灰，避免点了没反应。
+// （C19）：没有可去的方向时把按钮置灰，避免点了没反应。
 void FileBrowserContent::UpdateHistoryButtons()
 {
     const bool usable = _mode == Mode::kFiles;
@@ -1121,7 +1161,7 @@ void FileBrowserContent::UpdateHistoryButtons()
 }
 
 //==============================================================================
-// 第 58 轮：插件库模式
+// 插件库模式
 //==============================================================================
 void FileBrowserContent::SetMode (Mode mode)
 {
@@ -1136,7 +1176,7 @@ void FileBrowserContent::SetMode (Mode mode)
     _star_button.setVisible (! plugins);
     _path_label.setVisible (plugins);
     _path_editor.setVisible (! plugins);
-    // 第 83 轮（C19）：历史导航只在文件模式出现。
+    // （C19）：历史导航只在文件模式出现。
     _back_button.setVisible (! plugins);
     _forward_button.setVisible (! plugins);
     UpdateHistoryButtons();
@@ -1145,7 +1185,7 @@ void FileBrowserContent::SetMode (Mode mode)
     _scan_status.setVisible (plugins);
     UpdateCategoryVisibility();
 
-    // 第 71 轮：两种模式数据源完全不同 —— 切走时停试听、作废递归搜索，
+    // 两种模式数据源完全不同 —— 切走时停试听、作废递归搜索，
     // 否则会听到一个"当前列表里根本看不到"的文件在响。
     if (_preview != nullptr && _preview->IsPlaying())
         _preview->Stop();
@@ -1209,7 +1249,7 @@ void FileBrowserContent::ChooseAdditionalPluginDir()
     // 多选目录（用户可能把不同厂商的插件放在好几个文件夹里）。
     const auto start = juce::File::getSpecialLocation (juce::File::userHomeDirectory);
     _dir_chooser = std::make_unique<juce::FileChooser> (
-        juce::String (u8"选择额外要扫描的 VST3 目录（可多选）"), start);
+        juce::String (u8"选择额外要扫描的 VST3 / CLAP 目录（可多选）"), start);
     _dir_chooser->launchAsync (
         juce::FileBrowserComponent::openMode
             | juce::FileBrowserComponent::canSelectDirectories
@@ -1256,7 +1296,7 @@ void FileBrowserContent::StartPluginScan()
     const auto dirs = august::GetPluginSearchDirectories();
     _scan_done.store (0, std::memory_order_relaxed);
     _scan_total.store (0, std::memory_order_relaxed);
-    _scan_status.setText (juce::String (u8"正在扫描 VST3 …（共 ")
+        _scan_status.setText (juce::String (u8"正在扫描插件 …（共 ")
                               + juce::String ((int) dirs.size()) + juce::String (u8" 个目录）"),
                           juce::dontSendNotification);
     startTimerHz (5);   // 进度刷新（节流，别每个插件都重画）
@@ -1314,7 +1354,7 @@ void FileBrowserContent::StartPluginScan()
 
 void FileBrowserContent::timerCallback()
 {
-    // 第 71 轮：试听进度 —— 每 100ms 重画行内进度条；播完自动清标记。
+    // 试听进度 —— 每 100ms 重画行内进度条；播完自动清标记。
     if (_preview != nullptr && _preview_file != juce::File())
     {
         if (_preview->IsPlaying() || _preview->IsLoading())
@@ -1330,11 +1370,11 @@ void FileBrowserContent::timerCallback()
         }
     }
 
-    // 第 72 轮：清掉已经退出的搜索线程（不 join，见 CancelSearch）。
+    // 清掉已经退出的搜索线程（不 join，见 CancelSearch）。
     if (! _retired_search_threads.empty())
         ReapRetiredSearches();
 
-    // 第 72 轮：递归搜索动辄 2~3 秒（VST3 那种目录 895 个子目录），
+    // 递归搜索动辄 2~3 秒（VST3 那种目录 895 个子目录），
     // 必须让用户看到"在动"，否则会以为卡死。
     if (_search_thread != nullptr)
     {
@@ -1348,7 +1388,7 @@ void FileBrowserContent::timerCallback()
         }
     }
 
-    // 第 71 轮：递归搜索防抖 —— 只有这里才真的去扫盘（不是每敲一个字）。
+    // 递归搜索防抖 —— 只有这里才真的去扫盘（不是每敲一个字）。
     if (_filter_debounce)
     {
         _filter_debounce = false;
@@ -1359,13 +1399,13 @@ void FileBrowserContent::timerCallback()
     {
         const int total = _scan_total.load (std::memory_order_relaxed);
         const int done = _scan_done.load (std::memory_order_relaxed);
-        _scan_status.setText (juce::String (u8"正在扫描 VST3 … ") + juce::String (done)
+        _scan_status.setText (juce::String (u8"正在扫描插件 … ") + juce::String (done)
                                   + (total > 0 ? juce::String (" / ") + juce::String (total) : juce::String())
                                   + juce::String (u8"（界面可继续使用）"),
                               juce::dontSendNotification);
     }
 
-    // 第 74 轮：临时提示到期 -> 回到默认提示。
+    // 临时提示到期 -> 回到默认提示。
     if (_hint_reset_ms > 0.0
         && (double) juce::Time::getMillisecondCounter() >= _hint_reset_ms)
     {
@@ -1507,10 +1547,10 @@ void FileBrowserContent::ApplyPluginFilter()
 
 void FileBrowserContent::Refresh()
 {
-    // 第 58 轮：插件库模式有自己的数据源（扫描结果），不走磁盘目录。
+    // 插件库模式有自己的数据源（扫描结果），不走磁盘目录。
     if (_mode == Mode::kPlugins)
     {
-        _path_label.setText (juce::String (u8"插件库（所有 VST3 目录）"), juce::dontSendNotification);
+        _path_label.setText (juce::String (u8"插件库（VST3 / CLAP 目录）"), juce::dontSendNotification);
         ApplyPluginFilter();
         return;
     }
@@ -1540,7 +1580,7 @@ void FileBrowserContent::Refresh()
     {
         FileBrowserEntry entry;
         entry.file = child;
-        // 第 50 轮：VST2 的 .dll 也算插件（与拖放/节点图用同一份判据）。
+        // VST2 的 .dll 也算插件（与拖放/节点图用同一份判据）。
         entry.is_plugin = IsPluginPath (child.getFullPathName());
         entry.is_dir = child.isDirectory() && ! entry.is_plugin;
         entry.is_audio = ! child.isDirectory() && IsAudioFilePath (child.getFullPathName());
@@ -1582,7 +1622,7 @@ void FileBrowserContent::ApplyFilter()
 
     const auto needle = _filter.getText().trim();
 
-    // 第 71 轮：勾了「含子目录」+ 关键词 ≥2 字 → 走后台递归搜索。
+    // 勾了「含子目录」+ 关键词 ≥2 字 → 走后台递归搜索。
     // （一个字就搜整个子树，既扫出几百个无关结果、又容易把磁盘拖住。）
     if (_deep_search.getToggleState() && needle.length() >= 2)
     {
@@ -1604,7 +1644,7 @@ void FileBrowserContent::ApplyFilter()
     if (! _entries.empty())
         _list.selectRow (0);
 
-    // 第 83 轮（C19）：搜索结果计数 + 空结果明确提示（".." 占位行不计入命中）。
+    // （C19）：搜索结果计数 + 空结果明确提示（".." 占位行不计入命中）。
     // 写进 _default_hint，让计数一直挂着，而不是 3.5 秒后消失。
     int hits = 0;
     for (const auto& entry : _entries)
@@ -1624,7 +1664,7 @@ void FileBrowserContent::ApplyFilter()
 }
 
 //==============================================================================
-// 第 71 轮：递归搜索
+// 递归搜索
 //==============================================================================
 void FileBrowserContent::StartSearch (const juce::String& needle)
 {
@@ -1673,8 +1713,8 @@ void FileBrowserContent::StartSearch (const juce::String& needle)
 void FileBrowserContent::CancelSearch()
 {
     // ★ 不 stopThread(2000)：搜索线程可能正卡在 findChildFiles（网络盘/大目录），
-    //   等它就等于**把输入卡住**。只发退出信号，把对象移到"退休队列"，
-    //   跑完后在 timerCallback 里删（只删 isThreadRunning()==false 的）。
+    // 等它就等于**把输入卡住**。只发退出信号，把对象移到"退休队列"，
+    // 跑完后在 timerCallback 里删（只删 isThreadRunning()==false 的）。
     if (_search_thread != nullptr)
     {
         _search_thread->signalThreadShouldExit();
@@ -1728,7 +1768,7 @@ void FileBrowserContent::OnSearchFinished (const juce::File& root, const juce::S
     if (! _entries.empty())
         _list.selectRow (0, false, true);
 
-    // 第 83 轮（C19）：递归搜索也给"命中 N 项"，空结果单独明确提示。
+    // （C19）：递归搜索也给"命中 N 项"，空结果单独明确提示。
     juce::String count_text;
     if (_entries.empty())
         count_text = juce::String (u8"没有匹配「") + needle + juce::String (u8"」的文件（命中 0 项）");
@@ -1743,7 +1783,7 @@ void FileBrowserContent::OnSearchFinished (const juce::File& root, const juce::S
 }
 
 //==============================================================================
-// 第 71 轮：文件试听
+// 文件试听
 //==============================================================================
 void FileBrowserContent::StopPreview()
 {
@@ -1778,8 +1818,8 @@ void FileBrowserContent::PreviewEntryOnClick (int row)
         return;
     }
 
-    // 第 72 轮：改成**异步解码** —— 60 秒立体声同步解码要 ~110ms，
-    // 点一下能明显感到顿一下（见 docs/第72轮-性能与易用性优化.md 的基线）。
+    // 改成**异步解码** —— 60 秒立体声同步解码要 ~110ms，
+    // 点一下能明显感到顿一下（见 docs/-性能与易用性优化.md 的基线）。
     _preview_file = file;
     ShowHint (juce::String (u8"正在读取：") + file.getFileName() + juce::String (u8" …"));
     startTimer (100);   // 画进度 + 播完自动清标记 + 解码期间保持刷新
@@ -1923,7 +1963,7 @@ void FileBrowserContent::ToggleBookmarkOfCurrentDir()
 
 void FileBrowserContent::OpenEntry (int row)
 {
-    // 第 58 轮：插件库里双击（或回车）= 把这个插件加到当前轨道。
+    // 插件库里双击（或回车）= 把这个插件加到当前轨道。
     // 文件模式下的"进入目录 / 导入音频"逻辑保持不变。
     if (_mode == Mode::kPlugins)
     {
@@ -1962,9 +2002,9 @@ void FileBrowserContent::OpenEntry (int row)
         return;
     }
 #if AUGUST_VST2_ENABLED
-    ShowHint (juce::String (u8"这个文件不能拖到轨道/节点图（只有音频与插件 .vst3/.dll 可以）"));
+        ShowHint (juce::String (u8"这个文件不能拖到轨道/节点图（只有音频、.sf2 与插件文件可以）"));
 #else
-    ShowHint (juce::String (u8"这个文件不能拖到轨道/节点图（只有音频与插件 .vst3 可以）"));
+        ShowHint (juce::String (u8"这个文件不能拖到轨道/节点图（只有音频、.sf2 与插件文件可以）"));
 #endif
 }
 
@@ -2033,7 +2073,7 @@ void FileBrowserContent::RestorePathText()
 
 void FileBrowserContent::ShowHint (const juce::String& text)
 {
-    // 第 58 轮：插件库模式下 `_hint_label` 是隐藏的（底行让给了扫描状态）——
+    // 插件库模式下 `_hint_label` 是隐藏的（底行让给了扫描状态）——
     // 提示必须写到那个正在显示的标签上，否则用户看不到（“点了没反应”的典型成因）。
     if (_mode == Mode::kPlugins)
     {
@@ -2042,7 +2082,7 @@ void FileBrowserContent::ShowHint (const juce::String& text)
     }
     _hint_label.setText (text, juce::dontSendNotification);
 
-    // 第 74 轮：临时提示（"无法试听：…"、"已停止试听"）3.5 秒后回到默认那句，
+    // 临时提示（"无法试听：…"、"已停止试听"）3.5 秒后回到默认那句，
     // 否则一句错误/状态会一直挂在底栏，看起来像"卡在那里"。
     const bool is_default = _default_hint.isEmpty() || text == _default_hint;
     _hint_reset_ms = is_default ? 0.0
@@ -2059,7 +2099,7 @@ void FileBrowserContent::SetDirectory (const juce::File& dir)
         return;
     }
 
-    // 第 83 轮（C19）：把这次跳转记进目录历史（后退/前进）。历史导航本身
+    // （C19）：把这次跳转记进目录历史（后退/前进）。历史导航本身
     // 不再入栈，否则一点后退就把"未来"冲掉、还多出重复项。
     if (! _navigating_history)
     {
@@ -2091,7 +2131,7 @@ void FileBrowserContent::SetDirectory (const juce::File& dir)
     }
     UpdateBookmarkButtonState();
 
-    // 第 71 轮：换了目录 —— 正在试听的东西跟这个目录无关了，停掉；
+    // 换了目录 —— 正在试听的东西跟这个目录无关了，停掉；
     // 递归搜索的结果也作废（否则列表里全是上一个目录的文件）。
     if (_preview != nullptr && _preview->IsPlaying())
         _preview->Stop();
@@ -2128,7 +2168,7 @@ FileBrowserWindow::FileBrowserWindow (std::function<void()> on_closed)
                             juce::DocumentWindow::allButtons),
       _on_closed (std::move (on_closed))
 {
-    setUsingNativeTitleBar (false);   // 第 105 轮：统一深色自绘标题栏
+    setUsingNativeTitleBar (false);   // 统一深色自绘标题栏
     setResizable (true, true);
 
     // 上次离开的目录优先（用户多数时候是在同一个素材目录里反复拖）。
@@ -2161,10 +2201,15 @@ void FileBrowserWindow::SetDedicatedMode (bool plugins)
         _content->SetDedicatedMode (plugins);
 }
 
+void FileBrowserWindow::RescanPlugins()
+{
+    if (_content != nullptr)
+        _content->StartPluginScan();
+}
+
 void FileBrowserWindow::closeButtonPressed()
 {
-    // 【第 24 轮·退出时堆损坏修复】必须**延迟**销毁！
-    //
+    // 【·退出时堆损坏修复】必须**延迟**销毁！
     // 本工程其余 6 个窗口（PianoRoll / NodeGraph / Pattern / Automation / Env /
     // GroupManager）都写成 `MessageManager::callAsync([on_closed]{...})`，只有本窗口
     // 是同步调用 `_on_closed()`；而 MainComponent 给的 `_on_closed` 里做的是
@@ -2172,10 +2217,10 @@ void FileBrowserWindow::closeButtonPressed()
     // JUCE 在 `closeButtonPressed()` 返回后仍会继续使用该窗口对象（原生标题栏按钮
     // 的消息处理链路还在栈上），于是后续访问的是已释放内存。
     // 用户看到的就是退出时的：
-    //   HEAP CORRUPTION DETECTED: after Normal block (#1483) ...
-    //   wrote to memory after end of heap buffer
+    // HEAP CORRUPTION DETECTED: after Normal block (#1483) ...
+    // wrote to memory after end of heap buffer
     // （破坏发生在关闭文件管理器窗口的那一刻，但 CRT 直到进程退出才检测到。）
-    // 第 71 轮：窗口只是隐藏（不是销毁），必须显式停掉试听与搜索线程。
+    // 窗口只是隐藏（不是销毁），必须显式停掉试听与搜索线程。
     if (_content != nullptr)
         _content->StopPreview();
 

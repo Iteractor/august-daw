@@ -50,7 +50,7 @@ AmbienceState& StateRef()
 }
 
 //==============================================================================
-// 第 109 轮：空间渐变覆盖层。每个顶层 DocumentWindow 挂一个（透明、不吃鼠标），
+// 空间渐变覆盖层。每个顶层 DocumentWindow 挂一个（透明、不吃鼠标），
 // paint 时按当前混合量画一层渐变 —— 这就是用户要的"空间上的渐变"。
 //==============================================================================
 class AmbienceOverlay final : public juce::Component
@@ -213,10 +213,10 @@ std::vector<ThemePalette>& august::ui::Theme::Presets()
             p.window_bg = juce::Colour (0xffd8d8d8);
             p.panel_bg = juce::Colour (0xffe6e6e6);
             p.control_bg = juce::Colour (0xfff2f2f2);
-            // 第 176 轮（UI 评审 P1-A）：浅色选中态原来只有 ~1.02:1，选中行几乎看不出来。
+            // （UI 评审 P1-A）：浅色选中态原来只有 ~1.02:1，选中行几乎看不出来。
             p.control_on = juce::Colour (0xffa9c9ec);
             p.text = juce::Colour (0xff1d1d1d);
-            // 第 115 轮：浅色预设的次要文字再加深一档（用户："有的字体还是偏浅"）。
+            // 浅色预设的次要文字再加深一档（用户："有的字体还是偏浅"）。
             p.dim_text = juce::Colour (0xff3d3d3d);
             p.accent = juce::Colour (0xff2a6fb0);
             p.canvas_bg = juce::Colour (0xffeaeaea);
@@ -266,7 +266,7 @@ int august::ui::Theme::GetCurrentIndex()
     int& current = CurrentRef();
     if (current < 0)
     {
-        // ★ 自定义 = GetPresetCount()，所以上限要放到 count（第 108 轮）。
+        // ★ 自定义 = GetPresetCount()，所以上限要放到 count。
         current = juce::jlimit (0, GetPresetCount(), GetThemePresetSetting());
         if (current >= GetPresetCount() && ! CustomLoadedRef())
             LoadCustomFromSettings();
@@ -498,7 +498,7 @@ float august::ui::Theme::GetAmbienceLevelDb() noexcept
     return StateRef().level_db;
 }
 
-// 第 109 轮：某个响度对应的"变色程度"。引擎（UpdateAmbienceLevelDb）与设置页的
+// 某个响度对应的"变色程度"。引擎（UpdateAmbienceLevelDb）与设置页的
 // 曲线预览共用这一份公式。
 float august::ui::Theme::AmbienceAmountForDb (float db)
 {
@@ -514,12 +514,11 @@ float august::ui::Theme::AmbienceAmountForDb (float db)
 }
 
 //==============================================================================
-// 第 109 轮（用户："渐变应该是空间上的，不是时间上的"）：
-//
+// （用户："渐变应该是空间上的，不是时间上的"）：
 // 氛围灯 = **盖在所有窗口上的一层空间渐变**：
-//   · gradient 0 = 单色（整块同色）；
-//   · gradient 1 = 垂直（窗口顶部 A → 底部 B）；
-//   · gradient 2 = 水平（左边 A → 右边 B）。
+// · gradient 0 = 单色（整块同色）；
+// · gradient 1 = 垂直（窗口顶部 A → 底部 B）；
+// · gradient 2 = 水平（左边 A → 右边 B）。
 // 覆盖层是每个顶层 DocumentWindow 的一个透明子组件（不吃鼠标），只它自己重绘，
 // 所以既"空间上成立"，也不会让整棵树跟着刷（上一版就是全树重绘 + 量化，看着一跳一跳）。
 //==============================================================================
@@ -531,8 +530,8 @@ void august::ui::Theme::PaintAmbienceOverlay (juce::Graphics& g, juce::Rectangle
         return;
 
     // ★ JUCE 的 Graphics 没有任意混合模式（只有 alpha），所以强度必须克制：
-    //   浅灰以普通 alpha 盖在"深底白字"上会一起提亮。alpha 上限 0.35 时，
-    //   文字与底色的亮度差还剩 (1-0.35) ≈ 65%（探针里有断言），足够看清。
+    // 浅灰以普通 alpha 盖在"深底白字"上会一起提亮。alpha 上限 0.35 时，
+    // 文字与底色的亮度差还剩 (1-0.35) ≈ 65%（探针里有断言），足够看清。
     const float alpha = 0.35f * amount;
 
     if (a.gradient == 0)
@@ -556,11 +555,9 @@ void august::ui::Theme::PaintAmbienceOverlay (juce::Graphics& g, juce::Rectangle
 }
 
 //==============================================================================
-// 第 110 轮：氛围灯不再是一层盖在内容上的半透明蒙版。
-//
+// 氛围灯不再是一层盖在内容上的半透明蒙版。
 // 之前：整个窗口上面盖一层 alpha 渐变 → 文字和底色被一起推向同一个颜色，
 // 对比度按 (1-alpha) 缩水，用户说"影响观看其他地方的清晰度"。
-//
 // 现在：组件铺自己的背景时，把**那块底色**朝渐变上的对应位置混一点，
 // 文字/图标/片段照常画在上面，一个像素都不覆盖。渐变仍是空间上的 ——
 // 位置按组件在顶层窗口里的坐标算，所以从上到下（或左到右）是连续的。
@@ -601,7 +598,7 @@ void august::ui::Theme::FillBackground (juce::Component& comp, juce::Graphics& g
                             juce::Rectangle<float> area, juce::Colour base)
 {
     //==========================================================================
-    // 第 111 轮性能：氛围灯没开时 **绝不去查屏幕坐标**。
+    // 性能：氛围灯没开时 **绝不去查屏幕坐标**。
     // getTopLevelComponent()/getScreenBounds() 在有 peer 的窗口上会走到 Win32，
     // 而时间线每个 lane 每帧都要铺一次底色（几十次/帧），亮色预设下重绘又更频繁，
     // 用户感受到的就是"白色模式比深色模式卡好多"。
@@ -669,7 +666,7 @@ bool august::ui::Theme::UpdateAmbienceLevelDb (float level_db)
     if (std::abs (target - st.amount) < 0.004f)
         st.amount = target;
 
-    // 第 109 轮：混合量一变就重画覆盖层。覆盖层只是"一次渐变填充"，
+    // 混合量一变就重画覆盖层。覆盖层只是"一次渐变填充"，
     // 60Hz 也很便宜 —— 所以不再像之前那样量化到 1/20（那正是"刷新不及时、
     // 一跳一跳"的来源）。全树重绘才贵，这里根本不碰。
     // 背景重绘走 1/25 档（≈25 步跨全程），肉眼连续；不做 60Hz 全窗重绘。
@@ -684,7 +681,7 @@ bool august::ui::Theme::UpdateAmbienceLevelDb (float level_db)
 
 const ThemePalette& august::ui::Theme::Current()
 {
-    // 第 109 轮（用户："渐变应该是空间上的，不是时间上的"）：
+    // （用户："渐变应该是空间上的，不是时间上的"）：
     // 氛围灯不再是"把每个语义槽位都染一遍"（那看起来只是整套配色随时间变），
     // 改成**画在所有窗口上的空间渐变覆盖层**（见 PaintAmbienceOverlay）。
     // 调色板本身始终是用户选的那套。
@@ -703,7 +700,7 @@ void august::ui::Theme::LoadAmbience()
     s.colour_a = juce::Colour ((juce::uint32) GetAmbienceColourASetting());
     s.colour_b = juce::Colour ((juce::uint32) GetAmbienceColourBSetting());
 
-    // 第 109 轮：把上一版（蓝 #3aa0ff / 粉 #ff4d8d）的**默认值**迁到新的浅灰默认，
+    // 把上一版（蓝 #3aa0ff / 粉 #ff4d8d）的**默认值**迁到新的浅灰默认，
     // 老用户不手动改也能看到用户要的"更浅的灰色"。自己调过的颜色不动。
     if (s.colour_a == juce::Colour (0xff3aa0ff) && s.colour_b == juce::Colour (0xffff4d8d))
     {
@@ -744,13 +741,13 @@ void august::ui::Theme::AddChangeListener (std::function<void()> cb, juce::Compo
 }
 
 //==============================================================================
-// 第 109 轮：给每个顶层工具窗/主窗挂上（或同步）氛围灯覆盖层。
+// 给每个顶层工具窗/主窗挂上（或同步）氛围灯覆盖层。
 // ★ 只认 DocumentWindow：弹出菜单 / 提示框是别的 TopLevelWindow 类型，
-//   给它们挂覆盖层会把菜单也染色（而且菜单是临时窗口，登记表会越积越多）。
+// 给它们挂覆盖层会把菜单也染色（而且菜单是临时窗口，登记表会越积越多）。
 //==============================================================================
 void august::ui::Theme::RepaintOverlays()
 {
-    // 第 110 轮：不再创建/绘制任何覆盖层（蒙版）。
+    // 不再创建/绘制任何覆盖层（蒙版）。
     // 混合量变化时只让顶层窗口重绘一次 —— 背景组件在 paint 里调 FillBackground
     // 自己取当前渐变；文字/图标完全不被覆盖，清晰度不受影响。
     auto& desktop = juce::Desktop::getInstance();
@@ -770,10 +767,10 @@ void august::ui::Theme::NotifyChanged()
     // 窗口底色是 DocumentWindow 构造里定死的（setColour 是"显式属性"，不再查
     // LookAndFeel）—— 换主题/氛围灯必须挨个刷，否则就是"窗口黑、内容亮"。
     // 顶层窗口 = 桌面上的组件（工具窗都是 addToDesktop 的 DocumentWindow），
-    // 遍历一轮即可，不需要每个窗口自己注册（注册表很容易漏登记）。
+    // 遍历一次即可，不需要每个窗口自己注册（注册表很容易漏登记）。
     const auto window_bg = Current().window_bg;
 
-    // 第 111 轮：只遍历 Desktop 组件会漏 —— 单例工具窗隐藏时、离屏探针里的窗口
+    // 只遍历 Desktop 组件会漏 —— 单例工具窗隐藏时、离屏探针里的窗口
     // 都不在 Desktop 列表里（用户截图里"设置窗口标题栏还是深色"就是这个）。
     // TopLevelWindow 的注册表在构造时就登记，不依赖 addToDesktop。
     for (int i = 0; i < juce::TopLevelWindow::getNumTopLevelWindows(); ++i)
@@ -789,12 +786,12 @@ void august::ui::Theme::NotifyChanged()
         if (auto* comp = desktop.getComponent (i))
             comp->setColour (juce::ResizableWindow::backgroundColourId, window_bg);
 
-    // 第 109 轮：换主题时覆盖层也要重画（颜色/位置都跟主题走）。
+    // 换主题时覆盖层也要重画（颜色/位置都跟主题走）。
     RepaintOverlays();
 
-    // 第 144 轮：先剔除"所属控件已销毁"的条目。
-    //   BindColour 会给每个控件注册一条，而轨道行/列表行/音符行都是反复重建的
-    //   —— 以前这张表只增不减，开一晚上能攒到上万条（换主题时白跑一遍）。
+    // 先剔除"所属控件已销毁"的条目。
+    // BindColour 会给每个控件注册一条，而轨道行/列表行/音符行都是反复重建的
+    // —— 以前这张表只增不减，开一晚上能攒到上万条（换主题时白跑一遍）。
     {
         auto& raw = Listeners();
         size_t w = 0;

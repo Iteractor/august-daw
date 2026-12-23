@@ -4,7 +4,7 @@
 #include "ChooserLifetime.h"
 #include "Audio/AudioEngine.h"
 #include "AutomationEditorWindow.h"
-// 第 164 轮：文件拖放判据 / MIDI 解析 / 工程级共享剪贴板（与主时间线同一套）。
+// 文件拖放判据 / MIDI 解析 / 工程级共享剪贴板（与主时间线同一套）。
 #include "DroppedFileKinds.h"
 #include "MidiImport.h"
 #include "Model/ClipClipboard.h"
@@ -15,8 +15,8 @@
 namespace august {
 
 //==============================================================================
-// 第 129 轮（用户："pattern 中的鼓机片段现在无法点亮音序器"）：
-// 鼓机标记从"轨道属性"搬到了**片段属性**（第 125 轮），pattern 这边还在看
+// （用户："pattern 中的鼓机片段现在无法点亮音序器"）：
+// 鼓机标记从"轨道属性"搬到了**片段属性**，pattern 这边还在看
 // `track.drumMode` —— 于是 pattern 里转出来的鼓机片段既不画格子、也点不亮。
 // 这里改成按片段找（与主界面 IsDrumModeTrack 同一语义）。
 //==============================================================================
@@ -39,7 +39,7 @@ static int FindDrumClipInPatternTrack (const juce::ValueTree& track)
 
 
 //==============================================================================
-// 第 108 轮（用户："对于各种主题颜色要能正确适配"）：
+// （用户："对于各种主题颜色要能正确适配"）：
 // 这些原来是文件级 `const juce::Colour`（进程启动时定死），选亮色主题时
 // 主界面就会"半黑半白"。改成函数：每次 paint 现取主题槽位。
 //==============================================================================
@@ -104,7 +104,7 @@ PatternEditorWindow::PatternEditorWindow (ProjectModel& model, AudioEngine& engi
                             juce::DocumentWindow::allButtons),
       _on_closed (std::move (on_closed))
 {
-    setUsingNativeTitleBar (false);   // 第 105 轮：统一深色自绘标题栏
+    setUsingNativeTitleBar (false);   // 统一深色自绘标题栏
     setResizable (true, true);
 
     auto* content = new PatternEditorComponent (model, engine, track_id, clip_id);
@@ -158,7 +158,7 @@ PatternEditorWindow::PatternEditorWindow (ProjectModel& model, AudioEngine& engi
 }
 
 //==============================================================================
-// 第 164 轮：探针钩子（窗口 → 内容组件）。
+// 探针钩子（窗口 → 内容组件）。
 //==============================================================================
 void PatternEditorWindow::DebugDropFilesOnLane (const juce::StringArray& files, int lane_index,
                                                 double beat)
@@ -191,7 +191,7 @@ void PatternEditorWindow::DebugRefreshHeaders()
 }
 
 //==============================================================================
-// 第 103 轮 e：拖放录音按钮到 pattern 内轨道头时命中该行。
+// e：拖放录音按钮到 pattern 内轨道头时命中该行。
 // 遍历 content 组件树，找第一个屏幕矩形包含落点、且可见的 TrackRowComponent。
 //==============================================================================
 int PatternEditorWindow::HitTestTrackRowAtScreen (juce::Point<int> screen_pos) const
@@ -231,7 +231,7 @@ PatternEditorWindow::PatternEditorComponent::PatternEditorComponent (ProjectMode
     august::ui::Theme::BindLabelTextColour (_title_label, true);
     addAndMakeVisible (_title_label);
 
-    // 单循环长度（第 8 轮：patternLength 与片段长度分离，片段可拉长成多个循环）。
+    // 单循环长度（patternLength 与片段长度分离，片段可拉长成多个循环）。
     _length_label.setText (juce::String (u8"循环长度（拍）："), juce::dontSendNotification);
     _length_label.setJustificationType (juce::Justification::centredRight);
     august::ui::Theme::BindLabelTextColour (_length_label, true);
@@ -251,10 +251,10 @@ PatternEditorWindow::PatternEditorComponent::PatternEditorComponent (ProjectMode
     _apply_length_button.onClick = [this] { ApplyPatternLength(); };
     addAndMakeVisible (_apply_length_button);
 
-    // 第 79 轮：操作提示那行小字已删除（用户嫌碍事）；要查操作点右上角「书」。
+    // 操作提示那行小字已删除（用户嫌碍事）；要查操作点右上角「书」。
     addAndMakeVisible (_manual_button);
 
-    // 播放（第 8 轮起无模式下拉：Pattern 编辑器播放 = 循环 1 个 pattern 单位）。
+    // 播放（无模式下拉：Pattern 编辑器播放 = 循环 1 个 pattern 单位）。
     _play_button.setButtonText (u8"播放");
     _play_button.onClick = [this] { HandlePlayButton(); };
     addAndMakeVisible (_play_button);
@@ -265,8 +265,8 @@ PatternEditorWindow::PatternEditorComponent::PatternEditorComponent (ProjectMode
         juce::PopupMenu menu;
         menu.addItem (1, juce::String (u8"音频轨道"));
         menu.addItem (2, juce::String (u8"乐器轨道"));
-        menu.addItem (3, juce::String (u8"自动化轨道"));   // 第 10 轮：pattern 内自动化轨道
-        menu.showMenuAsync (juce::PopupMenu::Options(),
+        menu.addItem (3, juce::String (u8"自动化轨道"));   // pattern 内自动化轨道
+        menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this),
                             [this] (int result)
                             {
                                 if (result == 1)
@@ -284,7 +284,7 @@ PatternEditorWindow::PatternEditorComponent::PatternEditorComponent (ProjectMode
     addAndMakeVisible (_delete_track_button);
 
     //==========================================================================
-    // 第 101 轮（用户"把剩下的做完"③）：旧 pattern（第 100 轮之前建的）没有
+    // （用户"把剩下的做完"③）：旧 pattern（之前建的）没有
     // 关联组 —— 打开编辑器时补建，并把**还没有任何路由目标**的轨道迁到组。
     // 已有自定义路由的轨道不动（不覆盖用户设置）。
     //==========================================================================
@@ -314,7 +314,7 @@ PatternEditorWindow::PatternEditorComponent::PatternEditorComponent (ProjectMode
     }
 
     setWantsKeyboardFocus (true);
-    addAndMakeVisible (_track_header_panel);   // 第 99 轮：真实 TrackRowComponent 容器
+    addAndMakeVisible (_track_header_panel);   // 真实 TrackRowComponent 容器
     _track_header_panel.toBack();
     _model.AddModelListener (this);
     startTimerHz (30);
@@ -328,20 +328,20 @@ PatternEditorWindow::PatternEditorComponent::~PatternEditorComponent()
 
 void PatternEditorWindow::PatternEditorComponent::timerCallback()
 {
-    // 第 103 轮 c：窗口不可见时不做任何刷新（开着多个 pattern 窗口时的常见卡顿源）。
+    // c：窗口不可见时不做任何刷新（开着多个 pattern 窗口时的常见卡顿源）。
     // ★ 判据是「有 peer 且不可见」——离屏探针/嵌入式（没有 peer）必须照常跑，
-    //   否则 isShowing() 恒为 false，所有 timer 逻辑都被跳过（第 103 轮 c 踩过）。
+    // 否则 isShowing() 恒为 false，所有 timer 逻辑都被跳过（ c 踩过）。
     if (getPeer() != nullptr && ! isShowing())
         return;
 
-    // 第 99 轮：轨道行 = 真实 TrackRowComponent。签名（id/名字/静音/独奏/选中）
+    // 轨道行 = 真实 TrackRowComponent。签名（id/名字/静音/独奏/选中）
     // 变了才重建，平时只同步 bounds —— 与主树轨道列表同一套组件。
     RebuildTrackHeaderRows();
 
-    // 第 100 轮（用户第 7/8 项 + "只让实际发声的轨头变白"）：
+    // （用户第 7/8 项 + "只让实际发声的轨头变白"）：
     // pattern 内轨道的轨头也走同一套闪白 —— 峰值**上穿**阈值算一次起音
     //（长音持续不一直亮），回落衰减由 TickOnset 内部处理。
-    // 第 103 轮 c：先按"播放头走过的区间"取一次离散起音（与主界面同一份
+    // c：先按"播放头走过的区间"取一次离散起音（与主界面同一份
     // onset 缓存）。峰值只作为"这一轨此刻真的在响"的门槛 —— 旧实现把峰值
     // 上穿本身当起音，音符密集/长音重叠时永远等不到上穿，MIDI 轨几乎不闪。
     std::vector<int> onsets;
@@ -376,14 +376,14 @@ void PatternEditorWindow::PatternEditorComponent::timerCallback()
         _row_last_peak[pid] = peak;
     }
 
-    // 第 101 轮：从播放转暂停的那一拍记录时刻（拖尾缓出起点）。
+    // 从播放转暂停的那一拍记录时刻（拖尾缓出起点）。
     const bool pe_now = _engine.IsPlaying() || _engine.IsAuditioning();
     if (! pe_now && _pe_was_playing_last_tick)
         _fx_stop_ms = juce::Time::getMillisecondCounterHiRes();
     _pe_was_playing_last_tick = pe_now;
 
     // 播放头随播放移动（仅播放中才重绘，节省 CPU）。
-    // 第 101 轮：暂停/试听结束后 1.4s 内继续重绘 —— 嵌套片段的拖尾缓缓消失。
+    // 暂停/试听结束后 1.4s 内继续重绘 —— 嵌套片段的拖尾缓缓消失。
     if (_engine.IsPlaying() || _engine.IsAuditioning())
     {
         _fx_stop_ms = 0.0;
@@ -399,7 +399,7 @@ void PatternEditorWindow::PatternEditorComponent::timerCallback()
 }
 
 //==============================================================================
-// 第 99 轮：把左栏的手绘迷你轨道列表换成真正的 TrackRowComponent 行。
+// 把左栏的手绘迷你轨道列表换成真正的 TrackRowComponent 行。
 // （签名不变就什么都不做 —— 30Hz 的 timer 里这条路径是 O(行数) 的字符串比较。）
 //==============================================================================
 void PatternEditorWindow::PatternEditorComponent::RebuildTrackHeaderRows()
@@ -429,7 +429,7 @@ void PatternEditorWindow::PatternEditorComponent::RebuildTrackHeaderRows()
     }
     if (signature == _track_header_signature)
     {
-        // 第 103 轮 g：行被复用（签名没变）—— ● / Auto 开关的可见性仍要跟模型走。
+        // g：行被复用（签名没变）—— ● / Auto 开关的可见性仍要跟模型走。
         for (auto& row : _track_header_rows)
             if (row != nullptr)
                 row->UpdateArmAndAutoVisibility();
@@ -455,8 +455,8 @@ void PatternEditorWindow::PatternEditorComponent::RebuildTrackHeaderRows()
             },
             [this] (int pattern_track_id) { ShowTrackContextMenu (pattern_track_id, -1); },
             //==========================================================================
-            // 第 103 轮 d（用户："pattern 内的轨道的图也变成了 pattern 本体的组的图"）：
-            // 第 100 轮把这里的 R 接到"关联组"上了，于是 pattern 内每条轨道打开的都是
+            // d（用户："pattern 内的轨道的图也变成了 pattern 本体的组的图"）：
+            // 把这里的 R 接到"关联组"上了，于是 pattern 内每条轨道打开的都是
             // 同一个组图。现在 pattern 内轨道也是完整的一路混音（默认输出指向该组），
             // R 应该打开**它自己**的节点图 —— 组图请用 pattern 本体轨道行的 R 打开。
             //==========================================================================
@@ -465,7 +465,7 @@ void PatternEditorWindow::PatternEditorComponent::RebuildTrackHeaderRows()
                 if (OnOpenMixWindow)
                     OnOpenMixWindow (pattern_track_id);
             },
-            // 第 103 轮 d：pattern 内轨道的录音预备 —— 变化后通知外层刷新引擎镜像。
+            // d：pattern 内轨道的录音预备 —— 变化后通知外层刷新引擎镜像。
             [this] (int pid)
             {
                 if (OnPatternTrackArmChanged)
@@ -491,7 +491,7 @@ void PatternEditorWindow::PatternEditorComponent::HandlePlayButton()
     if (! clip.isValid())
         return;
 
-    // 第 8 轮：Pattern 编辑器播放 = Pattern 模式（循环 1 个 pattern 单位）。
+    // Pattern 编辑器播放 = Pattern 模式（循环 1 个 pattern 单位）。
     OnPlayClicked (_track_id, _clip_id);
 }
 
@@ -521,7 +521,7 @@ void PatternEditorWindow::PatternEditorComponent::ApplyPatternLength()
         return;
     }
 
-    // 第 8 轮：编辑的是 pattern 单循环长度（patternLength），不影响片段长度。
+    // 编辑的是 pattern 单循环长度（patternLength），不影响片段长度。
     _model.BeginUndoTransaction ("set pattern loop length");
     _model.SetPatternLoopLength (_clip_id, length);
 
@@ -566,7 +566,7 @@ void PatternEditorWindow::PatternEditorComponent::resized()
     _delete_track_button.setBounds (toolbar.removeFromLeft (104).reduced (2));
 }
 
-// 像素/拍：按 pattern 长度把 lane 拉伸到顶住两端（第 7 轮）。
+// 像素/拍：按 pattern 长度把 lane 拉伸到顶住两端。
 double PatternEditorWindow::PatternEditorComponent::GetPixelsPerBeat() const noexcept
 {
     const double pattern_length = _model.GetPatternLoopLength (_clip_id);
@@ -596,7 +596,7 @@ void PatternEditorWindow::PatternEditorComponent::paint (juce::Graphics& g)
     const double ppb = GetPixelsPerBeat();
 
     //==========================================================================
-    // 第 101 轮（用户"把剩下的做完"②）：嵌套片段也享受主界面同款播放头特效。
+    // （用户"把剩下的做完"②）：嵌套片段也享受主界面同款播放头特效。
     // 与时间线同一套**纯几何无状态**实现（触碰瞬态 / 3 拍白色拖影 / 右侧照亮 /
     // 离开缓出 + 暂停 1.4s 缓出），ScopedSaveState + reduceClipRegion 隔离。
     //==========================================================================
@@ -627,7 +627,7 @@ void PatternEditorWindow::PatternEditorComponent::paint (juce::Graphics& g)
             ph_rel = rel;
     }
 
-    // 第 99 轮：左栏迷你轨道列表已换成真正的 TrackRowComponent 行
+    // 左栏迷你轨道列表已换成真正的 TrackRowComponent 行
     //（见 RebuildTrackHeaderRows）—— 这里不再手绘，避免两套视觉不同步。
 
     // 迷你时间线（右）。
@@ -657,7 +657,7 @@ void PatternEditorWindow::PatternEditorComponent::paint (juce::Graphics& g)
             continue;
 
         //==========================================================================
-        // 第 118 轮（用户："pattern 里开鼓机模式就是网格在 pattern 里的那个轨道上显示"）：
+        // （用户："pattern 里开鼓机模式就是网格在 pattern 里的那个轨道上显示"）：
         // 与主界面同一套语义 —— 一行格子只记"什么时候触发 + 多响"，
         // 触发的是这条轨固定音高的 MIDI，走它自己的节点图。
         //==========================================================================
@@ -682,7 +682,7 @@ void PatternEditorWindow::PatternEditorComponent::paint (juce::Graphics& g)
                     continue;
                 for (const auto& note : notes)
                 {
-                    // 第 129 轮：一个音符就是一格（不再要求音高等于当前鼓机键）
+                    // 一个音符就是一格（不再要求音高等于当前鼓机键）
                     juce::ignoreUnused (pitch);
                     const double start = (double) note.getProperty (juce::Identifier ("startBeat"));
                     const int col = (int) std::lround (start / step);
@@ -773,11 +773,11 @@ void PatternEditorWindow::PatternEditorComponent::paint (juce::Graphics& g)
             }
             else if (track_type == TrackType::kAutomation)
             {
-                // 自动化片段（第 10 轮）：绿色 + 曲线预览 + 目标标签。
+                // 自动化片段：绿色 + 曲线预览 + 目标标签。
                 const int a_clip_id = (int) clip.getProperty (kPropClipId);
                 const auto points = _model.GetAutomationPoints (a_clip_id);
                 const int curve_mode = _model.GetAutomationCurveMode (a_clip_id);
-                // 第 158 轮：预览曲线带每段张力（与编辑器求值同源）。
+                // 预览曲线带每段张力（与编辑器求值同源）。
                 std::vector<august::AutomationKey> auto_keys;
                 for (const auto& info : _model.GetAutomationKeyInfos (a_clip_id))
                     auto_keys.push_back ({ info.beat, info.value, info.tension });
@@ -821,7 +821,7 @@ void PatternEditorWindow::PatternEditorComponent::paint (juce::Graphics& g)
             }
 
             //----------------------------------------------------------------------
-            // 第 101 轮：播放头经过特效（与主界面时间线同一套参数与纪律）。
+            // 播放头经过特效（与主界面时间线同一套参数与纪律）。
             //----------------------------------------------------------------------
             if (ph_rel >= 0.0 && clip_rect.getWidth() >= 2)
             {
@@ -846,7 +846,7 @@ void PatternEditorWindow::PatternEditorComponent::paint (juce::Graphics& g)
 
                     juce::Graphics::ScopedSaveState fx (g);
                     g.reduceClipRegion (clip_rect);
-                    // 第 176 轮：浅色主题下白色拖影看不见，改用主题主文字色。
+                    // 浅色主题下白色拖影看不见，改用主题主文字色。
                     const juce::Colour white (august::ui::Theme::Current().text);
 
                     // ① 拖影：播放头前 3 拍，远端全透明。
@@ -891,9 +891,8 @@ void PatternEditorWindow::PatternEditorComponent::paint (juce::Graphics& g)
     }
 
     //==========================================================================
-    // 第 164 轮（用户："让我可以从文件管理器拖进 pattern 内的轨道"）：
+    // （用户："让我可以从文件管理器拖进 pattern 内的轨道"）：
     // 拖放悬停的行高亮 + 落点竖线（告诉用户会插在哪一拍）。
-    //
     // 必须画在**所有 lane 内容之后**：鼓机分支为了不透明会先铺一层 canvas_bg，
     // 画在循环开头的高亮会被它整块盖掉（截图里"看不出高亮"就是这个）。
     //==========================================================================
@@ -919,7 +918,7 @@ void PatternEditorWindow::PatternEditorComponent::paint (juce::Graphics& g)
     g.setColour (august::ui::Theme::Current().warning.withAlpha (0.65f));
     g.drawVerticalLine (loop_x, (float) lanes_rect.getY(), (float) lanes_rect.getBottom());
 
-    // 播放头（第 7 轮）：播放/试听中显示 pattern 内相对位置。
+    // 播放头：播放/试听中显示 pattern 内相对位置。
     if (_engine.IsPlaying() || _engine.IsAuditioning())
     {
         const auto clip = _model.GetClip (_clip_id);
@@ -967,7 +966,7 @@ void PatternEditorWindow::PatternEditorComponent::DeleteNestedClip (int pattern_
 
 void PatternEditorWindow::PatternEditorComponent::mouseDown (const juce::MouseEvent& event)
 {
-    // 第 164 轮：点一下轨道区就把键盘焦点收回来 —— 否则焦点还在"循环长度"输入框里，
+    // 点一下轨道区就把键盘焦点收回来 —— 否则焦点还在"循环长度"输入框里，
     // Ctrl+C / Ctrl+V 会被 TextEditor 吃掉，用户会觉得"快捷键没反应"。
     grabKeyboardFocus();
 
@@ -987,10 +986,10 @@ void PatternEditorWindow::PatternEditorComponent::mouseDown (const juce::MouseEv
     const double beat = (event.position.x - 160.0) / GetPixelsPerBeat();
     const auto track_type = (TrackType) (int) track.getProperty (kPropTrackType);
     const int hit_clip_id = HitTestNestedClip (track, beat);
-    // 第 164 轮：Ctrl+C 复制"鼠标按下的那个片段"（pattern 内没有多选概念）。
+    // Ctrl+C 复制"鼠标按下的那个片段"（pattern 内没有多选概念）。
     _selected_pattern_clip_id = hit_clip_id;
 
-    // 第 118 轮：鼓机轨 —— 左键点格子放下 / 熄灭（与主界面同一动作）。
+    // 鼓机轨 —— 左键点格子放下 / 熄灭（与主界面同一动作）。
     if (! event.mods.isPopupMenu() && event.mods.isLeftButtonDown()
         && FindDrumClipInPatternTrack (track) > 0)
     {
@@ -1035,7 +1034,7 @@ void PatternEditorWindow::PatternEditorComponent::mouseDown (const juce::MouseEv
 
     if (event.mods.isPopupMenu())
     {
-        // 第 106 轮：记下点击拍位（菜单里的"在点击处切开片段"用它）。
+        // 记下点击拍位（菜单里的"在点击处切开片段"用它）。
         _context_menu_beat = juce::jmax (0.0, SnapBeatToGrid (beat));
         // 右键：命中片段显示片段菜单 + 轨道菜单。
         ShowTrackContextMenu (pattern_track_id, hit_clip_id);
@@ -1045,7 +1044,7 @@ void PatternEditorWindow::PatternEditorComponent::mouseDown (const juce::MouseEv
     if (! event.mods.isLeftButtonDown())
         return;
 
-    // 双击自动化片段：打开曲线编辑器（第 10 轮）。
+    // 双击自动化片段：打开曲线编辑器。
     if (track_type == TrackType::kAutomation && hit_clip_id > 0 && event.getNumberOfClicks() >= 2)
     {
         if (OnOpenAutomationEditor)
@@ -1053,7 +1052,7 @@ void PatternEditorWindow::PatternEditorComponent::mouseDown (const juce::MouseEv
         return;
     }
 
-    // 自动化轨空白处：创建自动化片段并打开编辑器（第 10 轮）。
+    // 自动化轨空白处：创建自动化片段并打开编辑器。
     if (track_type == TrackType::kAutomation && hit_clip_id <= 0)
     {
         const double snapped_beat = juce::jmax (0.0, SnapBeatToGrid (beat));
@@ -1065,7 +1064,7 @@ void PatternEditorWindow::PatternEditorComponent::mouseDown (const juce::MouseEv
         return;
     }
 
-    // 双击乐器轨：打开钢琴窗（第 11 轮修复：必须传嵌套轨道 id——
+    // 双击乐器轨：打开钢琴窗（修复：必须传嵌套轨道 id——
     // 预览/试听经嵌套轨自己的 MidiIn 链发声；传 pattern 轨道 id 会静音）。
     if (track_type == TrackType::kInstrument && event.getNumberOfClicks() >= 2)
     {
@@ -1077,7 +1076,7 @@ void PatternEditorWindow::PatternEditorComponent::mouseDown (const juce::MouseEv
         }
     }
 
-    // 双击音频片段：打开波形编辑器（第 94 轮，用户 3）。
+    // 双击音频片段：打开波形编辑器（，用户 3）。
     // Shift+双击 = 更换该片段的音频文件（保留原来的行为，不丢功能）。
     if (track_type == TrackType::kAudio && hit_clip_id > 0 && event.getNumberOfClicks() >= 2
         && ! event.mods.isShiftDown() && OnOpenAudioClipEditor)
@@ -1132,8 +1131,8 @@ void PatternEditorWindow::PatternEditorComponent::mouseDown (const juce::MouseEv
         return;
     }
 
-    // 音频轨空白处：新建音频片段（多片段，第 7 轮）。
-    // 第 8 轮：片段按音频原始长度（不顶满 pattern）；起点吸附网格。
+    // 音频轨空白处：新建音频片段（多片段，）。
+    // 片段按音频原始长度（不顶满 pattern）；起点吸附网格。
     if (track_type == TrackType::kAudio && hit_clip_id <= 0)
     {
         const double snapped_beat = juce::jmax (0.0, SnapBeatToGrid (beat));
@@ -1161,7 +1160,7 @@ void PatternEditorWindow::PatternEditorComponent::mouseDown (const juce::MouseEv
                                                                          file.getFullPathName());
                                               if (length_seconds > 0.0)
                                               {
-                                                  // 按音频原始时长设置片段长度（第 8 轮：
+                                                  // 按音频原始时长设置片段长度（
                                                   // 不顶满 pattern；拉长 = 截断静音）。
                                                   const double length_beats =
                                                       length_seconds * _model.GetBpm() / 60.0;
@@ -1176,7 +1175,7 @@ void PatternEditorWindow::PatternEditorComponent::mouseDown (const juce::MouseEv
         return;
     }
 
-    // 音频片段：开始拖拽（移动 或 右缘改长；第 8 轮）。
+    // 音频片段：开始拖拽（移动 或 右缘改长；）。
     if (track_type == TrackType::kAudio && hit_clip_id > 0)
     {
         _drag_clip_id = hit_clip_id;
@@ -1197,7 +1196,7 @@ void PatternEditorWindow::PatternEditorComponent::mouseDown (const juce::MouseEv
         const double edge_beat = _clip_original_start + _clip_original_length;
         _drag_mode = beat >= edge_beat - 0.125 ? DragMode::kResize : DragMode::kMove;
 
-        // 第 106 轮：一次拖动 = 一步撤销（旧实现每个鼠标事件都进 UndoManager，
+        // 一次拖动 = 一步撤销（旧实现每个鼠标事件都进 UndoManager，
         // 既慢又会把撤销栈塞满）。
         _model.BeginUndoTransactionIfIdle (u8"拖动 pattern 片段");
     }
@@ -1215,12 +1214,12 @@ void PatternEditorWindow::PatternEditorComponent::mouseDrag (const juce::MouseEv
     {
         const double delta = current_beat - _drag_start_beat;
         double new_start = _clip_original_start + delta;
-        // 第 8 轮：拖拽吸附网格（按住 Shift 自由）。
+        // 拖拽吸附网格（按住 Shift 自由）。
         if (snap_enabled)
             new_start = SnapBeatToGrid (new_start);
         new_start = juce::jmax (0.0, new_start);
 
-        // 第 106 轮：值没变就别写模型（写一次 = 一次快照重建，80% 的鼠标事件
+        // 值没变就别写模型（写一次 = 一次快照重建，80% 的鼠标事件
         // 在吸附网格下算出来的位置是同一个值）。这是"拖片段卡"的主要来源。
         const auto live = _model.GetClip (_drag_clip_id);
         const double live_start = live.isValid()
@@ -1257,7 +1256,7 @@ void PatternEditorWindow::PatternEditorComponent::mouseUp (const juce::MouseEven
     _drag_mode = DragMode::kNone;
 }
 
-// 吸附网格（第 8 轮：pattern 内片段/音符吸附用）。
+// 吸附网格（pattern 内片段/音符吸附用）。
 double PatternEditorWindow::PatternEditorComponent::SnapBeatToGrid (double beat) const
 {
     const double unit = _model.GetGridUnitBeats();
@@ -1279,7 +1278,7 @@ void PatternEditorWindow::PatternEditorComponent::AddTrack (TrackType type)
     }
     else if (type == TrackType::kAutomation)
     {
-        // 自动化轨（第 10 轮）：与外部自动化轨规格一致。
+        // 自动化轨：与外部自动化轨规格一致。
         new_track_id = _model.AddPatternAutomationTrack (_clip_id);
     }
     else
@@ -1288,7 +1287,7 @@ void PatternEditorWindow::PatternEditorComponent::AddTrack (TrackType type)
     }
 
     //==========================================================================
-    // 第 100 轮（用户第 8 项）："所有内部轨道的默认出口不是 MasterBus 而是这个组
+    // （用户第 8 项）："所有内部轨道的默认出口不是 MasterBus 而是这个组
     //（当然不能完全固定要让用户能修改）"—— 新轨默认路由到 pattern 的关联组；
     // 之后仍可在节点图里改路由。
     //==========================================================================
@@ -1302,7 +1301,7 @@ void PatternEditorWindow::PatternEditorComponent::AddTrack (TrackType type)
 }
 
 //==============================================================================
-// 第 100 轮：把 pattern 内轨道的输出节点路由到指定组。
+// 把 pattern 内轨道的输出节点路由到指定组。
 // 图不存在时 GetOrCreateTrackGraph 会建默认图（含 TrackAudioOut）；
 // 组是混音实体（GroupAudioIn/Out），引擎按模型路由目标建连线。
 //==============================================================================
@@ -1349,7 +1348,7 @@ void PatternEditorWindow::PatternEditorComponent::ShowTrackContextMenu (int patt
     const auto track_type = (TrackType) (int) track.getProperty (kPropTrackType);
     const bool muted = _model.IsPatternTrackMuted (_clip_id, pattern_track_id);
     const bool soloed = _model.IsPatternTrackSoloed (_clip_id, pattern_track_id);
-    // 第 10 轮：路由 = 该轨节点图 TrackAudioOut 的节点级路由目标（与外部轨道一致）。
+    // 路由 = 该轨节点图 TrackAudioOut 的节点级路由目标（与外部轨道一致）。
     const auto* graph = _model.GetTrackGraph (pattern_track_id);
     std::vector<int> current_targets;
     const MixNodeID out_node = graph != nullptr ? graph->GetOutputNode() : kInvalidNodeID;
@@ -1362,8 +1361,8 @@ void PatternEditorWindow::PatternEditorComponent::ShowTrackContextMenu (int patt
 
     juce::PopupMenu menu;
 
-    // 第 125 轮：与主界面一致 —— 鼓机由**片段**决定，不再整轨切换。
-    // 第 125 轮修正：pattern 里的音频片段同样可以转（用户反馈"audio 无法转换"）。
+    // 与主界面一致 —— 鼓机由**片段**决定，不再整轨切换。
+    // 修正：pattern 里的音频片段同样可以转（用户反馈"audio 无法转换"）。
     if ((track_type == TrackType::kInstrument || track_type == TrackType::kAudio)
         && hit_clip_id > 0)
     {
@@ -1374,7 +1373,7 @@ void PatternEditorWindow::PatternEditorComponent::ShowTrackContextMenu (int patt
         menu.addSeparator();
     }
 
-    // 自动化片段（第 10 轮规格）：菜单顶部列出最近操作的 3 个控件快速绑定。
+    // 自动化片段（规格）：菜单顶部列出最近操作的 3 个控件快速绑定。
     if (track_type == TrackType::kAutomation && hit_clip_id > 0)
     {
         const auto& recent = RecentAutomationTargets::Get();
@@ -1394,17 +1393,17 @@ void PatternEditorWindow::PatternEditorComponent::ShowTrackContextMenu (int patt
     {
         if (hit_clip_id > 0 && track_type == TrackType::kAudio)
         {
-            // 第 106 轮（用户："让我能切割 pattern 里的片段"）：切开点 = 右键点击处。
+            // （用户："让我能切割 pattern 里的片段"）：切开点 = 右键点击处。
             menu.addItem (14, juce::String (u8"在点击处切开片段"));
             menu.addItem (10, juce::String (u8"删除片段"));
-            // 第 12 轮：pattern 内音频片段可复制（复制到原片段右侧，重新解码）。
+            // pattern 内音频片段可复制（复制到原片段右侧，重新解码）。
             menu.addItem (13, juce::String (u8"复制片段"));
         }
         if (track_type != TrackType::kAutomation)
-            menu.addItem (9, juce::String (u8"打开混音图…"));   // 第 10 轮：独立混音图编辑器
+            menu.addItem (9, juce::String (u8"打开混音图…"));   // 独立混音图编辑器
 
         //==========================================================================
-        // 第 164 轮：跨窗口复制/粘贴（剪贴板是工程级的，与主时间线共享）。
+        // 跨窗口复制/粘贴（剪贴板是工程级的，与主时间线共享）。
         // 于是"在主界面复制片段 → 打开 pattern → 右键轨道 → 在点击处粘贴"成立。
         //==========================================================================
         menu.addSeparator();
@@ -1417,7 +1416,7 @@ void PatternEditorWindow::PatternEditorComponent::ShowTrackContextMenu (int patt
     menu.addSeparator();
     menu.addItem (4, juce::String (u8"静音"), true, muted);
     menu.addItem (5, juce::String (u8"独奏"), true, soloed);
-    // 第 10 轮：发送至外部 Group（100 = Master 清空；101+i = 第 i 个组，可多选）。
+    // 发送至外部 Group（100 = Master 清空；101+i = 第 i 个组，可多选）。
     // 音频/乐器轨都支持（与外部轨道一致：TrackAudioOut 节点级路由目标）。
     if (track_type == TrackType::kAudio || track_type == TrackType::kInstrument)
     {
@@ -1444,7 +1443,7 @@ void PatternEditorWindow::PatternEditorComponent::ShowTrackContextMenu (int patt
     menu.addSeparator();
     menu.addItem (8, juce::String (u8"删除轨道"));
 
-    menu.showMenuAsync (juce::PopupMenu::Options(),
+    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this),
                         [this, pattern_track_id, hit_clip_id, track_type,
                          current_targets, all_group_ids, out_node] (int result)
                         {
@@ -1519,7 +1518,7 @@ void PatternEditorWindow::PatternEditorComponent::ShowTrackContextMenu (int patt
                             }
                             else if (result == 14 && hit_clip_id > 0)
                             {
-                                // 第 106 轮：在右键点击的拍位切开（切开后右半段
+                                // 在右键点击的拍位切开（切开后右半段
                                 // 共享源片段的解码缓冲，否则没波形也不出声）。
                                 const double cut_beat = _context_menu_beat;
                                 const int right_id = _model.SplitAudioClip (hit_clip_id, cut_beat);
@@ -1545,7 +1544,7 @@ void PatternEditorWindow::PatternEditorComponent::ShowTrackContextMenu (int patt
                             }
                             else if (result == 13 && hit_clip_id > 0)
                             {
-                                // 第 12 轮：复制音频片段到原片段右侧（同文件重新解码）。
+                                // 复制音频片段到原片段右侧（同文件重新解码）。
                                 const auto src_clip = _model.GetClip (hit_clip_id);
                                 if (src_clip.isValid())
                                 {
@@ -1563,12 +1562,12 @@ void PatternEditorWindow::PatternEditorComponent::ShowTrackContextMenu (int patt
                             }
                             else if (result == 15 && hit_clip_id > 0)
                             {
-                                // 第 164 轮：复制到工程级剪贴板（主界面也能粘）。
+                                // 复制到工程级剪贴板（主界面也能粘）。
                                 CopyClipToSharedClipboard (hit_clip_id);
                             }
                             else if (result == 16)
                             {
-                                // 第 164 轮：在右键点击的拍位粘贴剪贴板内容。
+                                // 在右键点击的拍位粘贴剪贴板内容。
                                 PasteClipboardInto (pattern_track_id, _context_menu_beat);
                             }
                             else if (result == 1)
@@ -1617,7 +1616,7 @@ void PatternEditorWindow::PatternEditorComponent::ShowTrackContextMenu (int patt
                                                          true, false);
                                 }
                                 colour_menu.showMenuAsync (
-                                    juce::PopupMenu::Options(),
+                                    juce::PopupMenu::Options().withTargetComponent (this),
                                     [this, pattern_track_id] (int colour_result)
                                     {
                                         if (colour_result > 0
@@ -1676,11 +1675,10 @@ void PatternEditorWindow::PatternEditorComponent::ShowTrackContextMenu (int patt
 }
 
 //==============================================================================
-// 第 164 轮（用户三连）：
-//   ① "pattern 内的鼓机只有第一个格子有声音"            → 引擎侧 Flatten 修好
-//   ② "要能从文件管理器拖 midi/音频进 pattern 内的轨道"  → 本段
-//   ③ "要能复制 pattern 外的片段，粘贴到 pattern 里的轨道" → 本段（共享剪贴板）
-//
+// （用户三连）：
+// ① "pattern 内的鼓机只有第一个格子有声音"            → 引擎侧 Flatten 修好
+// ② "要能从文件管理器拖 midi/音频进 pattern 内的轨道"  → 本段
+// ③ "要能复制 pattern 外的片段，粘贴到 pattern 里的轨道" → 本段（共享剪贴板）
 // 落点/判据/粘贴语义全部对齐主时间线：音频→音频轨、MIDI→乐器轨、
 // 自动化→自动化轨；拖放位置吸附网格；粘贴保持片段间相对偏移。
 //==============================================================================
@@ -1859,7 +1857,10 @@ int PatternEditorWindow::PatternEditorComponent::ImportMidiFileToPattern (
         return 0;
 
     for (const auto& note : data.notes)
-        _model.AddNote (new_clip_id, note.pitch, note.start_beat, note.length_beats, note.velocity);
+        _model.AddNote (new_clip_id, note.pitch, note.start_beat, note.length_beats, note.velocity,
+                        false, note.channel);
+    if (! data.mpe_events.empty())
+        _model.SetClipMpeData (new_clip_id, august::SerializeMpeEvents (data.mpe_events));
     return new_clip_id;
 }
 
@@ -1868,7 +1869,7 @@ void PatternEditorWindow::PatternEditorComponent::CopyClipToSharedClipboard (int
     const auto clip = _model.GetClip (pattern_clip_id);
     if (! clip.isValid())
         return;
-    // 与主时间线 Ctrl+C 写的是**同一个**剪贴板（ClipClipboard，第 164 轮）。
+    // 与主时间线 Ctrl+C 写的是**同一个**剪贴板（ClipClipboard，）。
     ClipClipboard::SetSingle (ClipClipboard::MakeEntry (_model, clip));
 }
 
@@ -1964,7 +1965,10 @@ void PatternEditorWindow::PatternEditorComponent::PasteClipboardInto (int patter
                             std::get<1> (note),
                             std::get<2> (note),
                             std::get<3> (note),
-                            entry.is_drum);
+                            entry.is_drum,
+                            std::get<4> (note));
+        if (entry.mpe_data.isNotEmpty())
+            _model.SetClipMpeData (new_clip_id, entry.mpe_data);
     }
 
     if (pasted == 0)
@@ -1983,7 +1987,7 @@ bool PatternEditorWindow::PatternEditorComponent::keyPressed (const juce::KeyPre
     // 空格 = 试听切换（只播放当前打开的 pattern）。
     if (key == juce::KeyPress::spaceKey)
     {
-        // 第 175 轮：主走带/试听在响时，空格先暂停。
+        // 主走带/试听在响时，空格先暂停。
         if (august::ui::TryConsumeSpaceForPlaybackStop())
             return true;
         if (OnToggleAudition)
@@ -1992,7 +1996,7 @@ bool PatternEditorWindow::PatternEditorComponent::keyPressed (const juce::KeyPre
     }
 
     //==========================================================================
-    // 第 164 轮：Ctrl+C / Ctrl+V —— 剪贴板与主时间线共享。
+    // Ctrl+C / Ctrl+V —— 剪贴板与主时间线共享。
     // 于是"在主界面复制一个片段，打开 pattern 粘进它的轨道"直接可用。
     //==========================================================================
     const auto modifiers = key.getModifiers();

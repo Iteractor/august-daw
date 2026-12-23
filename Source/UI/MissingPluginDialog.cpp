@@ -235,7 +235,7 @@ public:
             return;
         }
 
-        // 第 177 轮：筛选器与标题跟随构建开关与缺失插件自己的格式（关闭 VST2 时连
+        // 筛选器与标题跟随构建开关与缺失插件自己的格式（关闭 VST2 时连
         // VST2 文案都不会编译进程序）。
         juce::String chooser_title = juce::String (u8"选择这个插件对应的 VST3 文件");
         juce::String chooser_wildcard = GetVst3FileWildcard();
@@ -294,7 +294,7 @@ public:
         const int applied = august::ApplyRelocations (_model, found);
         if (reload_plugins && applied > 0)
         {
-            // 第 137 轮：重新加载插件同样是长耗时（每个插件都要实例化一次）。
+            // 重新加载插件同样是长耗时（每个插件都要实例化一次）。
             // 这里是"应用"的直接后果，用户必须看到进度，否则会以为点完没反应。
             august::ui::ScopedBusyOverlay busy (*this, juce::String (u8"正在重新加载插件"),
                                                juce::String (u8"准备中…"));

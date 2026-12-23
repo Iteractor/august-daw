@@ -1,11 +1,10 @@
 //==============================================================================
-// AudioEngine · 图同步与片段装载（第 23 轮从 AudioEngine.cpp 拆出）
-//
+// AudioEngine · 图同步与片段装载（从 AudioEngine.cpp 拆出）
 // 职责：把项目模型（轨道 / 组 / 节点图）同步进全局混音图
-//       （SyncTrackToMixGraph[Recursive] / InjectSourceState /
-//        RemoveTrackFromMixGraph）、音频片段的解码装载与释放
-//       （LoadAudioClip / UnloadAudioClip / UnloadAllClips）、
-//       以及音频线程侧的两个"短锁取值"入口与引擎->模型单向同步。
+// （SyncTrackToMixGraph[Recursive] / InjectSourceState /
+// RemoveTrackFromMixGraph）、音频片段的解码装载与释放
+// （LoadAudioClip / UnloadAudioClip / UnloadAllClips）、
+// 以及音频线程侧的两个"短锁取值"入口与引擎->模型单向同步。
 //==============================================================================
 
 #include "AudioEngineInternal.h"
@@ -15,13 +14,12 @@ namespace august {
 namespace {
 
 //==============================================================================
-// 第 81 轮：时间线波形（用户："让在主轨道也显示音频轨道上音频片段的波形"）。
-//
+// 时间线波形（用户："让在主轨道也显示音频轨道上音频片段的波形"）。
 // 设计要点：
-//   · 峰值包络在**解码时**算一次（缓存进 `_clip_peaks`），时间线每帧只查表；
-//     绝不能在 paint 里调 GetDecodedClipBufferCopy()（那是整段深拷贝，几十 MB）。
-//   · 每列存 (min, max) 两个 float，交错放；值域 -1..1。
-//   · 提交新数据（音频片段编辑器做破坏式处理）时**必须重算**，否则波形还是旧的。
+// · 峰值包络在**解码时**算一次（缓存进 `_clip_peaks`），时间线每帧只查表；
+// 绝不能在 paint 里调 GetDecodedClipBufferCopy()（那是整段深拷贝，几十 MB）。
+// · 每列存 (min, max) 两个 float，交错放；值域 -1..1。
+// · 提交新数据（音频片段编辑器做破坏式处理）时**必须重算**，否则波形还是旧的。
 //==============================================================================
 constexpr int kTimelinePeakColumns = 2048;
 
@@ -64,7 +62,7 @@ std::shared_ptr<const std::vector<float>> BuildClipPeaks (const juce::AudioBuffe
 MixError AudioEngine::SyncTrackToMixGraph (int track_id)
 {
     //==========================================================================
-    // 第 154 轮：Master（组 0）的图必须先存在。
+    // Master（组 0）的图必须先存在。
     // "没有目标组的轨道"最终接到组 0 的 GroupAudioIn（见 MixEngine::
     // ResolveTrackOutTarget）；如果它还没建，那条轨道会退回"直连设备"，
     // 于是同一个工程里有的轨道经过 Master 组图、有的不经过 —— 很难查。
@@ -84,7 +82,7 @@ MixError AudioEngine::SyncTrackToMixGraphRecursive (int track_id, std::set<int> 
 {
     auto& graph = _model.GetOrCreateTrackGraph (track_id);
 
-    // Pattern 轨道是纯循环容器（第 10 轮）：无混音图、不参与全局图。
+    // Pattern 轨道是纯循环容器：无混音图、不参与全局图。
     // 其内容由嵌套轨道各自独立混音（SyncAllPatternTrackGraphs 同步嵌套轨道）。
     const auto track = _model.GetTrackAnywhere (track_id);
     if (track.isValid()
@@ -92,7 +90,7 @@ MixError AudioEngine::SyncTrackToMixGraphRecursive (int track_id, std::set<int> 
         return {};
 
     // 先同步目标组（保证子级路由时组输入节点已存在；层级链按拓扑自底向上）。
-    // 第 7 轮扇出/第 8 轮 Pre-FX：全部目标（Post + Pre-FX）都先同步。
+    // 扇出/ Pre-FX：全部目标（Post + Pre-FX）都先同步。
     const auto sync_group = [&] (int group_id)
     {
         if (group_id > 0 && group_id != track_id && visited.find (group_id) == visited.end())
@@ -108,6 +106,69 @@ MixError AudioEngine::SyncTrackToMixGraphRecursive (int track_id, std::set<int> 
 
     MixError first_error;
 
+    // （用户选择"按真实接口适配任意插件"）：通用插件节点（kPluginFX）的
+    // 引脚不再写死成"效果器"。实例化后读取它真实的音频输入/输出通道与 MIDI 能力，
+    // 节点上就显示这些口：音频入（主输入 + 可选第二输入总线）、音频出、MIDI 入、MIDI 出。
+    // 音频引脚仍在前面，旧工程里 kPluginFX 的音频连线下标保持不变；MIDI 引脚追加在后。
+    auto refresh_plugin_ports = [&graph] (MixNodeID node_id, juce::AudioProcessor& plugin)
+    {
+        std::vector<MixPin> pins;
+        auto add_pin = [&pins, node_id] (PinKind kind, PinDataType data_type,
+                                        PinVisualType visual_type, int physical_channel,
+                                        int num_channels)
+        {
+            MixPin pin;
+            pin.id = { node_id, (int) pins.size() };
+            pin.node_id = node_id;
+            pin.kind = kind;
+            pin.data_type = data_type;
+            pin.visual_type = visual_type;
+            pin.physical_channel = physical_channel;
+            pin.num_channels = juce::jmax (1, num_channels);
+            pins.push_back (pin);
+        };
+
+        const int total_inputs = juce::jmax (0, plugin.getTotalNumInputChannels());
+        const int total_outputs = juce::jmax (0, plugin.getTotalNumOutputChannels());
+        if (total_inputs > 0)
+        {
+            int main_channels = total_inputs;
+            int extra_channels = 0;
+            if (plugin.getBusCount (true) > 0)
+            {
+                if (auto* main_bus = plugin.getBus (true, 0))
+                    main_channels = juce::jmax (0, main_bus->getNumberOfChannels());
+                if (main_channels <= 0)
+                    main_channels = total_inputs;
+                if (plugin.getBusCount (true) > 1)
+                {
+                    if (auto* extra_bus = plugin.getBus (true, 1))
+                        extra_channels = juce::jmax (0, extra_bus->getNumberOfChannels());
+                }
+                else
+                {
+                    extra_channels = juce::jmax (0, total_inputs - main_channels);
+                }
+            }
+            main_channels = juce::jlimit (1, 16, main_channels);
+            add_pin (PinKind::kInput, PinDataType::kAudio, PinVisualType::kMainAudio,
+                     0, main_channels);
+            extra_channels = juce::jlimit (0, 16, extra_channels);
+            if (extra_channels > 0)
+                add_pin (PinKind::kInput, PinDataType::kAudio, PinVisualType::kSidechainAudio,
+                         main_channels, extra_channels);
+        }
+        if (total_outputs > 0)
+            add_pin (PinKind::kOutput, PinDataType::kAudio, PinVisualType::kMainAudio,
+                     0, juce::jmin (16, total_outputs));
+        if (plugin.acceptsMidi())
+            add_pin (PinKind::kInput, PinDataType::kMidi, PinVisualType::kMidi, 0, 1);
+        if (plugin.producesMidi())
+            add_pin (PinKind::kOutput, PinDataType::kMidi, PinVisualType::kMidi, 0, 1);
+
+        graph.SetNodePins (node_id, pins);
+    };
+
     // 1. 插件实例预加载：模型节点有插件配置且引擎无实例时创建（内置乐器 / VST3+状态恢复）。
     for (const auto& entry : graph.GetNodes())
     {
@@ -120,7 +181,7 @@ MixError AudioEngine::SyncTrackToMixGraphRecursive (int track_id, std::set<int> 
         const MixNodePluginInfo* info = graph.GetNodePlugin (entry.first);
         if (info == nullptr || ! info->valid)
         {
-            // 第 140 轮（用户："有的插件死活找不到，它明明就在那里"）：
+            // （用户："有的插件死活找不到，它明明就在那里"）：
             // 被标记失效的节点**本次运行重试一次**。旧代码永远不重试，
             // 于是插件明明已经修好/装回来，工程里那个节点还是红的，
             // 用户只能一个个手动替换。失败就重新标回去，不影响后面的加载。
@@ -128,7 +189,7 @@ MixError AudioEngine::SyncTrackToMixGraphRecursive (int track_id, std::set<int> 
                                    && _plugin_retry_attempted.insert (entry.first).second;
             if (! can_retry)
             {
-                // 第 30 轮：这里原来是**静默跳过**——失效插件不建实例也不吭声，用户只看到
+                // 这里原来是**静默跳过**——失效插件不建实例也不吭声，用户只看到
                 // "没声音"，日志里毫无线索；静音看门狗还会因为持续静音反复自愈。
                 // 每个节点每次运行只记一次（SyncTrackToMixGraph 在每次模型变化都会跑）。
                 if (_invalid_plugin_nodes_logged.insert (entry.first).second)
@@ -141,12 +202,12 @@ MixError AudioEngine::SyncTrackToMixGraphRecursive (int track_id, std::set<int> 
                          + info->name + "\"): marked invalid at last load, trying once");
         }
 
-        // 第 138 轮：这个插件可能**永远不返回**（实测 DSK SFz player）。先把名字
+        // 这个插件可能**永远不返回**（实测 DSK SFz player）。先把名字
         // 画到遮罩上再进去，用户才知道该怪谁。
         ReportPluginLoadDetail (juce::String (u8"恢复插件：") + info->name);
 
         juce::String instance_error;
-        // 第 138 轮（用户："加载工程卡在解码 1/1 不动"）：日志要记到**哪一个插件**
+        // （用户："加载工程卡在解码 1/1 不动"）：日志要记到**哪一个插件**
         // 开始创建、花了多久。这里以前一句话都不记，于是日志停在"restoring track 1"
         // 就断了，既分不清是插件实例化卡死，还是宿主自己的同步流程卡死。
         const double plugin_t0 = juce::Time::getMillisecondCounterHiRes();
@@ -168,6 +229,23 @@ MixError AudioEngine::SyncTrackToMixGraphRecursive (int track_id, std::set<int> 
             continue;
         }
 
+        // 通用插件节点按真实能力重建端口（旧 kPluginInstrument 节点保留原有固定布局，
+        // 旧工程里有按旧下标保存的连线，不能在这里重排）。
+        if (type == MixNodeType::kPluginFX)
+        {
+            // 已有连线的旧工程节点保持原来的引脚布局，不改动已保存的连线；
+            // 新节点（无连线）以及刚被替换过插件的节点才按真实端口重建。
+            bool has_connections = false;
+            for (const auto& conn : graph.GetConnections())
+                if (conn.source.node_id == entry.first || conn.dest.node_id == entry.first)
+                {
+                    has_connections = true;
+                    break;
+                }
+            if (! has_connections)
+                refresh_plugin_ports (entry.first, *instance);
+        }
+
         const auto load_error = _mix_engine.LoadPluginNode (entry.first, type, std::move (instance));
         if (load_error.IsError())
         {
@@ -177,7 +255,7 @@ MixError AudioEngine::SyncTrackToMixGraphRecursive (int track_id, std::set<int> 
         }
         else if (info != nullptr && ! info->valid)
         {
-            // 第 140 轮：重试成功 → 清掉"失效"标记（红色感叹号也一起消失）。
+            // 重试成功 → 清掉"失效"标记（红色感叹号也一起消失）。
             // 先取名字再改模型：SetNodePluginValid 会动 ValueTree，info 可能悬垂。
             const auto recovered_name = info->name;
             graph.SetNodePluginValid (entry.first, true);
@@ -200,14 +278,13 @@ MixError AudioEngine::SyncTrackToMixGraphRecursive (int track_id, std::set<int> 
             first_error = sync_error;
     }
 
-    // 3. 侧链引脚调整：引擎按插件总线布局判定（第 7 轮起），不支持的插件
-    //    从模型移除侧链引脚（UI 同步隐藏），随后再同步一次使移除生效。
-    //
-    // ★ 第 81 轮：这是**破坏性**操作 —— `NodeGraphModel::RemovePin` 会顺手删掉
-    //   连到该引脚的线。所以只有在"引擎确实认为这个插件没有侧链总线"时才动手，
-    //   并且**只在播放停止时**做（播放中图正在被渲染，删引脚更容易引发莫名其妙
-    //   的 sync error）。用户报的"图被莫名拆乱"就是这里在播放/加载瞬间误删造成的
-    //   （判定条件已在 MixEngine::RefreshPluginChannelCounts 里修好，这里再加一道闸）。
+    // 3. 侧链引脚调整：引擎按插件总线布局判定，不支持的插件
+    // 从模型移除侧链引脚（UI 同步隐藏），随后再同步一次使移除生效。
+    // ★ 这是**破坏性**操作 —— `NodeGraphModel::RemovePin` 会顺手删掉
+    // 连到该引脚的线。所以只有在"引擎确实认为这个插件没有侧链总线"时才动手，
+    // 并且**只在播放停止时**做（播放中图正在被渲染，删引脚更容易引发莫名其妙
+    // 的 sync error）。用户报的"图被莫名拆乱"就是这里在播放/加载瞬间误删造成的
+    // （判定条件已在 MixEngine::RefreshPluginChannelCounts 里修好，这里再加一道闸）。
     if (_model_loading)
         AppLog::Log ("sync: track " + juce::String (track_id) + " sidechain pass begin");
     bool removed_sidechain_pins = false;
@@ -245,16 +322,16 @@ MixError AudioEngine::SyncTrackToMixGraphRecursive (int track_id, std::set<int> 
         AppLog::Log ("sync: track " + juce::String (track_id) + " inject source state begin");
     InjectSourceState (track_id, graph);
 
-    // 第 13 轮：env 触发状态注入播放头/播放状态指针（每轨同步时刷新）。
-    _mix_engine.SetEnvStatePointers (track_id, &_playhead_beats, &_render_playing);
+    // env 触发状态注入播放头/播放状态指针（每轨同步时刷新）。
+    _mix_engine.SetEnvStatePointers (track_id, &_block_start_beat, &_render_playing);
 
     // 5. 更新 TrackAudioOut 的 gain/pan/静音。
     if (_model_loading)
         AppLog::Log ("sync: track " + juce::String (track_id) + " track-out params begin");
     UpdateTrackOutParams (track_id);
 
-    // 6. 环路熔断（第 6 轮）：全局拓扑出现环路时自动切断并报告。
-    //    （图连接级环路被 AudioProcessorGraph 拒绝，此处处理模型拓扑环。）
+    // 6. 环路熔断：全局拓扑出现环路时自动切断并报告。
+    // （图连接级环路被 AudioProcessorGraph 拒绝，此处处理模型拓扑环。）
     if (_model_loading)
         AppLog::Log ("sync: track " + juce::String (track_id) + " cycle check begin");
     juce::String cycle_message;
@@ -289,17 +366,16 @@ void AudioEngine::InjectSourceState (int track_id, NodeGraphModel& graph_model)
         if (state == nullptr)
             continue;
 
-        state->playhead_beats = &_playhead_beats;
+        state->playhead_beats = &_block_start_beat;
         state->bpm = &_render_bpm;
         state->playing = &_render_playing;
-        // 第 18 轮：env 触发状态先建好（shared_ptr 存在 map 里，地址稳定），
+        // env 触发状态先建好（shared_ptr 存在 map 里，地址稳定），
         // 再把"槽的地址"交给 AudioIn 处理器——处理器只读 shared_ptr 内容。
-        _mix_engine.SetEnvStatePointers (track_id, &_playhead_beats, &_render_playing);
-        // 第 22 轮：快照槽**不再**指向 _source_snapshots 的 map 节点（那会随
+        _mix_engine.SetEnvStatePointers (track_id, &_block_start_beat, &_render_playing);
+        // 快照槽**不再**指向 _source_snapshots 的 map 节点（那会随
         // RebuildPlaybackSnapshot 的 erase/clear 变成野指针，音频线程拷贝
         // shared_ptr 时崩在 _Incref）。改成"状态对象自己持有 + 读侧短锁"。
-        //
-        // 第 25 轮：锁改用**状态自带的 clips_lock**。旧实现把这把锁做成
+        // 锁改用**状态自带的 clips_lock**。旧实现把这把锁做成
         // "事后注入的指针"，而处理器在注入之前就可能已经被音频回调执行到
         // —— 那段窗口里读侧退化成无锁读，与这里的写并发即堆损坏
         // （HEAP CORRUPTION / "wrote after end of heap buffer"）的根因。
@@ -311,7 +387,7 @@ void AudioEngine::InjectSourceState (int track_id, NodeGraphModel& graph_model)
             state->env_trigger = _track_env_triggers[track_id];
         }
         state->mixed_clip_count = &_mix_engine.GetMixedClipCounter();
-        // 焦点片段（第 8 轮 Pattern/Segment 模式；0 = 全部播放）。
+        // 焦点片段（ Pattern/Segment 模式；0 = 全部播放）。
         state->focus_clip_id = &_focus_clip_id;
     }
 }
@@ -357,7 +433,7 @@ double AudioEngine::LoadAudioClip (int clip_id, const juce::String& file_path)
         const juce::ScopedLock lock (_snapshot_lock);
         _decoded_clips[clip_id].reset (buffer);
         _clip_sample_rates[clip_id] = reader->sampleRate;
-        // 第 81 轮：顺手把时间线要画的波形包络算好（此时数据刚解出来，缓存最省事）。
+        // 顺手把时间线要画的波形包络算好（此时数据刚解出来，缓存最省事）。
         _clip_peaks[clip_id] = BuildClipPeaks (*_decoded_clips[clip_id], kTimelinePeakColumns);
     }
 
@@ -416,7 +492,7 @@ void AudioEngine::UnloadAllClips()
 }
 
 //==============================================================================
-// 第 54 轮（音频片段编辑器）：解码数据的读取/替换入口。
+// （音频片段编辑器）：解码数据的读取/替换入口。
 // 设计说明见 AudioEngine.h —— 核心是"取副本 → 改副本 → 提交替换"，
 // 绝不原地改音频线程正在读的那一份。
 //==============================================================================
@@ -443,7 +519,7 @@ double AudioEngine::GetDecodedClipSampleRate (int clip_id) const noexcept
 }
 
 //==============================================================================
-// 第 81 轮：时间线取波形包络（解码时已算好，这里只是查表）。
+// 时间线取波形包络（解码时已算好，这里只是查表）。
 //==============================================================================
 std::shared_ptr<const std::vector<float>> AudioEngine::GetClipPeaks (int clip_id)
 {
@@ -491,7 +567,7 @@ bool AudioEngine::CommitDecodedClip (int clip_id,
         if (it == _decoded_clips.end())
             return false;   // 片段从未解码过：不凭空造数据
         it->second = std::move (buffer);
-        // 第 81 轮：样本变了 -> 波形包络必须重算，否则时间线上画的是旧波形。
+        // 样本变了 -> 波形包络必须重算，否则时间线上画的是旧波形。
         if (it->second != nullptr)
             _clip_peaks[clip_id] = BuildClipPeaks (*it->second, kTimelinePeakColumns);
     }
@@ -503,7 +579,7 @@ bool AudioEngine::CommitDecodedClip (int clip_id,
 }
 
 //==============================================================================
-// 第 18 轮（崩溃修复）：音频线程侧的两个"短锁取值"入口。
+// （崩溃修复）：音频线程侧的两个"短锁取值"入口。
 // 音频线程永远只拿到一个 shared_ptr 引用（对象由引用计数保活），
 // 因此 UI 线程随后重建/清空快照都不会让它读到已释放内存。
 AudioEngine::TrackClipSnapshotPtr AudioEngine::CopyTrackClips (int track_id) const
@@ -513,7 +589,7 @@ AudioEngine::TrackClipSnapshotPtr AudioEngine::CopyTrackClips (int track_id) con
     return it != _source_snapshots.end() ? it->second : nullptr;
 }
 
-// 第 18 轮：音频线程写播放头的唯一出口。
+// 音频线程写播放头的唯一出口。
 // 只写自己的原子量；消息线程（AudioEngine::SyncModelFromEngine）负责把值
 // 搬到 ProjectModel 供 UI 读取/绘制。绝不在这里碰 ValueTree。
 void AudioEngine::StoreRenderPlayhead (double beats) noexcept
@@ -536,15 +612,13 @@ TrackOutProcessor* AudioEngine::GetTrackOutProcessorCached (int track_id) const 
 }
 
 //==============================================================================
-// 第 18 轮：引擎 -> 模型 的单向同步（**只在消息线程调用**）。
-//
+// 引擎 -> 模型 的单向同步（**只在消息线程调用**）。
 // 设计约束（防崩溃的核心）：ProjectModel 的 ValueTree **只允许消息线程写**。
 // 音频线程的播放头推进/自然停止原先直接在音频回调里写模型（SetPlayheadBeats /
 // SetPlaying），而 ValueTree 写入会同步触发全部监听器（顶栏控件刷新、时间线重绘
 // 请求、AudioEngine 自己的快照重建…），于是与消息线程正在进行的编辑操作
 // （改音符、移片段、改自动化）并发改同一棵树 —— 用户日志里的
 // "audio callback crashed in phase 'schedulemidi'" 就是这么来的。
-//
 // 现在音频线程只写原子量，本函数由 UI 定时器（MainComponent::timerCallback）
 // 以 ~60Hz 调用，把值搬到模型。低频轮询对界面完全够用，且顺带把
 // "撤销历史被播放头刷爆"的隐患一并消除。
@@ -591,14 +665,19 @@ void AudioEngine::SyncModelFromEngine()
     if (std::isfinite (render_bpm) && std::fabs (render_bpm - _model.GetRenderBpm()) > 0.01)
         _model.SetRenderBpm (render_bpm);
 
+    // （用户："有 BPM 变速时，同时有变速不变调音频会导致播放一段一续"）：
+    // 不再在播放中因 BPM 自动化变化反复 RebuildPlaybackSnapshot（那会在消息线程
+    // 长时间持有快照锁做整段相位声码器）。wsola 缓冲已按整个速度曲线一次映射到
+    // 真实秒轴，播放期间无需重建；只有用户真正编辑速度曲线/片段时才重建快照。
+
     //==========================================================================
-    // 3b. 第 156 轮（用户："用 Auto 变 BPM 会导致不变速不变调的音频片段也出问题"）：
-    //     none 片段的音频秒数固定 → 拍长必须随工程 BPM 重算。
-    //     旧实现只在根 BPM 变化的防抖定时器里刷新，BPM 自动化永远刷不到，
-    //     于是播放头在音频还没播完时就越过片段末尾（片段被切断）。
-    //     · 只在播放中做（停止时由根 BPM 的定时器路径处理）；
-    //     · 250ms 节流 + 变化 > 1% 才做，避免 ramp 时每帧写模型；
-    //     · 写模型不记撤销（record_undo=false），不会污染撤销栈。
+    // 3b. （用户："用 Auto 变 BPM 会导致不变速不变调的音频片段也出问题"）：
+    // none 片段的音频秒数固定 → 拍长必须随工程 BPM 重算。
+    // 旧实现只在根 BPM 变化的防抖定时器里刷新，BPM 自动化永远刷不到，
+    // 于是播放头在音频还没播完时就越过片段末尾（片段被切断）。
+    // · 只在播放中做（停止时由根 BPM 的定时器路径处理）；
+    // · 250ms 节流 + 变化 > 1% 才做，避免 ramp 时每帧写模型；
+    // · 写模型不记撤销（record_undo=false），不会污染撤销栈。
     //==========================================================================
     if (_playing.load (std::memory_order_relaxed) && std::isfinite (render_bpm))
     {
@@ -613,12 +692,12 @@ void AudioEngine::SyncModelFromEngine()
         }
     }
 
-    // 4. 第 83 轮（用户 17）：变拍自动化的实时值反馈。
-    //    音频线程只写原子量，这里（消息线程）搬进模型。模型一变，
-    //    TimelineComponent::GetBeatsPerBar() / RulerComponent 的下一次重绘
-    //    就按新拍号画小节线 —— 这就是"网格自动变"。
-    //    · 只在**播放中**生效；停止时把原子量对齐模型，别把旧值带进下一次播放。
-    //    · 只在整数真变了才写 ValueTree（避免每次定时器都触发全量重建）。
+    // 4. （用户 17）：变拍自动化的实时值反馈。
+    // 音频线程只写原子量，这里（消息线程）搬进模型。模型一变，
+    // TimelineComponent::GetBeatsPerBar() / RulerComponent 的下一次重绘
+    // 就按新拍号画小节线 —— 这就是"网格自动变"。
+    // · 只在**播放中**生效；停止时把原子量对齐模型，别把旧值带进下一次播放。
+    // · 只在整数真变了才写 ValueTree（避免每次定时器都触发全量重建）。
     const int num = _render_time_sig_num.load (std::memory_order_relaxed);
     const int den = _render_time_sig_den.load (std::memory_order_relaxed);
     if (! _playing.load (std::memory_order_relaxed))

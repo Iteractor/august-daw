@@ -67,8 +67,8 @@ void McpTcpServer::Stop()
         _thread.join();
 
     // ★ 客户端的读循环每 2ms 检查一次 _stop，所以这里只需要 join，**不要**从
-    //   别的线程强行 close() 它们的 socket（Windows 上"一个线程 recv 时另一个线程
-    //   closesocket"是未定义行为，会偶发崩溃 —— 这正是旧代码的隐患）。
+    // 别的线程强行 close() 它们的 socket（Windows 上"一个线程 recv 时另一个线程
+    // closesocket"是未定义行为，会偶发崩溃 —— 这正是旧代码的隐患）。
     {
         const juce::ScopedLock lock (_clients_lock);
         for (auto& client : _clients)
@@ -115,7 +115,7 @@ void McpTcpServer::RunLoop()
         if (_listener == nullptr)
             break;
 
-        // 先回收上一轮结束的会话（否则 vector 会一直涨）。
+        // 先回收已结束的会话（否则 vector 会一直涨）。
         ReapFinishedClients();
 
         // 阻塞等连接；Stop() 里 close() 会让它返回 nullptr。
@@ -173,18 +173,18 @@ void McpTcpServer::ServeClient (Client& client)
         const int bytes = socket.read (chunk, (int) sizeof (chunk), false);
 
         // ★ JUCE 的非阻塞 read() 在**没有数据时返回 0**，不是 -1（实测确认：
-        //   空闲期 read 反复返回 0/负值，数据到达后正常返回字节数）。
-        //   旧代码 `if (bytes == 0) break;` 把它当"对端关闭" → 客户端刚连上就被踢掉、
-        //   一个包都收不到（表现为"连上了但握手超时"）。
-        //   判"真的断了"只能看 isConnected()。
+        // 空闲期 read 反复返回 0/负值，数据到达后正常返回字节数）。
+        // 旧代码 `if (bytes == 0) break;` 把它当"对端关闭" → 客户端刚连上就被踢掉、
+        // 一个包都收不到（表现为"连上了但握手超时"）。
+        // 判"真的断了"只能看 isConnected()。
         if (bytes <= 0)
         {
             if (_stop.load() || ! socket.isConnected())
                 break;
 
-            // ★ 第 67 轮：空闲超时。半开连接（客户端进程被杀、Wi-Fi 断）在
-            //   Windows 上可能要过很久 isConnected() 才变 false —— 不主动回收的话，
-            //   它就永远占着一个客户端名额，用户看到的就是"连不上/没响应"。
+            // ★ 空闲超时。半开连接（客户端进程被杀、Wi-Fi 断）在
+            // Windows 上可能要过很久 isConnected() 才变 false —— 不主动回收的话，
+            // 它就永远占着一个客户端名额，用户看到的就是"连不上/没响应"。
             if (juce::Time::getMillisecondCounter() - last_data_ms > (juce::uint32) kIdleTimeoutMs)
             {
                 AppLog::Log ("mcp-tcp: dropping idle client (no data for "
@@ -215,8 +215,8 @@ void McpTcpServer::ServeClient (Client& client)
 
             const auto request = juce::String::fromUTF8 (line.c_str(), (int) line.size());
 
-            // ★ 第 67 轮：**每条请求都记开始与耗时**。
-            //   以后"卡住了"不用猜 —— 日志里最后一条只有 start 没有 done 的，就是它。
+            // ★ **每条请求都记开始与耗时**。
+            // 以后"卡住了"不用猜 —— 日志里最后一条只有 start 没有 done 的，就是它。
             const auto started = juce::Time::getMillisecondCounter();
             AppLog::Log ("mcp-tcp: -> request #" + juce::String (_total_requests.load())
                          + " (" + juce::String ((int) line.size()) + " bytes)");

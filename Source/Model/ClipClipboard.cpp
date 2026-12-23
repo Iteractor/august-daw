@@ -1,5 +1,5 @@
 //==============================================================================
-// 第 164 轮：工程级片段剪贴板（主树与 pattern 内共用一份）。
+// 工程级片段剪贴板（主树与 pattern 内共用一份）。
 //==============================================================================
 
 #include "ClipClipboard.h"
@@ -48,10 +48,10 @@ ClipClipboardEntry ClipClipboard::MakeEntry (ProjectModel& model, const juce::Va
     entry.file_path = clip.getProperty (juce::Identifier ("filePath")).toString();
     entry.file_name = clip.getProperty (juce::Identifier ("fileName")).toString();
     entry.gain = model.GetClipGain ((int) clip.getProperty (juce::Identifier ("id")));
-    // 第 164 轮：鼓机片段标记随复制/粘贴带走（内外一视同仁）。
+    // 鼓机片段标记随复制/粘贴带走（内外一视同仁）。
     entry.is_drum = (bool) clip.getProperty (juce::Identifier ("drumClip"), false);
 
-    // 自动化片段（第 10 轮）：复制目标/插值模式/关键点。
+    // 自动化片段：复制目标/插值模式/关键点。
     if (clip.getChildWithName (juce::Identifier ("Points")).isValid())
     {
         entry.automation_target = clip.getProperty (juce::Identifier ("target")).toString();
@@ -73,9 +73,11 @@ ClipClipboardEntry ClipClipboard::MakeEntry (ProjectModel& model, const juce::Va
             entry.notes.emplace_back ((int) note.getProperty (juce::Identifier ("pitch")),
                                       (double) note.getProperty (juce::Identifier ("startBeat")),
                                       (double) note.getProperty (juce::Identifier ("lengthBeats")),
-                                      (double) note.getProperty (juce::Identifier ("velocity")));
+                                      (double) note.getProperty (juce::Identifier ("velocity")),
+                                      (int) note.getProperty (juce::Identifier ("channel"), 1));
         }
     }
+    entry.mpe_data = clip.getProperty (juce::Identifier ("mpeEvents"), juce::String()).toString();
     return entry;
 }
 

@@ -192,7 +192,7 @@ HistoryPanelWindow::HistoryPanelWindow (juce::File project_file,
                             ui::Theme::GetWindowBackground(),
                             juce::DocumentWindow::closeButton, true)
 {
-    setUsingNativeTitleBar (false);   // 第 174 轮：与其他窗口统一深色自绘标题栏
+    setUsingNativeTitleBar (false);   // 与其他窗口统一深色自绘标题栏
     _on_closed = std::move (on_closed);
     // Content 只负责画；关窗统一回到窗口的 closeButtonPressed（宿主据此 reset）。
     auto notify = [this] { if (_on_closed) _on_closed(); };

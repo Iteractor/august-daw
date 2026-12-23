@@ -1,6 +1,6 @@
 #include <JuceHeader.h>
 #include "MainComponent.h"
-#include "UI/AugustLookAndFeel.h"   // 第 79 轮：按钮外观
+#include "UI/AugustLookAndFeel.h"   // 按钮外观
 #include "UI/UiAnim.h"
 #include "AppLog.h"
 #include "AppSettings.h"
@@ -32,13 +32,13 @@ public:
 
         const auto params = getCommandLineParameterArray();
 
-        // 第 61 轮（用户："开始搞 MCP"）：`August.exe --mcp [工程.jhost]`
-        //   → 不建窗口，把这个进程变成一个 MCP 服务端（stdio 传输）。
-        //   对客户端来说"像调用一个命令行工具"，不需要装任何运行时。
+        // （用户："开始搞 MCP"）：`August.exe --mcp [工程.jhost]`
+        // → 不建窗口，把这个进程变成一个 MCP 服务端（stdio 传输）。
+        // 对客户端来说"像调用一个命令行工具"，不需要装任何运行时。
         if (StartMcpModeIfRequested (params))
             return;
 
-        // 第 79 轮（用户要求"两个对角方角 + 更小的圆角"）：装一次默认 LookAndFeel，
+        // （用户要求"两个对角方角 + 更小的圆角"）：装一次默认 LookAndFeel，
         // 之后所有窗口的按钮都用同一套形状（不用逐个窗口设置）。
         _look_and_feel = std::make_unique<august::ui::AugustLookAndFeel>();
         juce::LookAndFeel::setDefaultLookAndFeel (_look_and_feel.get());
@@ -46,7 +46,7 @@ public:
         _main_window.reset (new MainWindow (getApplicationName()));
         AppLog::CheckHeap ("99: MainWindow 构造完成（窗口可见）");
 
-        // 第 27 轮：支持 `August.exe <工程.jhost>`（双击 .jhost 打开也走这条路）。
+        // 支持 `August.exe <工程.jhost>`（双击 .jhost 打开也走这条路）。
         // 用 getCommandLineParameterArray() 而不是自己 split —— 它会正确处理
         // 带空格的路径；Windows 传来的参数可能带引号，所以要去掉。
         if (! params.isEmpty())
@@ -105,9 +105,9 @@ private:
         _mcp_host->model = std::make_unique<ProjectModel>();
 
         // ② 可选工程文件：`--mcp D:\xxx.jhost`
-        //    · 文件存在 → 载入；
-        //    · 文件不存在但后缀是 .jhost → 当作**保存目标**（"用这个路径开工"，
-        //      否则客户端第一条 project_save 就会被 no_path 挡回来）。
+        // · 文件存在 → 载入；
+        // · 文件不存在但后缀是 .jhost → 当作**保存目标**（"用这个路径开工"，
+        // 否则客户端第一条 project_save 就会被 no_path 挡回来）。
         juce::File project;
         bool loaded_ok = false;
         for (int i = flag_index + 1; i < params.size(); ++i)
@@ -145,15 +145,14 @@ private:
         // ③ 音频引擎：只为了 transport/meter 这类状态读取（**不开设备、不建插件**）。
         _mcp_host->engine = std::make_unique<AudioEngine> (*_mcp_host->model);
 
-        // ★ 第 64 轮修的**真 bug**：`--mcp 工程.jhost` 只 LoadFromFile 而**不同步节点图**
-        //   —— 乐器节点（哪怕是内置的 August Instrument）没有实例化，引擎快照里没有
-        //   发声源，于是 `analysis_*` 一律报"整首没声音"、`export_audio` 导出静音，
-        //   而模型里音符明明都在（用界面打开是有声的）。
-        //
-        //   正确收尾 = `ReloadPluginsFromModel()`（它内部 SyncTrackToMixGraph 建图 +
-        //   末尾 RebuildPlaybackSnapshot）。但它**会加载第三方 VST3**，headless 里要避开。
-        //   所以先扫一遍：工程里只要没有第三方插件节点就走完整重建；有则退化为
-        //   "只解码音频片段 + 重建快照"，并如实记一条警告。
+        // ★ 修的**真 bug**：`--mcp 工程.jhost` 只 LoadFromFile 而**不同步节点图**
+        // —— 乐器节点（哪怕是内置的 August Instrument）没有实例化，引擎快照里没有
+        // 发声源，于是 `analysis_*` 一律报"整首没声音"、`export_audio` 导出静音，
+        // 而模型里音符明明都在（用界面打开是有声的）。
+        // 正确收尾 = `ReloadPluginsFromModel()`（它内部 SyncTrackToMixGraph 建图 +
+        // 末尾 RebuildPlaybackSnapshot）。但它**会加载第三方 VST3**，headless 里要避开。
+        // 所以先扫一遍：工程里只要没有第三方插件节点就走完整重建；有则退化为
+        // "只解码音频片段 + 重建快照"，并如实记一条警告。
         if (loaded_ok)
         {
             bool has_third_party = false;
@@ -251,28 +250,28 @@ private:
                                         .findColour (juce::ResizableWindow::backgroundColourId),
                                     juce::DocumentWindow::allButtons)
         {
-            setUsingNativeTitleBar (false);   // 第 105 轮：统一深色自绘标题栏
+            setUsingNativeTitleBar (false);   // 统一深色自绘标题栏
             setContentOwned (new MainComponent(), true);
 
            #if JUCE_IOS || JUCE_ANDROID
             setFullScreen (true);
            #else
             setResizable (true, true);
-            // 第 46 轮（用户要求）：**默认全屏启动**，可在"设置 → 主输出"里关掉。
+            // （用户要求）：**默认全屏启动**，可在"设置 → 主输出"里关掉。
             if (GetFullscreenOnStartupSetting())
                 setFullScreen (true);
             else
             {
-                const auto win_size = august::GetUiWindowSize();   // 第 125 轮
+                const auto win_size = august::GetUiWindowSize();
                 centreWithSize (win_size.x, win_size.y);
             }
            #endif
 
-            // 第 74 轮：启动淡入（全屏/窗口都适用）。
+            // 启动淡入（全屏/窗口都适用）。
             august::ui::ShowWindowFaded (*this, 220);
         }
 
-        // 第 140 轮（用户："按下试听键的同时最小化窗口，声音不停止"）：
+        // （用户："按下试听键的同时最小化窗口，声音不停止"）：
         // 最小化 / 窗口失去激活时，把还在响的试听音收掉（mouseUp 不会再来）。
         void minimisationStateChanged (bool isNowMinimised) override
         {
@@ -292,8 +291,8 @@ private:
 
         void closeButtonPressed() override
         {
-            // 第 83 轮 A4：有未保存改动时先问「保存 / 不保存 / 取消」，不能直接 quit。
-            // 模型通过 MainComponent 的 public DebugModel() 取（本轮不改 MainComponent.h，
+            // A4：有未保存改动时先问「保存 / 不保存 / 取消」，不能直接 quit。
+            // 模型通过 MainComponent 的 public DebugModel() 取（暂不改 MainComponent.h，
             // 没有更合适的正式 getter）；dirty 由 ProjectModel 的 ValueTree 监听维护。
             auto* main_component = dynamic_cast<MainComponent*> (getContentComponent());
             auto* model = (main_component != nullptr) ? &main_component->DebugModel() : nullptr;
@@ -318,14 +317,14 @@ private:
                 {
                     if (result == 1)
                     {
-                        // 第 83 轮 A4：选「保存」交给宿主注入的保存流程，
+                        // A4：选「保存」交给宿主注入的保存流程，
                         // 保存成功后由它收尾退出（不在这里同步 quit）。
                         if (model->OnSaveBeforeQuit)
                             model->OnSaveBeforeQuit();
                     }
                     else if (result == 2)
                     {
-                        // 第 83 轮 A4：不在弹窗回调里同步销毁窗口链 —— 用 callAsync
+                        // A4：不在弹窗回调里同步销毁窗口链 —— 用 callAsync
                         // 推到下一次消息循环再退出，避免踩正在销毁的 AlertWindow。
                         juce::MessageManager::callAsync ([]
                         {

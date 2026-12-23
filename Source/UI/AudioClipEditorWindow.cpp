@@ -14,11 +14,11 @@ const juce::Identifier kPropClipStartBeat { "startBeat" };
 const juce::Identifier kPropClipLengthBeats { "lengthBeats" };
 const juce::Identifier kPropClipGain { "gain" };
 const juce::Identifier kPropClipFileName { "fileName" };
-// 第 56 轮：音频文件的完整路径（用于"按需解码"，见 ReloadBufferFromEngine）。
+// 音频文件的完整路径（用于"按需解码"，见 ReloadBufferFromEngine）。
 const juce::Identifier kPropClipFilePath { "filePath" };
 
 // C++20 的 u8"..." 是 const char8_t[]，不能直接与 juce::String 相加/拼接（C2666）。
-// 本文件所有中文字面量统一走这个包一层（第 49 轮踩过同款坑）。
+// 本文件所有中文字面量统一走这个包一层（踩过同款坑）。
 inline juce::String U (const char8_t* text) { return juce::String (text); }
 
 constexpr int kToolbarRowHeight = 26;
@@ -48,14 +48,14 @@ AudioClipEditorWindow::AudioClipEditorWindow (ProjectModel& model, AudioEngine& 
                             juce::DocumentWindow::allButtons, true),
       _on_closed (std::move (on_closed))
 {
-    setUsingNativeTitleBar (false);   // 第 105 轮：统一深色自绘标题栏
+    setUsingNativeTitleBar (false);   // 统一深色自绘标题栏
     setResizable (true, true);
     setResizeLimits (720, 420, 4000, 2000);
     setContentOwned (new EditorComponent (model, engine, clip_id), true);
     centreWithSize (980, 620);
     setVisible (true);
 
-    // 第 84 轮⑦：窗口一打开就能按空格试听 —— 焦点给内容组件（keyPressed 在它上面）。
+    // ⑦：窗口一打开就能按空格试听 —— 焦点给内容组件（keyPressed 在它上面）。
     if (auto* content = getContentComponent())
         content->grabKeyboardFocus();
 }
@@ -72,7 +72,7 @@ AudioClipEditorWindow::EditorComponent::EditorComponent (ProjectModel& model, Au
                                                         int clip_id)
     : _model (model), _engine (engine), _clip_id (clip_id)
 {
-    addAndMakeVisible (_manual_button);   // 第 122 轮：「书」→ 说明书 §19C
+    addAndMakeVisible (_manual_button);   // 「书」→ 说明书 §19C
     august::ui::Theme::BindColour (_title_label, juce::Label::textColourId, august::ui::ThemeSlot::text);
     _title_label.setFont (august::ui::UiFontOptions (13.0f));
     addAndMakeVisible (_title_label);
@@ -84,7 +84,7 @@ AudioClipEditorWindow::EditorComponent::EditorComponent (ProjectModel& model, Au
     addAndMakeVisible (_info_label);
 
     //==========================================================================
-    // 第 84 轮⑦：空格 / 这个按钮 = 试听本片段（从选区起点开始）。
+    // ⑦：空格 / 这个按钮 = 试听本片段（从选区起点开始）。
     // 按钮放在标题行右侧（不挤占下面三行处理按钮的位置）。
     // - 播放中文字变「■ 停止」、底色变红，旁边显示当前播放位置（相对片段头，秒）；
     // - 空格要能收到，EditorComponent 必须 setWantsKeyboardFocus(true)（见窗口构造）。
@@ -101,7 +101,7 @@ AudioClipEditorWindow::EditorComponent::EditorComponent (ProjectModel& model, Au
     _audition_label.setJustificationType (juce::Justification::centredRight);
     addAndMakeVisible (_audition_label);
     UpdateAuditionUi();
-    // 第 144 轮：试听按钮的底色跟着"是否在试听"变（平时控件底、试听中警示色）——
+    // 试听按钮的底色跟着"是否在试听"变（平时控件底、试听中警示色）——
     // 换主题要按当前状态重算一遍，否则浅色下开的窗切深色会留一块浅底。
     august::ui::Theme::BindRefresh (*this, [this] { UpdateAuditionUi(); });
 
@@ -151,16 +151,16 @@ AudioClipEditorWindow::EditorComponent::EditorComponent (ProjectModel& model, Au
                                                   { audioclipops::KeepChannelOnly (b, r, 0); }); });
     AddButton (2, U (u8"只留右"), [this] { ApplyOp (U (u8"只保留右声道"), [] (auto& b, auto r)
                                                   { audioclipops::KeepChannelOnly (b, r, 1); }); });
-    // 第 94 轮（用户 4：让音频编辑可以改变倍速）：
+    // （用户 4：让音频编辑可以改变倍速）：
     // 倍速是"非破坏式"属性（模型里只存一个倍率），所以放在按钮行里当菜单，
     // 不参与 ApplyOp（不克隆 buffer，也不进 undo 的波形快照）。
     AddButton (2, U (u8"变速…"), [this]
     {
         //==========================================================================
-        // 第 165 轮（用户："让音频编辑也可以变速变调" / "变速倍率精确到后三位"）：
-        //   ① 菜单顶部先选**变速方式**：不变调（wsola 时间伸缩）/ 变调（tape 磁带式）；
-        //   ② 倍率一律显示 3 位小数，自定义输入也按 3 位；
-        //   ③ 菜单标题直接写出当前倍率，不用点开才知道自己在什么状态。
+        // （用户："让音频编辑也可以变速变调" / "变速倍率精确到后三位"）：
+        // ① 菜单顶部先选**变速方式**：不变调（wsola 时间伸缩）/ 变调（tape 磁带式）；
+        // ② 倍率一律显示 3 位小数，自定义输入也按 3 位；
+        // ③ 菜单标题直接写出当前倍率，不用点开才知道自己在什么状态。
         //==========================================================================
         static const double kRates[] = { 0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 3.0, 4.0 };
         constexpr int kNumRates = (int) (sizeof (kRates) / sizeof (kRates[0]));
@@ -216,7 +216,7 @@ AudioClipEditorWindow::EditorComponent::EditorComponent (ProjectModel& model, Au
     _model.AddModelListener (this);
     RefreshInfo();
 
-    // 第 84 轮⑦：空格键试听 —— 本组件要能拿键盘焦点；
+    // ⑦：空格键试听 —— 本组件要能拿键盘焦点；
     // 15Hz 刷新播放位置（用引擎的播放头读数，不自己维护计时）。
     setWantsKeyboardFocus (true);
     startTimerHz (15);
@@ -225,7 +225,7 @@ AudioClipEditorWindow::EditorComponent::EditorComponent (ProjectModel& model, Au
 AudioClipEditorWindow::EditorComponent::~EditorComponent()
 {
     stopTimer();
-    // 第 84 轮⑦：窗口被关掉时不能把播放留在后台（只停自己起的播放）。
+    // ⑦：窗口被关掉时不能把播放留在后台（只停自己起的播放）。
     if (_auditioning)
         _engine.SetPlaying (false);
     _model.RemoveModelListener (this);
@@ -263,7 +263,7 @@ void AudioClipEditorWindow::EditorComponent::resized()
 {
     auto area = getLocalBounds().reduced (6);
 
-    // 第 84 轮⑦：标题行右侧放「试听」按钮 + 播放位置读数。
+    // ⑦：标题行右侧放「试听」按钮 + 播放位置读数。
     {
         auto title_row = area.removeFromTop (20);
         _audition_button.setBounds (title_row.removeFromRight (92));
@@ -284,7 +284,7 @@ void AudioClipEditorWindow::EditorComponent::resized()
     area.removeFromBottom (4);
     _wave_area = area;
 
-    // 第 80 轮：窗口尺寸定下来后才能算出正确的"每像素采样数"。
+    // 窗口尺寸定下来后才能算出正确的"每像素采样数"。
     // （构造函数里 FitViewToBuffer 跑在布局之前，会把整段挤成 1 像素 —— 见 SyncViewToBuffer。）
     SyncViewToBuffer();
     repaint();
@@ -294,15 +294,13 @@ void AudioClipEditorWindow::EditorComponent::resized()
 void AudioClipEditorWindow::EditorComponent::ReloadBufferFromEngine()
 {
     //==========================================================================
-    // 第 56 轮（用户报告"切开后右半段显示'没有可编辑的数据'"）：**按需解码**。
-    //
+    // （用户报告"切开后右半段显示'没有可编辑的数据'"）：**按需解码**。
     // 真因：`ProjectModel::SplitAudioClip` 只 `AddAudioClip` 建了新片段，
     // **没有解码** —— 而"导入 / 拖放 / 录制"三条路径在创建后都会紧接着调
     // `AudioEngine::LoadAudioClip`。于是新片段不在 `_decoded_clips` 里：
-    //   · 时间线上画不出波形；
-    //   · 打开编辑器 -> GetDecodedClipBufferCopy 返回 nullptr -> 提示"没有可编辑的数据"；
-    //   · 更糟的是 `CommitDecodedClip` 要求"片段曾解码过"，所以右半段**连编辑都做不了**。
-    //
+    // · 时间线上画不出波形；
+    // · 打开编辑器 -> GetDecodedClipBufferCopy 返回 nullptr -> 提示"没有可编辑的数据"；
+    // · 更糟的是 `CommitDecodedClip` 要求"片段曾解码过"，所以右半段**连编辑都做不了**。
     // 修法：Model 层不该依赖引擎（分层），所以**不**在 SplitAudioClip 里解码；
     // 改在"打开编辑器时按需解码一次"—— 这样任何来源的未解码片段都能编辑，
     // 且不破坏分层。
@@ -323,7 +321,7 @@ void AudioClipEditorWindow::EditorComponent::ReloadBufferFromEngine()
     _num_channels = _buffer != nullptr ? _buffer->getNumChannels() : 0;
     _num_samples = _buffer != nullptr ? _buffer->getNumSamples() : 0;
 
-    // 第 106 轮：先把工作窗口定下来（之后所有换算都相对它）。
+    // 先把工作窗口定下来（之后所有换算都相对它）。
     RefreshWindowFromClip (true);
 
     if (const auto clip = _model.GetClip (_clip_id); clip.isValid())
@@ -337,7 +335,7 @@ void AudioClipEditorWindow::EditorComponent::ReloadBufferFromEngine()
         _title_label.setText (U (u8"音频片段编辑：（片段已不存在）"), juce::dontSendNotification);
 
     RebuildEnvelope();
-    UpdateRangeButtonLabels();   // 第 56 轮：按当前选区标出作用范围
+    UpdateRangeButtonLabels();   // 按当前选区标出作用范围
 }
 
 juce::String AudioClipEditorWindow::EditorComponent::DebugWindowInfo() const
@@ -402,7 +400,7 @@ void AudioClipEditorWindow::EditorComponent::RebuildEnvelope()
         _env_maxs.clear();
         return;
     }
-    // 第 106 轮：包络只算"本片段用到的那一段"（窗口外的波形不显示，也没必要算）。
+    // 包络只算"本片段用到的那一段"（窗口外的波形不显示，也没必要算）。
     audioclipops::BuildEnvelope (*_buffer, { _win_start, _win_start + _win_len },
                                  kEnvelopeColumns, _env_mins, _env_maxs);
 }
@@ -410,7 +408,7 @@ void AudioClipEditorWindow::EditorComponent::RebuildEnvelope()
 void AudioClipEditorWindow::EditorComponent::FitViewToBuffer()
 {
     const int width = juce::jmax (1, _wave_area.getWidth());
-    // 第 106 轮：铺满的是**窗口长度**，不是整个文件。
+    // 铺满的是**窗口长度**，不是整个文件。
     _samples_per_pixel = _win_len > 0
                              ? juce::jmax (kMinSamplesPerPixel, (double) _win_len / (double) width)
                              : 1.0;
@@ -423,15 +421,14 @@ void AudioClipEditorWindow::EditorComponent::SyncViewToBuffer()
     const int width = juce::jmax (1, _wave_area.getWidth());
 
     //==========================================================================
-    // 第 80 轮（用户："音频编辑中现在无法选中片段"）：**先夹缩放，再夹起点**。
-    //
+    // （用户："音频编辑中现在无法选中片段"）：**先夹缩放，再夹起点**。
     // 真因：构造函数里 `FitViewToBuffer()` 跑在 `resized()` **之前**，
     // 那时 `_wave_area` 还是空的（宽 0）→ `jmax(1, 0)` = 1 →
     // `_samples_per_pixel = 采样数 / 1 = 整段塞进一个像素`。
     // 结果：
-    //   · 波形区几乎全空（每列都换算成同一个采样）；
-    //   · 鼠标按下的位置换算成采样后**全部被钳到 `_num_samples`**，
-    //     拖出来的选区 a == b → `SetSelection` 判定为"没有选区" —— 就是用户说的"选不中"。
+    // · 波形区几乎全空（每列都换算成同一个采样）；
+    // · 鼠标按下的位置换算成采样后**全部被钳到 `_num_samples`**，
+    // 拖出来的选区 a == b → `SetSelection` 判定为"没有选区" —— 就是用户说的"选不中"。
     // 这里把缩放夹回"整段刚好铺满"到"20 像素/采样"之间的合法区间，
     // 并在 `resized()` 里也调一次（窗口尺寸定下来后自然就回到正常视图）。
     //==========================================================================
@@ -443,7 +440,7 @@ void AudioClipEditorWindow::EditorComponent::SyncViewToBuffer()
                                            _samples_per_pixel);
     }
 
-    // 第 106 轮：可视范围夹在**窗口**内（窗口外的采样永远滚不出来）。
+    // 可视范围夹在**窗口**内（窗口外的采样永远滚不出来）。
     const double max_start = juce::jmax (0.0, (double) _win_len - width * _samples_per_pixel);
     _view_start_sample = juce::jlimit (0.0, max_start, _view_start_sample);
 }
@@ -467,7 +464,7 @@ int AudioClipEditorWindow::EditorComponent::XToSample (double x) const noexcept
 
 juce::Range<int> AudioClipEditorWindow::EditorComponent::GetEffectiveRange() const noexcept
 {
-    // 第 106 轮：没有选区 = **本片段用到的那一段**（不再是整个源文件）。
+    // 没有选区 = **本片段用到的那一段**（不再是整个源文件）。
     const juce::Range<int> window { _win_start, _win_start + _win_len };
     if (_selection.getLength() <= 0)
         return window;
@@ -529,30 +526,23 @@ void AudioClipEditorWindow::EditorComponent::PushUndo (juce::Range<int> range)
 
 void AudioClipEditorWindow::EditorComponent::Undo()
 {
-    if (_undo_stack.empty() || _buffer == nullptr)
+    if (! _model.CanUndo())
     {
         RefreshInfo (U (u8"没有可撤销的操作了"));
         return;
     }
-
-    UndoEntry entry = std::move (_undo_stack.back());
-    _undo_stack.pop_back();
-
-    // 同样"克隆 -> 改克隆 -> 提交"：当前的 _buffer 已经提交给引擎，不能原地改。
-    auto working = std::make_shared<juce::AudioBuffer<float>> (_num_channels, _num_samples);
-    for (int ch = 0; ch < _num_channels; ++ch)
-        working->copyFrom (ch, 0, *_buffer, ch, 0, _num_samples);
-
-    const int len = juce::jmin (entry.range.getLength(), working->getNumSamples() - entry.range.getStart());
-    for (int ch = 0; ch < _num_channels && ch < entry.num_channels; ++ch)
-        std::copy (entry.samples.begin() + (size_t) ch * (size_t) entry.range.getLength(),
-                   entry.samples.begin() + (size_t) ch * (size_t) entry.range.getLength() + len,
-                   working->getWritePointer (ch) + entry.range.getStart());
-
-    _buffer = std::move (working);
-    _engine.CommitDecodedClip (_clip_id, _buffer);
-    RebuildEnvelope();
-    RefreshInfo (U (u8"已撤销：") + DescribeRange (entry.range, _sample_rate));
+    // 音频样本编辑现在进统一的模型撤销栈，和移动片段 / 调参数共用
+    // Ctrl+Z / Ctrl+Y；撤销后从引擎取回新的样本缓冲。
+    _model.Undo();
+    const auto latest = _engine.GetDecodedClipBufferCopy (_clip_id);
+    if (latest != nullptr)
+    {
+        _buffer = latest;
+        _num_channels = latest->getNumChannels();
+        _num_samples = latest->getNumSamples();
+        RebuildEnvelope();
+    }
+    RefreshInfo (U (u8"已撤销上一步（Ctrl+Z）"));
     repaint();
 }
 
@@ -567,31 +557,41 @@ void AudioClipEditorWindow::EditorComponent::ApplyOp (
     }
 
     const auto range = GetEffectiveRange();
-    PushUndo (range);
 
     // ★ 克隆 -> 改克隆 -> 提交。
     // 绝不原地改已经提交给引擎的那一份：音频线程正通过播放快照读它。
+    auto before = _buffer;
     auto working = std::make_shared<juce::AudioBuffer<float>> (_num_channels, _num_samples);
     for (int ch = 0; ch < _num_channels; ++ch)
         working->copyFrom (ch, 0, *_buffer, ch, 0, _num_samples);
 
     op (*working, range);
 
+    // （用户："音频编辑操作无法被撤销"）：把这次样本变更登记成模型
+    // 的一个自定义撤销动作 —— Ctrl+Z / Ctrl+Y 与右上角"撤销"按钮都生效。
+    _model.PerformAudioClipBufferEdit (
+        _clip_id, before, working, label,
+        // 撤销动作活得比这个编辑器窗口久（关窗后仍可按 Ctrl+Z），
+        // 所以只捕获宿主引擎指针，绝不能捕获已经销毁的 EditorComponent this。
+        [engine = &_engine] (int id, std::shared_ptr<juce::AudioBuffer<float>> buffer)
+        {
+            engine->CommitDecodedClip (id, buffer);
+        });
     _buffer = std::move (working);
-    _engine.CommitDecodedClip (_clip_id, _buffer);
     RebuildEnvelope();
-    RefreshInfo (label + U (u8" 已应用 · ") + DescribeRange (range, _sample_rate));
+    RefreshInfo (label + U (u8" 已应用 · ") + DescribeRange (range, _sample_rate)
+                 + U (u8" · 可按 Ctrl+Z 撤销"));
     repaint();
 }
 
 void AudioClipEditorWindow::EditorComponent::ApplyStretchRatio (double ratio)
 {
     ratio = juce::jlimit (0.25, 4.0, ratio);
-    // 第 98 轮：一次点选 = 一个可撤销步骤。
+    // 一次点选 = 一个可撤销步骤。
     _model.BeginUndoTransactionIfIdle ("clip stretch");
 
     //==========================================================================
-    // 第 165 轮（用户："让音频编辑也可以变速变调"）：
+    // （用户："让音频编辑也可以变速变调"）：
     // none 的语义是"一个采样不扭"，在这种状态下拖倍率，用户想听的显然是
     // 磁带式变速变调（音高跟着变）；想要不变调就在菜单里选「变速不变调」。
     // 所以这里显式改倍率时，把 none 提升成 tape（并写进同一撤销步骤）。
@@ -604,7 +604,7 @@ void AudioClipEditorWindow::EditorComponent::ApplyStretchRatio (double ratio)
     _model.SetClipStretchRatio (_clip_id, ratio);
     _applying_stretch = false;
 
-    // 第 165 轮：3 位小数读数（用户："精确到后三位"）。
+    // 3 位小数读数（用户："精确到后三位"）。
     RefreshInfo (U (u8"倍率 ") + juce::String (_model.GetClipStretchRatio (_clip_id), 3)
                  + "x（" + DescribeStretchMode() + U (u8"）"));
     RebuildEnvelope();
@@ -613,7 +613,7 @@ void AudioClipEditorWindow::EditorComponent::ApplyStretchRatio (double ratio)
 }
 
 //==============================================================================
-// 第 165 轮：在编辑器里直接切换变速方式（不改变倍率，只改下游处理）。
+// 在编辑器里直接切换变速方式（不改变倍率，只改下游处理）。
 //==============================================================================
 void AudioClipEditorWindow::EditorComponent::SetStretchMode (const juce::String& mode)
 {
@@ -640,7 +640,7 @@ void AudioClipEditorWindow::EditorComponent::ShowCustomStretchDialog()
     const double cur = _model.GetClipStretchRatio (_clip_id);
 
     auto* dialog = new juce::AlertWindow (U (u8"自定义倍率"),
-                                          // 第 165 轮：3 位小数。
+                                          // 3 位小数。
                                           U (u8"输入播放倍率（0.250 – 4.000；1.000 = 原速）："),
                                           juce::MessageBoxIconType::NoIcon);
     dialog->addTextEditor ("ratio", juce::String (cur, 3));
@@ -697,17 +697,15 @@ void AudioClipEditorWindow::EditorComponent::SplitAtSelectionStart()
         return;
 
     //==========================================================================
-    // 第 55 轮（用户报告"音频分割根本没有起作用"——**切点算错了**）：
-    //
+    // （用户报告"音频分割根本没有起作用"——**切点算错了**）：
     // 旧公式 `src_beats = cut_sample / samples_per_beat` 隐含了一个前提：
-    //   **buffer 的长度 == 片段在时间上的长度**。
+    // **buffer 的长度 == 片段在时间上的长度**。
     // 前提不成立时切点就整体错位 —— 例如探针实测：片段 8 拍（需 176400 采样 @120BPM）
     // 但文件只有 2 秒（88200 采样），旧公式把"buffer 中点"算成第 2 拍，
     // 于是一切两半变成 0..2 / 2..8，而用户看到的波形中点在**第 4 拍**。
-    //
     // 正确做法：波形显示的是"used 区间"（片段在时间轴上实际播放的那一段），
     // 它**映射**到片段的 [0, length_beats]。所以切点应按**比例**换算：
-    //     相对拍 = (cut_sample - used.start) / (used.end - used.start) * length_beats
+    // 相对拍 = (cut_sample - used.start) / (used.end - used.start) * length_beats
     // 这样无论文件比片段长还是短，切点都落在用户鼠标指着的位置。
     //==========================================================================
     const double length_beats = (double) clip.getProperty (kPropClipLengthBeats, 0.0);
@@ -727,7 +725,7 @@ void AudioClipEditorWindow::EditorComponent::SplitAtSelectionStart()
     const int new_id = _model.SplitAudioClip (_clip_id, cut_beat);
     if (new_id <= 0)
     {
-        // 第 55 轮：失败要**说得清、看得见**。旧版只在底部状态栏写一行小字，
+        // 失败要**说得清、看得见**。旧版只在底部状态栏写一行小字，
         // 用户很容易当成"按钮没反应"。
         RefreshInfo (U (u8"切开失败：切点必须落在片段内部，且两侧各留 ≥0.25 拍"
                      u8"（先把选区挪进片段中段再试）"));
@@ -748,7 +746,7 @@ void AudioClipEditorWindow::EditorComponent::SplitAtSelectionStart()
     repaint();
 }
 
-// 第 56 轮：受选区影响的按钮（淡入/淡出/增益/静音/反相/去直流/归一化…）。
+// 受选区影响的按钮（淡入/淡出/增益/静音/反相/去直流/归一化…）。
 juce::TextButton& AudioClipEditorWindow::EditorComponent::AddRangeButton (
     int row, const juce::String& base_text, std::function<void()> action)
 {
@@ -780,17 +778,17 @@ void AudioClipEditorWindow::EditorComponent::SetSelection (int a, int b)
 {
     if (a > b)
         std::swap (a, b);
-    // 第 106 轮：选区只能落在本片段的窗口内。
+    // 选区只能落在本片段的窗口内。
     a = juce::jlimit (_win_start, _win_start + _win_len, a);
     b = juce::jlimit (_win_start, _win_start + _win_len, b);
     _selection = (b - a) > 1 ? juce::Range<int> (a, b) : juce::Range<int>();
     RefreshInfo();
     repaint();
-    UpdateRangeButtonLabels();   // 第 56 轮：作用范围随选区实时反映在按钮上
+    UpdateRangeButtonLabels();   // 作用范围随选区实时反映在按钮上
 }
 
 //==============================================================================
-// 第 84 轮⑦：试听（空格 / 标题行按钮）
+// ⑦：试听（空格 / 标题行按钮）
 //==============================================================================
 void AudioClipEditorWindow::EditorComponent::ToggleAudition()
 {
@@ -820,8 +818,8 @@ void AudioClipEditorWindow::EditorComponent::StartClipAudition()
     const double length_beats = juce::jmax (0.25, (double) clip.getProperty (kPropClipLengthBeats, 0.25));
 
     // 起点（片段内的拍）：
-    //   ① 有选区 -> 选区起点（采样按"实际使用段 -> 片段长度"的比例换成拍，与切开同一套换算）；
-    //   ② 没选区 -> 播放头在片段范围内就沿用（"继续听"），否则片段头。
+    // ① 有选区 -> 选区起点（采样按"实际使用段 -> 片段长度"的比例换成拍，与切开同一套换算）；
+    // ② 没选区 -> 播放头在片段范围内就沿用（"继续听"），否则片段头。
     double from_beat = 0.0;
     if (_selection.getLength() > 0 && _num_samples > 0)
     {
@@ -884,6 +882,18 @@ void AudioClipEditorWindow::EditorComponent::UpdateAuditionUi()
 
 void AudioClipEditorWindow::EditorComponent::timerCallback()
 {
+    // Ctrl+Z / Ctrl+Y（或别处）撤销/重做后，引擎里的样本缓冲换了；
+    // 编辑器同步取回并重画，避免继续拿着旧缓冲再改就把撤销结果覆盖掉。
+    if (const auto latest = _engine.GetDecodedClipBufferCopy (_clip_id);
+        latest != nullptr && latest != _buffer)
+    {
+        _buffer = latest;
+        _num_channels = latest->getNumChannels();
+        _num_samples = latest->getNumSamples();
+        RebuildEnvelope();
+        RefreshInfo (U (u8"音频缓冲已随撤销 / 重做更新"));
+        repaint();
+    }
     if (! _auditioning)
         return;
 
@@ -900,7 +910,7 @@ void AudioClipEditorWindow::EditorComponent::timerCallback()
 //==============================================================================
 bool AudioClipEditorWindow::EditorComponent::keyPressed (const juce::KeyPress& key)
 {
-    // 第 84 轮⑦（键盘闸门，同第 39/80 轮的写法）：焦点链上有文本框时不抢空格 ——
+    // ⑦（键盘闸门，与之前写法一致）：焦点链上有文本框时不抢空格 ——
     // 否则用户在输入框里打空格会变成"开始/停止试听"。
     for (auto* focused = juce::Component::getCurrentlyFocusedComponent(); focused != nullptr;
          focused = focused->getParentComponent())
@@ -909,7 +919,7 @@ bool AudioClipEditorWindow::EditorComponent::keyPressed (const juce::KeyPress& k
 
     if (key == juce::KeyPress::spaceKey)
     {
-        // 第 175 轮：主走带/试听在响时，空格先暂停。
+        // 主走带/试听在响时，空格先暂停。
         if (august::ui::TryConsumeSpaceForPlaybackStop())
             return true;
         ToggleAudition();
@@ -946,14 +956,14 @@ void AudioClipEditorWindow::EditorComponent::RefreshInfo (const juce::String& me
         lines.add (U (u8"本片段范围：") + FormatSeconds (_win_len / _sample_rate)
                    + U (u8"   ·   撤销可用 ") + juce::String ((int) _undo_stack.size()) + U (u8" 步")
                    + U (u8"   ·   滚轮缩放 / 按住中键或 Shift 拖动平移 / 左键拖拽框选"));
-        // 非破坏式属性提醒（第 31 轮的老功能，与这里的破坏式编辑叠加）。
+        // 非破坏式属性提醒（的老功能，与这里的破坏式编辑叠加）。
         juce::StringArray props;
         if (std::abs (_model.GetClipGain (_clip_id) - 1.0) > 1.0e-6)
             props.add (U (u8"增益 ") + ProjectModel::GainToDbText (_model.GetClipGain (_clip_id)));
         if (_model.GetClipPolarityInvert (_clip_id))
             props.add (U (u8"相位反转"));
-        // 第 141 轮：倍速也列出来（自定义倍率看不到菜单勾选，必须有个读数）。
-        // 第 165 轮：3 位小数 + 变速方式（用户要"精确到后三位"，也要看得出会不会变调）。
+        // 倍速也列出来（自定义倍率看不到菜单勾选，必须有个读数）。
+        // 3 位小数 + 变速方式（用户要"精确到后三位"，也要看得出会不会变调）。
         // 模式不是 none 时也显示（哪怕倍率=1）—— 否则切了"变速变调"却没有任何提示。
         if (std::abs (_model.GetClipStretchRatio (_clip_id) - 1.0) > 1.0e-6
             || _model.GetClipAudioMode (_clip_id) != "none")
@@ -1006,7 +1016,7 @@ void AudioClipEditorWindow::EditorComponent::paint (juce::Graphics& g)
     while (step < rough_step)
         step *= (step < 0.01 ? 2.0 : (step < 0.1 ? 2.0 : (step < 1.0 ? 2.0 : 5.0)));
     g.setFont (august::ui::UiFontOptions (10.0f));
-    // 第 106 轮：标尺 0s = **本片段窗口**的起点（不是源文件开头）。
+    // 标尺 0s = **本片段窗口**的起点（不是源文件开头）。
     for (double t = 0.0; t * _sample_rate <= (double) _win_len; t += step)
     {
         const double x = SampleToX (_win_start + (int) std::llround (t * _sample_rate));
@@ -1021,7 +1031,7 @@ void AudioClipEditorWindow::EditorComponent::paint (juce::Graphics& g)
                     juce::Justification::centredLeft);
     }
 
-    // 第 106 轮：视图本身就是"本片段用到的那一段"，不再需要"窗口外压暗"。
+    // 视图本身就是"本片段用到的那一段"，不再需要"窗口外压暗"。
     const auto used = GetClipUsedRange();   // 只用于下面的淡入淡出斜坡
     const float body_top = (float) body.getY();
     const float body_h = (float) body.getHeight();
@@ -1030,7 +1040,7 @@ void AudioClipEditorWindow::EditorComponent::paint (juce::Graphics& g)
     const float mid_y = body_top + body_h * 0.5f;
     const float half_h = juce::jmax (1.0f, body_h * 0.5f - 2.0f);
     const int columns = (int) _env_mins.size();
-    // 第 144 轮：波形色与时间线里的片段波形共用同一槽位（以前这里是绿、时间线是浅灰）。
+    // 波形色与时间线里的片段波形共用同一槽位（以前这里是绿、时间线是浅灰）。
     g.setColour (august::ui::Theme::Current().clip_wave);
     for (int px = body.getX(); px < body.getRight(); ++px)
     {
@@ -1038,7 +1048,7 @@ void AudioClipEditorWindow::EditorComponent::paint (juce::Graphics& g)
         const int s1 = XToSample (px + 1);
         if (s1 <= _win_start || s0 >= _win_start + _win_len || columns <= 0 || _win_len <= 0)
             continue;
-        // 第 106 轮：包络只覆盖窗口，列号按**窗口内偏移**算。
+        // 包络只覆盖窗口，列号按**窗口内偏移**算。
         const juce::int64 rel0 = (juce::int64) juce::jmax (0, s0 - _win_start);
         const juce::int64 rel1 = (juce::int64) juce::jmax (1, s1 - _win_start);
         const int c0 = juce::jlimit (0, columns - 1,
@@ -1061,7 +1071,7 @@ void AudioClipEditorWindow::EditorComponent::paint (juce::Graphics& g)
     g.setColour (august::ui::Theme::Current().grid_line);
     g.fillRect ((float) body.getX(), mid_y, (float) body.getWidth(), 1.0f);
 
-    // ---- 选区高亮（第 80 轮：挪到波形**之后**画）----
+    // ---- 选区高亮（挪到波形**之后**画）----
     // 原来画在波形之前，而波形是不透明的实心绿，于是"选中了"和"没选中"肉眼几乎分不出
     //（用户本来就报"选不中"，再看不见选区只会更以为功能坏了）。
     // 现在改成半透明叠色 + 两条亮边界线，盖在波形上也一眼看得见。
@@ -1147,7 +1157,7 @@ void AudioClipEditorWindow::EditorComponent::mouseUp (const juce::MouseEvent&)
 }
 
 //==============================================================================
-// 第 80 轮：测试入口 —— 与 mouseDown/mouseDrag 完全相同的换算路径
+// 测试入口 —— 与 mouseDown/mouseDrag 完全相同的换算路径
 // （按下 = 锚点，拖到 x1 = 另一端），用来把"拖不出选区"这个 bug 钉成回归。
 //==============================================================================
 void AudioClipEditorWindow::EditorComponent::TestSelectByPixels (int x0, int x1)
@@ -1205,10 +1215,10 @@ void AudioClipEditorWindow::EditorComponent::mouseWheelMove (const juce::MouseEv
     const int width = juce::jmax (1, _wave_area.getWidth());
 
     //==========================================================================
-    // 第 106 轮（用户："让音频编辑界面可以用水平滚动事件横向移动"）：
-    //   · 水平滚轮（deltaX）→ 横向平移；
-    //   · Shift + 竖直滚轮   → 横向平移（常见笔记本/鼠标习惯）；
-    //   · 其余竖直滚轮       → 缩放（原有行为）。
+    // （用户："让音频编辑界面可以用水平滚动事件横向移动"）：
+    // · 水平滚轮（deltaX）→ 横向平移；
+    // · Shift + 竖直滚轮   → 横向平移（常见笔记本/鼠标习惯）；
+    // · 其余竖直滚轮       → 缩放（原有行为）。
     //==========================================================================
     const bool pan_horizontal = std::abs (wheel.deltaX) > 0.001f
                                 || (event.mods.isShiftDown() && std::abs (wheel.deltaY) > 0.001f);
@@ -1251,7 +1261,7 @@ void AudioClipEditorWindow::EditorComponent::valueTreePropertyChanged (
 
     ignoreUnused (property);
     //==========================================================================
-    // 第 165 轮（用户："音频现在在编辑速度时，不会及时刷新"）：
+    // （用户："音频现在在编辑速度时，不会及时刷新"）：
     // 只改"播放方式"的属性不碰源数据 —— 不需要重建包络、更不能把视图重置回整段
     //（重置会让用户以为"刚才的缩放/选区姿势被吃了"）。只刷读数 + 重绘。
     //==========================================================================
@@ -1277,7 +1287,7 @@ void AudioClipEditorWindow::EditorComponent::valueTreePropertyChanged (
         return;
     }
 
-    // 第 106 轮：长度/源内偏移变了 -> 工作窗口跟着变（否则切开后还显示原窗口）。
+    // 长度/源内偏移变了 -> 工作窗口跟着变（否则切开后还显示原窗口）。
     RefreshWindowFromClip (true);
     RebuildEnvelope();
     SyncViewToBuffer();

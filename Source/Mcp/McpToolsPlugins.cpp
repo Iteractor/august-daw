@@ -1,20 +1,18 @@
 #include "McpTools.h"
 
 //==============================================================================
-// 第 66 轮（用户："现在 AI 知道电脑上有什么插件吗"）：
+// （用户："现在 AI 知道电脑上有什么插件吗"）：
 // **插件感知工具**。之前 AI 只能看到"当前工程里已经加载的插件节点"
 // （`mix_get_graph`），完全不知道这台电脑装了什么 —— 也就无法回答
 // "有没有混响 / 换个合成器"这类问题，更没法自己加插件。
-//
 // 本文件加两个工具：
-//   · plugin_list_installed  —— 读插件库缓存（第 58 轮的扫描结果），按关键词/类别过滤；
-//   · plugin_add_to_track    —— 按 path 或 name 把插件加载到某轨：
-//                                乐器 → 替换该轨乐器；
-//                                效果 → 新建 FX 节点，并（默认）自动插到推子/输出之前。
-//
+// · plugin_list_installed  —— 读插件库缓存（的扫描结果），按关键词/类别过滤；
+// · plugin_add_to_track    —— 按 path 或 name 把插件加载到某轨：
+// 乐器 → 替换该轨乐器；
+// 效果 → 新建 FX 节点，并（默认）自动插到推子/输出之前。
 // ★ 为什么不在这里顺手扫一遍插件库：扫描要**真的把每个插件加载起来**读元数据，
-//   几百个插件几十秒、还可能被第三方插件带崩。插件库的扫描在后台线程/界面里做
-//   （文件管理器 → 插件库 → 重新扫描），这里只读缓存。
+// 几百个插件几十秒、还可能被第三方插件带崩。插件库的扫描在后台线程/界面里做
+// （文件管理器 → 插件库 → 重新扫描），这里只读缓存。
 //==============================================================================
 
 #include "McpSession.h"
@@ -158,7 +156,7 @@ MixNode& RequirePluginNode (ProjectModel& model, int track_id, int node_id, cons
         Fail ("not_a_plugin_node",
               juce::String (u8"节点 ") + juce::String (node_id) + juce::String (u8" 是内置节点（")
                   + MixNodeTypeName (node->type)
-                  + juce::String (u8"），没有 VST 参数。用 mix_set_param 调内置参数。"));
+                  + juce::String (u8"），不是三方/内置可调参数。用 mix_set_param 调内置节点参数。"));
 
     return *node;
 }
@@ -181,7 +179,7 @@ juce::AudioProcessor* RequirePluginProcessor (McpSession& session, int node_id, 
 }
 
 // Fail() 是 [[noreturn]]（抛异常），没法"带候选一起返回"。
-// 名字找不到时把候选列表拼进错误对象，AI 下一轮就不用再猜。
+// 名字找不到时把候选列表拼进错误对象，AI 下次就不用再猜。
 juce::var ErrorWithCandidates (const juce::String& code,
                                const juce::String& message,
                                juce::var candidates)
@@ -214,7 +212,7 @@ void RegisterPluginTools (McpToolRegistry& registry)
 
         registry.Add ({
             "plugin_list_installed",
-            juce::String (u8"列出这台电脑上**已安装的 VST3 插件**（来自插件库的扫描缓存）。"
+            juce::String (u8"列出这台电脑上**已安装的 VST3 / CLAP 插件**（来自插件库的扫描缓存）。"
                             u8"用户问「有没有 xx 插件」「有什么混响/合成器」时先调这个。"
                             u8"返回 name / manufacturer / category / subgroup / instrument / path；"
                             u8"path 可以直接传给 plugin_add_to_track。"
@@ -313,10 +311,9 @@ void RegisterPluginTools (McpToolRegistry& registry)
 
     //--------------------------------------------------------------------------
     // 写入：把插件加载到轨道。
-    //
     // ★ 刻意**不标 undoable**：节点图的新增节点/连线不走 UndoManager（界面上
-    //   加节点同样不可撤销），若套一个 undo 事务再告诉用户"可以 Ctrl+Z"就是撒谎。
-    //   失败时本工具自己回滚（删掉刚建的节点）。
+    // 加节点同样不可撤销），若套一个 undo 事务再告诉用户"可以 Ctrl+Z"就是撒谎。
+    // 失败时本工具自己回滚（删掉刚建的节点）。
     //--------------------------------------------------------------------------
     {
         auto props = Obj();
@@ -554,7 +551,7 @@ void RegisterPluginTools (McpToolRegistry& registry)
 
             graph.SetNodePosition (node_id, 320, 160);
 
-            // 第 78 轮：带上工具参数里的插件名 —— 一个 .vst3 包可能有几百个插件，
+            // 带上工具参数里的插件名 —— 一个 .vst3 包可能有几百个插件，
             // 只给路径会装成包里第一个（AI 说"加了 Sidechain Compressor"，实际不是）。
             const auto load_error = engine->LoadPluginToNode (track_id, node_id, plugin_file,
                                                               plugin_name);
@@ -570,83 +567,18 @@ void RegisterPluginTools (McpToolRegistry& registry)
             juce::String warning;
             if (GetBool (args, "connect", true))
             {
-                MixNodeID target = graph.FindFaderNode();
-                if (target == kInvalidNodeID)
-                    target = graph.GetOutputNode();
-
-                if (target == kInvalidNodeID)
+                // （任意插件按真实端口适配）：统一交给节点图的默认链路规则，
+                // 音频效果、MIDI 效果、带 MIDI 输入的音频效果都走同一条路。
+                connected = graph.InsertNodeIntoDefaultChain (node_id);
+                if (connected)
                 {
-                    warning = juce::String (u8"图里没有推子/输出节点，FX 暂未接线。");
+                    engine->SyncTrackToMixGraph (track_id);
+                    engine->RefreshPlaybackStateAfterLoad();
                 }
                 else
                 {
-                    // ★ 引脚下标不是恒定的：1 进 1 出的节点通常是 **输入 0 / 输出 1**，
-                    //   不是"输入 0 / 输出 0"。必须按 kind 查真实引脚，否则会得到
-                    //   「源必须是输出引脚」的接线失败（实测踩到）。
-                    auto find_audio_pin = [&graph] (MixNodeID id, PinKind kind) -> int
-                    {
-                        const auto* pins = graph.GetPins (id);
-                        if (pins == nullptr)
-                            return -1;
-                        for (const auto& pin : *pins)
-                            if (pin.kind == kind && pin.data_type == PinDataType::kAudio)
-                                return pin.id.pin_index;
-                        return -1;
-                    };
-
-                    const int fx_in = find_audio_pin (node_id, PinKind::kInput);
-                    const int fx_out = find_audio_pin (node_id, PinKind::kOutput);
-                    const int target_in = find_audio_pin (target, PinKind::kInput);
-
-                    if (fx_in < 0 || fx_out < 0 || target_in < 0)
-                    {
-                        warning = juce::String (u8"找不到可用的音频引脚（FX 输入/输出或目标输入），暂未接线。");
-                    }
-                    else
-                    {
-                        const MixPinID target_input { target, target_in };
-                        MixPinID source;
-                        bool found = false;
-                        for (const auto& connection : graph.GetConnections())
-                        {
-                            if (connection.dest == target_input)
-                            {
-                                source = connection.source;
-                                found = true;
-                                break;
-                            }
-                        }
-
-                        if (! found)
-                        {
-                            warning = juce::String (u8"目标节点没有上游连接（图可能是空的），"
-                                                    u8"FX 暂未接线。");
-                        }
-                        else
-                        {
-                            graph.RemoveConnection (source, target_input);
-                            const auto error1 = graph.AddConnection (source, MixPinID { node_id, fx_in });
-                            const auto error2 = error1.IsError()
-                                                    ? error1
-                                                    : graph.AddConnection (MixPinID { node_id, fx_out },
-                                                                           target_input);
-                            if (error1.IsError() || error2.IsError())
-                            {
-                                // 接线失败：把原来的连接恢复，别让轨道断链。
-                                graph.RemoveConnection (source, MixPinID { node_id, fx_in });
-                                graph.RemoveConnection (MixPinID { node_id, fx_out }, target_input);
-                                graph.AddConnection (source, target_input);
-                                warning = juce::String (u8"自动接线失败：")
-                                          + (error1.IsError() ? error1.message : error2.message);
-                            }
-                            else
-                            {
-                                connected = true;
-                                engine->SyncTrackToMixGraph (track_id);
-                                engine->RefreshPlaybackStateAfterLoad();
-                            }
-                        }
-                    }
+                    warning = juce::String (u8"无法自动接入默认链路：插件没有可用的输入/输出端口，"
+                                                    u8"或插入点的输入口已被占用。可在节点图里手动接线。");
                 }
             }
 
@@ -679,7 +611,6 @@ void RegisterPluginTools (McpToolRegistry& registry)
 
     //--------------------------------------------------------------------------
     // 只读：列出某个插件节点的**真实 VST 参数**（不是内置节点参数表）。
-    //
     // 用户要"换合成器 / 调混响"时，AI 需要先知道这个插件有哪些参数、当前值是什么。
     // `mix_get_graph` 只回内置节点参数（插件节点的 params 是空的），所以必须单开一个。
     //--------------------------------------------------------------------------
@@ -892,10 +823,10 @@ void RegisterPluginTools (McpToolRegistry& registry)
             }
             parameter->setValueNotifyingHost (value01);
 
-            // ★ 第 66 轮（用户："让 AI 参数持久化保存"）：插件参数只改在**运行中的实例**里，
-            //   不写回模型的话，自动保存 / 崩溃恢复 / 关闭时都不会带上它（只有手动
-            //   Ctrl+S 才会 CapturePluginStatesToModel）。这里立刻捕获一次，
-            //   让 AI 调过的音色从这一秒起就是"工程的一部分"。
+            // ★ （用户："让 AI 参数持久化保存"）：插件参数只改在**运行中的实例**里，
+            // 不写回模型的话，自动保存 / 崩溃恢复 / 关闭时都不会带上它（只有手动
+            // Ctrl+S 才会 CapturePluginStatesToModel）。这里立刻捕获一次，
+            // 让 AI 调过的音色从这一秒起就是"工程的一部分"。
             bool persisted = false;
             if (auto* engine = session.GetEngine())
             {
@@ -924,15 +855,15 @@ void RegisterPluginTools (McpToolRegistry& registry)
     }
 
     //--------------------------------------------------------------------------
-    // 第 143 轮（用户："AI 要会改插件参数 / 尝试加载预设"）：
-    //   · plugin_set_param 支持按**参数名**写 + 按**物理值**写（AI 更常说"Cutoff 设 800Hz"，
-    //     而不是"第 37 个参数设成 0.63"）；
-    //   · plugin_get_presets / plugin_load_preset —— 枚举并切换插件自带的预设。
-    //     VST3 的预设有两套：插件内部的 program（UnitInfo/ProgramList，JUCE 映射为
-    //     getNumPrograms / setCurrentProgram）和磁盘上的 .vstpreset 文件。
-    //     后者是 VST3 SDK 的私有容器格式（要按 SDK 版本解析 chunk 头），宿主侧
-    //     自己解析会写错；这里只做能可靠做到的那一套，并把"这个插件没有自带预设"
-    //     如实报出来，而不是假装成功。
+    // （用户："AI 要会改插件参数 / 尝试加载预设"）：
+    // · plugin_set_param 支持按**参数名**写 + 按**物理值**写（AI 更常说"Cutoff 设 800Hz"，
+    // 而不是"第 37 个参数设成 0.63"）；
+    // · plugin_get_presets / plugin_load_preset —— 枚举并切换插件自带的预设。
+    // VST3 的预设有两套：插件内部的 program（UnitInfo/ProgramList，JUCE 映射为
+    // getNumPrograms / setCurrentProgram）和磁盘上的 .vstpreset 文件。
+    // 后者是 VST3 SDK 的私有容器格式（要按 SDK 版本解析 chunk 头），宿主侧
+    // 自己解析会写错；这里只做能可靠做到的那一套，并把"这个插件没有自带预设"
+    // 如实报出来，而不是假装成功。
     //--------------------------------------------------------------------------
     {
         auto props = Obj();
@@ -1042,7 +973,7 @@ void RegisterPluginTools (McpToolRegistry& registry)
                     }
                 if (index < 0)
                 {
-                    // 报错要带候选，否则 AI 只能瞎猜下一轮。
+                    // 报错要带候选，否则 AI 只能瞎猜下次。
                     auto names = Arr();
                     const int show = juce::jmin (24, total);
                     for (int i = 0; i < show; ++i)
@@ -1089,16 +1020,15 @@ void RegisterPluginTools (McpToolRegistry& registry)
     }
 
     //--------------------------------------------------------------------------
-    // 第 155 轮（用户："让 AI 学会用内置插件"）：
+    // （用户："让 AI 学会用内置插件"）：
     // **内置节点**也要能被 AI 加进来。之前只有 plugin_add_to_track（第三方 VST），
     // AI 想"加个混响 / 换个合成器"只能去翻插件库 —— 而 August 自带 EQ / 压缩 /
     // 混响 / 3x Osc / 采样器 / SF2，不依赖任何外部文件，最稳也最该先用。
-    //
     // 语义与 plugin_add_to_track 对齐：
-    //   · 乐器类（osc3 / sampler / sf2）= **替换该轨的乐器**（沿用原来的接线位置）；
-    //   · 效果类 = 新建节点并（默认）串到"推子/输出"之前，立刻可听；
-    //   · 返回值里带上该节点的**参数表**（index / name / 量程 / 默认值），
-    //     下一步直接用 mix_set_param 调，不用再猜。
+    // · 乐器类（osc3 / sampler / sf2）= **替换该轨的乐器**（沿用原来的接线位置）；
+    // · 效果类 = 新建节点并（默认）串到"推子/输出"之前，立刻可听；
+    // · 返回值里带上该节点的**参数表**（index / name / 量程 / 默认值），
+    // 下一步直接用 mix_set_param 调，不用再猜。
     //--------------------------------------------------------------------------
     {
         auto props = Obj();
@@ -1125,7 +1055,7 @@ void RegisterPluginTools (McpToolRegistry& registry)
                             u8"返回 node_id 与参数表；改参数用 mix_set_param"
                             u8"（index 用参数表里的下标），核对连线用 mix_get_graph。"
                             u8"采样器 / SF2 还要选文件：用 mix_set_param 不行，"
-                            u8"让用户在节点上右键选，或用 plugin 工具加载 VST 乐器。");
+                            u8"让用户在节点上右键选，或用 plugin 工具加载 VST3 / CLAP 乐器。");
         // McpTool 的字段名是 input_schema / run（run 的第一个参数是会话）。
         tool.input_schema = WithRequired (Schema (props), { "track_id", "type" });
         tool.read_only = false;
@@ -1188,7 +1118,7 @@ void RegisterPluginTools (McpToolRegistry& registry)
                                       u8"内置节点的增删要在界面运行中的会话里做。"));
 
             // ★ 必须用 GetOrCreateTrackGraph（返回可写引用）：GetTrackGraph 返回的是
-            //   const 指针，拿它去 AddNode/AddConnection 会编译不过。
+            // const 指针，拿它去 AddNode/AddConnection 会编译不过。
             auto& graph = model.GetOrCreateTrackGraph (track_id);
 
             const bool connect = GetBool (args, "connect", true);
@@ -1255,7 +1185,7 @@ void RegisterPluginTools (McpToolRegistry& registry)
 
                 node_id = graph.AddNode (entry->type);
                 graph.SetNodePosition (node_id, pos_x, pos_y);
-                // 第 156 轮：BitInvader 建出来就要有波形（空表虽然会兜底锯齿，
+                // BitInvader 建出来就要有波形（空表虽然会兜底锯齿，
                 // 但模型里没表 = 保存后仍没表， UI 上会一直显示"默认波形"）。
                 if (entry->type == MixNodeType::kBitInvader)
                     graph.SetNodeWavetable (node_id, BitInvaderDefaultWave());

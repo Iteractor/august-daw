@@ -11,13 +11,11 @@ namespace august {
 class ProjectModel;
 
 //==============================================================================
-// 第 164 轮（用户："这些说明你还是没有真的把 pattern 内和 pattern 外一视同仁"）：
+// （用户："这些说明你还是没有真的把 pattern 内和 pattern 外一视同仁"）：
 // 片段剪贴板从 TimelineComponent 的私有成员搬出来，做成**工程级共享**的一份。
-//
 // 旧实现里剪贴板只是 TimelineComponent 的私有 vector —— pattern 编辑器是另一个
 // 窗口/另一个组件，既看不见它也写不进它，于是"复制外面的片段、粘到 pattern 里"
 // 根本没有实现路径（用户的实际观感就是"内外不是一回事"）。
-//
 // 剪贴板里的 start_beat 保留**来源坐标系**的拍位：主树片段 = 绝对拍，
 // pattern 内片段 = 相对 pattern 起点的拍。粘贴方各自换算（粘贴点 − 最早起点）。
 //==============================================================================
@@ -28,16 +26,18 @@ struct ClipClipboardEntry
     double length_beats = 1.0;
     juce::String file_path;
     juce::String file_name;
-    // 第 18 轮：片段音量随复制/粘贴/重复一起带走。
+    // 片段音量随复制/粘贴/重复一起带走。
     double gain = 1.0;
-    // 第 164 轮：鼓机标记一起带走（否则复制出来的鼓机片段变成普通音频片段）。
+    // 鼓机标记一起带走（否则复制出来的鼓机片段变成普通音频片段）。
     bool is_drum = false;
-    std::vector<std::tuple<int, double, double, double>> notes;   // pitch/start/length/velocity
-    // 自动化片段（第 10 轮）：目标/插值模式/关键点。
+    std::vector<std::tuple<int, double, double, double, int>> notes;   // pitch/start/length/velocity/channel
+    // MPE 表情事件串随片段一起复制/粘贴，不丢数据。
+    juce::String mpe_data;
+    // 自动化片段：目标/插值模式/关键点。
     juce::String automation_target;
     int automation_curve_mode = 0;
     std::vector<std::pair<double, double>> automation_points;      // (beat, value)
-    // 第 158 轮：与 automation_points 一一对应的段内张力。
+    // 与 automation_points 一一对应的段内张力。
     std::vector<double> automation_tensions;
 };
 

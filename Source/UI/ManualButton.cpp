@@ -1,7 +1,7 @@
 #include "ManualButton.h"
 
 #include "ManualLink.h"
-#include "UI/Theme.h"   // 第 144 轮：配色统一后用到主题槽位
+#include "UI/Theme.h"   // 配色统一后用到主题槽位
 
 namespace august::ui {
 
@@ -54,7 +54,7 @@ void ManualButton::paintButton (juce::Graphics& g, bool should_draw_highlighted,
     const auto centre = area.getCentre();
 
     // 书本图标（15px 也认得出来）：
-    //   主体 = 竖着的小长方形；左侧 3px 是深色书脊；右侧两三条浅色横线当"文字"。
+    // 主体 = 竖着的小长方形；左侧 3px 是深色书脊；右侧两三条浅色横线当"文字"。
     // 先画的"两页展开"版本在 15px 下看起来是两根竖条，不好认 —— 换成合上的书。
     const float w = (float) kIconSize * 0.78f;
     const float h = (float) kIconSize;

@@ -10,15 +10,14 @@
 
 #include <cmath>
 //==============================================================================
-// MixEngine 的**主总线与编排**部分（第 20 轮从 2876 行的 MixEngine.cpp 拆出）。
-//
-//   MixEngine.cpp        本文件：Master Limiter、构造/析构、
-//                        Prepare/ProcessBlock/Queue*/RemoveTrack/ResetAll
-//   TrackProcessors.cpp  TrackOut / TrackSource / TrackMidiSource + SEH 防护
-//   MixInstrumentDsp.cpp 内置乐器 / GroupIn / Broadcast 收发
-//   MixNodes.cpp         广播注册、公开节点/连线 API
-//   MixNodesInternal.cpp 私有引擎节点工具（创建/删除/引脚解析/查询/dump）
-//   MixProcDsp.cpp       内置 DSP 节点；MixPitchDsp.cpp pitch 变调
+// MixEngine 的**主总线与编排**部分（从 2876 行的 MixEngine.cpp 拆出）。
+// MixEngine.cpp        本文件：Master Limiter、构造/析构、
+// Prepare/ProcessBlock/Queue*/RemoveTrack/ResetAll
+// TrackProcessors.cpp  TrackOut / TrackSource / TrackMidiSource + SEH 防护
+// MixInstrumentDsp.cpp 内置乐器 / GroupIn / Broadcast 收发
+// MixNodes.cpp         广播注册、公开节点/连线 API
+// MixNodesInternal.cpp 私有引擎节点工具（创建/删除/引脚解析/查询/dump）
+// MixProcDsp.cpp       内置 DSP 节点；MixPitchDsp.cpp pitch 变调
 //==============================================================================
 
 namespace august {
@@ -26,12 +25,12 @@ namespace august {
 // 渲染缓冲容量/侧链常量与 ProcessGraphBlockSafely 的声明在 MixEngineInternal.h。
 
 //==============================================================================
-// 插件参数监听（第 11 轮）与图渲染 SEH 防护的声明都在 MixEngineInternal.h，
+// 插件参数监听与图渲染 SEH 防护的声明都在 MixEngineInternal.h，
 // 实现分别在 MixNodesInternal.cpp / TrackProcessors.cpp。
 
 
 //==============================================================================
-// MasterLimiterProcessor（P4-10，Bug #15 + 第 12 轮重构：去除音频率方波化）
+// MasterLimiterProcessor（P4-10，Bug #15 + 重构：去除音频率方波化）
 //==============================================================================
 // 旧实现逐样本即时 attack：峰值超阈值时增益 = 阈值 / 峰值（跟随瞬时幅值），
 // 重限幅下输出 = 全幅方波（±1.0116，谐波直达奈奎斯特）——即"导出/实时高频
@@ -60,7 +59,7 @@ void MasterLimiterProcessor::prepareToPlay (double sample_rate, int samples_per_
     _delay_write = 0;
     _attack_coeff = (float) std::exp (-1.0 / (_sample_rate * kAttackSeconds));
     _release_coeff = (float) std::exp (-1.0 / (_sample_rate * kReleaseSeconds));
-    // 第 16 轮：滑动窗口峰值状态（与延迟线等长，一次性分配，音频线程不再分配）。
+    // 滑动窗口峰值状态（与延迟线等长，一次性分配，音频线程不再分配）。
     _window_ring.assign ((size_t) (lookahead + 1), 0.0f);
     _peak_window.clear();
     _window_fill = 0;
@@ -102,7 +101,7 @@ void MasterLimiterProcessor::processBlock (juce::AudioBuffer<float>& buffer, juc
                      + juce::String (_nan_count) + ")");
 
     //==========================================================================
-    // 第 40 轮（用户要求）：**总门限可关闭，默认关闭**。
+    // （用户要求）：**总门限可关闭，默认关闭**。
     // 关闭 = 真旁通：不做增益衰减、不进前瞻延迟线（延迟归零），
     // 只保留上面的 NaN/Inf 净化（那是防御措施，不是音质处理，永远留着）。
     //==========================================================================
@@ -133,8 +132,7 @@ void MasterLimiterProcessor::processBlock (juce::AudioBuffer<float>& buffer, juc
     if (ring_size < 2 || channels <= 0)
         return;
 
-    // 第 48 轮：阈值从 **+0.1dBFS(1.0116)** 改成 **−0.1dBFS(0.9885)**。
-    //
+    // 阈值从 **+0.1dBFS(1.0116)** 改成 **−0.1dBFS(0.9885)**。
     // 旧值在 0dBFS **之上**：限幅器"放行"到 1.0116，于是任何写盘/设备输出都会在
     // 0dBFS 处硬削顶 —— 这正是"导出刺耳噪声"在限幅器工作时的残留部分
     // （实测：过载工程开了限幅器仍 peak=1.0305、1.21% 样本被削）。
@@ -147,7 +145,7 @@ void MasterLimiterProcessor::processBlock (juce::AudioBuffer<float>& buffer, juc
     if (window_size != ring_size)
         _window_ring.assign ((size_t) ring_size, 0.0f);
 
-    // 诊断记录（第 16 轮）。
+    // 诊断记录。
     _diag.blocks_processed += 1;
     _diag.samples_processed += num_samples;
     _diag.last_block_samples = num_samples;
@@ -171,7 +169,7 @@ void MasterLimiterProcessor::processBlock (juce::AudioBuffer<float>& buffer, juc
 
     for (int s = 0; s < num_samples; ++s)
     {
-        // 环形回绕（写前检查：_delay_write 上一轮可能已推进到 ring_size）
+        // 环形回绕（写前检查：_delay_write 上一次可能已推进到 ring_size）
         if (_delay_write >= ring_size)
             _delay_write = 0;
 
@@ -185,9 +183,9 @@ void MasterLimiterProcessor::processBlock (juce::AudioBuffer<float>& buffer, juc
         }
 
         // 1) 维护"最近 lookahead+1 个样本"的滑动窗口最大值（单调递减双端队列）。
-        //    索引用**单调递增的绝对样本序号**（_sample_counter）而不是环绕的
-        //    _delay_write——后者每块结束会回到 0，导致过期峰值永远不弹出、
-        //    窗口峰值永久停在历史最大值（增益永不释放）。环形缓冲只用于存储。
+        // 索引用**单调递增的绝对样本序号**（_sample_counter）而不是环绕的
+        // _delay_write——后者每块结束会回到 0，导致过期峰值永远不弹出、
+        // 窗口峰值永久停在历史最大值（增益永不释放）。环形缓冲只用于存储。
         const int ring_index = _delay_write;
         const int64 now = _sample_counter;
         const int64 expire_before = now - (window_size - 1);
@@ -210,7 +208,7 @@ void MasterLimiterProcessor::processBlock (juce::AudioBuffer<float>& buffer, juc
         }
 
         // 2) 增益由**窗内峰值**驱动（不是当前样本）：窗内峰值只在真正的峰滑出后
-        //    才变化，所以增益包络平滑，不会以信号频率波动（旧实现的金属声根因）。
+        // 才变化，所以增益包络平滑，不会以信号频率波动（旧实现的金属声根因）。
         if (window_peak > kThreshold)
         {
             const float target = kThreshold / window_peak;
@@ -245,7 +243,7 @@ void MasterLimiterProcessor::processBlock (juce::AudioBuffer<float>& buffer, juc
 }
 
 //==============================================================================
-// MasterGainProcessor（第 33 轮）：主输出音量，放在主限幅器之前。
+// MasterGainProcessor：主输出音量，放在主限幅器之前。
 // 为什么不能在限幅器之后乘？见 MixEngine.h 的说明（会保留"轨道间侧链"感）。
 //==============================================================================
 MasterGainProcessor::MasterGainProcessor()
@@ -421,7 +419,7 @@ MixEngine::MixEngine()
         juce::AudioProcessorGraph::AudioGraphIOProcessor::midiInputNode);
     _midi_input_id = _graph->addNode (std::move (midi_proc))->nodeID;
 
-    // Master Gain（第 33 轮）：主输出音量，**在主限幅器之前**。
+    // Master Gain：主输出音量，**在主限幅器之前**。
     // 链路：所有 Master 路由 -> MasterGain -> MasterLimiter -> 设备输出。
     // 这样主推子往下拉 = 送进限幅器的电平变小 = 限幅器退出工作，轨道之间不再
     // 因为"谁顶到了总和峰值"而互相牵连（用户反馈的"轨道间侧链"）。
@@ -448,15 +446,13 @@ MixEngine::MixEngine()
 MixEngine::~MixEngine()
 {
     //==========================================================================
-    // 第 53 轮（用户报告"关闭程序时会崩溃"）：**逐个节点带 SEH 保护地拆除**。
-    //
+    // （用户报告"关闭程序时会崩溃"）：**逐个节点带 SEH 保护地拆除**。
     // 为什么不直接让 `_graph`（unique_ptr 成员）隐式析构：
-    //   ① 那是一条龙析构，某个坏插件在析构里崩（实测 Shortcircuit XT 的
-    //      `VST3ComponentHolder::terminate()` 读空指针）就会把整个宿主带走 ——
-    //      用户看到的就是"关闭程序时会崩溃"；
-    //   ② 整块一起析构时**不知道是哪个插件**，没法告诉用户去修谁。
+    // ① 那是一条龙析构，某个坏插件在析构里崩（实测 Shortcircuit XT 的
+    // `VST3ComponentHolder::terminate()` 读空指针）就会把整个宿主带走 ——
+    // 用户看到的就是"关闭程序时会崩溃"；
+    // ② 整块一起析构时**不知道是哪个插件**，没法告诉用户去修谁。
     // 逐节点拆（走 `RemoveGraphNodeSafely`）既能兜住，又能报出插件名。
-    //
     // 顺序：先摘参数监听器（插件析构时可能还会发参数/手势回调，留着就是悬垂指针），
     // 再逐节点拆，最后把空壳图本身在保护下销毁。
     //==========================================================================
@@ -480,7 +476,7 @@ MixEngine::~MixEngine()
         GraphCrashInfo graph_crash {};
         if (! DestroyGraphSafely (_graph, &graph_crash))
         {
-            // 第 65 轮：整图析构失败**不再**当成"某个插件崩溃"报给用户 ——
+            // 整图析构失败**不再**当成"某个插件崩溃"报给用户 ——
             // 这时根本不知道是谁（旧文案会弹出「插件「unknown (graph teardown)」崩溃了」，
             // 用户既看不懂也没法处理）。只写日志，留给开发者查。
             MixLog::Log ("GRAPH TEARDOWN FAILED: whole graph destruction threw - host survived "
@@ -493,7 +489,7 @@ MixEngine::~MixEngine()
 }
 
 //==============================================================================
-// 第 33 轮：主输出音量（写进 MasterGainProcessor 的原子量；音频线程读）。
+// 主输出音量（写进 MasterGainProcessor 的原子量；音频线程读）。
 // 注意它作用在**限幅器之前**，因此它决定"以多大电平送进限幅器"。
 //==============================================================================
 void MixEngine::SetMasterGain (float gain) noexcept
@@ -523,7 +519,7 @@ float MixEngine::GetMasterGain() const noexcept
 
 //==============================================================================
 //==============================================================================
-// 第 94 轮（用户第 11 项）：取某轨最近输出（消息线程调用）。
+// （用户第 11 项）：取某轨最近输出（消息线程调用）。
 // 与 GetTrackPeak 同一套"只在消息线程访问 map"的约定。
 //==============================================================================
 int MixEngine::GetTrackWaveform (int track_id, float* dest, int num_samples) const noexcept
@@ -535,7 +531,7 @@ int MixEngine::GetTrackWaveform (int track_id, float* dest, int num_samples) con
 }
 
 //==============================================================================
-// 第 99 轮：该轨的输出是否最终汇入 master bus。
+// 该轨的输出是否最终汇入 master bus。
 // BFS：从本轨全部图节点出发，沿连线正向走；命中 master gain / master limiter 即达。
 // 只在消息线程调用（频谱绘制），拿 _graph_lock 安全。
 //==============================================================================
@@ -597,12 +593,12 @@ void MixEngine::Prepare (double sample_rate, int block_size)
     _block_size = juce::jmax (32, block_size);
     if (_render_buffer.getNumChannels() < 2 || _render_buffer.getNumSamples() < _block_size)
         _render_buffer.setSize (2, juce::jmax (kMaxRenderSamples, _block_size));
-    // 第 12 轮：probe 监听缓冲容量。
+    // probe 监听缓冲容量。
     if (_probe_tap.buffer.getNumSamples() < _block_size)
         _probe_tap.buffer.setSize (2, _block_size);
     _graph->prepareToPlay (_sample_rate, _block_size);
     _prepared = true;
-    // 第 146 轮：prepareToPlay 会清空各轨的补偿延迟线，重新算一遍把补偿量写回去
+    // prepareToPlay 会清空各轨的补偿延迟线，重新算一遍把补偿量写回去
     // （采样率/块大小变了 → 缓冲上限也变了，顺带把夹住的值重新收敛）。
     RefreshLatencyCompensationLocked();
 }
@@ -623,7 +619,7 @@ void MixEngine::ProcessBlock (const float* const* input_channel_data, int num_in
 
     const juce::ScopedLock lock (_graph_lock);
 
-    // 广播双缓冲交换（第 4 轮）：sender 写入的上一块成为 receiver 的读取对象
+    // 广播双缓冲交换：sender 写入的上一块成为 receiver 的读取对象
     SwapBroadcastBuses();
 
     // 设备未启动过（从未 Prepare）时先按默认参数准备，保证图可渲染
@@ -654,7 +650,7 @@ void MixEngine::ProcessBlock (const float* const* input_channel_data, int num_in
                                           0, num_samples);
 
     // 渲染全局图（audioOutputNode 覆盖渲染缓冲为图的输出））
-    // 第 14 轮修复：插件 processBlock 用 SEH 防护（旧代码直接调用，任何插件
+    // 修复：插件 processBlock 用 SEH 防护（旧代码直接调用，任何插件
     // 崩溃 = 整应用崩溃；且 /EHa 保证崩溃后 callback lock 被释放不会死锁）。
     {
         juce::ScopedLock midi_lock (_midi_lock);
@@ -662,7 +658,7 @@ void MixEngine::ProcessBlock (const float* const* input_channel_data, int num_in
         const bool ok = ProcessGraphBlockSafely (_graph.get(), render_view, _render_midi,
                                                  nullptr);
         _render_midi.clear();
-        // 第 25 轮诊断：记录"图输出峰值"（叠加进设备缓冲之前）。
+        // 诊断：记录"图输出峰值"（叠加进设备缓冲之前）。
         {
             float graph_peak = 0.0f;
             for (int ch = 0; ch < _render_buffer.getNumChannels(); ++ch)
@@ -676,7 +672,7 @@ void MixEngine::ProcessBlock (const float* const* input_channel_data, int num_in
         }
         else
         {
-            // 第 15 轮：崩溃块必须显式清空渲染缓冲。旧实现只记日志、依赖
+            // 崩溃块必须显式清空渲染缓冲。旧实现只记日志、依赖
             // "AudioOutOp 是渲染序列最后一个 op"来保证输出为零——一旦插件在
             // 中途崩溃，缓冲里已写入的部分输出会被原样送到设备（爆音/残留声）。
             _render_buffer.clear();
@@ -690,7 +686,7 @@ void MixEngine::ProcessBlock (const float* const* input_channel_data, int num_in
     // 叠加图输出到设备输出缓冲
     const int output_channels = juce::jmin (num_output_channels, _render_buffer.getNumChannels());
 
-    // 第 26 轮备注（导出噪声仍未闭环）：本轮做了大量定位（图拓扑 dump、限幅器
+    // 备注（导出噪声仍未闭环）：之前做了大量定位（图拓扑 dump、限幅器
     // 逐块 in/out/gain、graph_out 绝对峰值、block_buffer 指针与逐块 min/max），
     // 排除了接线/限幅器/图内重复渲染/缓冲混叠，逐块输出峰值实测全部 < 1.0，
     // 但写出的 WAV 却是 6 倍满幅 —— 指向"写入端"（AudioFormatWriter 与
@@ -709,7 +705,7 @@ void MixEngine::ProcessBlock (const float* const* input_channel_data, int num_in
                                           num_samples);
     }
 
-    // 第 12 轮：probe 监听——把探针复制的信号叠加到设备输出（不干扰主总线）。
+    // probe 监听——把探针复制的信号叠加到设备输出（不干扰主总线）。
     if (_probe_tap.listening.load (std::memory_order_relaxed))
     {
         const int tap_samples = juce::jmin (_probe_tap.samples.load (std::memory_order_relaxed),
@@ -726,7 +722,7 @@ void MixEngine::ProcessBlock (const float* const* input_channel_data, int num_in
         }
     }
 
-    // 第 51 轮（监听工具）：单声道折叠 / Dim。
+    // （监听工具）：单声道折叠 / Dim。
     // 放在**最后**（含探针之后）—— 这些都是"你耳朵听到的东西"，监听开关理应管到最后。
     // 门槛：**只在实时监听时生效**（导出/离线走 SetNonRealtime(true)，成品不受影响）；
     // 测试可用 SetMonitorToolsForTest(true) 绕过门槛，直接验证这段 DSP。
@@ -736,7 +732,7 @@ void MixEngine::ProcessBlock (const float* const* input_channel_data, int num_in
 }
 
 //------------------------------------------------------------------------------
-// 第 51 轮：主输出监听处理（单声道折叠 / Dim）。见 MixEngine.h 的说明。
+// 主输出监听处理（单声道折叠 / Dim）。见 MixEngine.h 的说明。
 void MixEngine::ApplyMonitorTools (float* const* out, int num_channels,
                                    int num_samples) noexcept
 {
@@ -779,7 +775,7 @@ void MixEngine::ClearQueuedMidi() noexcept
 }
 
 //==============================================================================
-// 第 90 轮诊断：打印某轨在引擎侧的完整状态（节点 / 图节点 id / 连线 / MIDI 状态）。
+// 诊断：打印某轨在引擎侧的完整状态（节点 / 图节点 id / 连线 / MIDI 状态）。
 // 目的：把"从工程加载出来的轨"和"新建的轨"逐项对比，找出静音的那一处差异。
 //==============================================================================
 void MixEngine::DumpTrackGraphForTest (int track_id) const
@@ -856,7 +852,7 @@ void MixEngine::ApplyBlockContextToCachedProcessors (double block_start_beat,
             continue;
         entry.second->SetBlockContext (block_start_beat, samples_per_beat);
 
-        // 第 126 轮：CC 曲线调制。没有曲线的轨道显式复位（1.0 / 居中），
+        // CC 曲线调制。没有曲线的轨道显式复位（1.0 / 居中），
         // 否则删掉曲线后旧值会一直挂着。
         if (curve_mods != nullptr)
         {
@@ -891,7 +887,7 @@ void MixEngine::RemoveTrack (int track_id)
     _broadcast_registry.UnregisterTrack (track_id);
     CleanupBroadcastBuses();
 
-    // 第 146 轮：删掉一条轨可能把全局最大延迟一起带走 → 剩余轨道必须重算。
+    // 删掉一条轨可能把全局最大延迟一起带走 → 剩余轨道必须重算。
     RefreshLatencyCompensationLocked();
 }
 
@@ -907,7 +903,7 @@ void MixEngine::ResetAll()
         EraseEngineNode (node_to_remove);
     }
     _engine_nodes.clear();
-    // 第 35 轮：处理器指针缓存一并清空（EraseEngineNode 已逐条擦，这里兜底）。
+    // 处理器指针缓存一并清空（EraseEngineNode 已逐条擦，这里兜底）。
     _utility_processors.clear();
 
     _midi_states.clear();
@@ -921,21 +917,20 @@ void MixEngine::ResetAll()
     _render_midi.clear();
     _mixed_clip_count_this_block.store (0, std::memory_order_relaxed);
 
-    // 第 146 轮：图清空 = 没有插件延迟了，补偿量归零（报表也归零）。
+    // 图清空 = 没有插件延迟了，补偿量归零（报表也归零）。
     RefreshLatencyCompensationLocked();
 }
 
 //==============================================================================
-// 第 146 轮（批次 2）：插件延迟补偿（PDC）
+// （批次 2）：插件延迟补偿（PDC）
 //==============================================================================
 // 为什么需要"按最长路径取 max"而不是把整轨节点延迟加起来：
-//   自由路由下一条轨里可以既有并行分支（Spl 分两路、一路挂插件一路干声），
-//   也有串行链。只有**串行**的延迟会累积；并行分支上的最后一个样本到达输出端
-//   的时间才是这一路的总延迟，而多路之间取**最大值**才是"这条轨最晚的样本"。
-//   把并行分支加起来会得到一个根本不存在的延迟量（补少了没用，补多了所有轨一起晚）。
-//
+// 自由路由下一条轨里可以既有并行分支（Spl 分两路、一路挂插件一路干声），
+// 也有串行链。只有**串行**的延迟会累积；并行分支上的最后一个样本到达输出端
+// 的时间才是这一路的总延迟，而多路之间取**最大值**才是"这条轨最晚的样本"。
+// 把并行分支加起来会得到一个根本不存在的延迟量（补少了没用，补多了所有轨一起晚）。
 // 组链：组里的插件只处理一次，但它的输出对所有子轨同时生效 —— 对每条子轨来说
-//   组链延迟都要算进自己的总延迟（子轨之间因此是**同样多**的组延迟，互相抵消）。
+// 组链延迟都要算进自己的总延迟（子轨之间因此是**同样多**的组延迟，互相抵消）。
 int MixEngine::GetNodeLatencyLocked (MixNodeID node_id) const noexcept
 {
     const auto* info = GetEngineNode (node_id);
@@ -943,9 +938,9 @@ int MixEngine::GetNodeLatencyLocked (MixNodeID node_id) const noexcept
         return 0;
 
     // 内置节点（EQ/压缩/混响/延迟/变调…）一律按 0 上报：
-    //   · EQ / 压缩是零延迟算法；
-    //   · 混响/延迟是**效果**，它们的"尾巴"不是对齐意义上的延迟，
-    //     给它们报延迟会让整条轨凭空后移（用户会觉得"加了混响就脱拍了"）。
+    // · EQ / 压缩是零延迟算法；
+    // · 混响/延迟是**效果**，它们的"尾巴"不是对齐意义上的延迟，
+    // 给它们报延迟会让整条轨凭空后移（用户会觉得"加了混响就脱拍了"）。
     if (info->type != MixNodeType::kPluginFX && info->type != MixNodeType::kPluginInstrument)
         return 0;
 
@@ -1071,8 +1066,8 @@ MixEngine::LatencyReport MixEngine::RefreshLatencyCompensationLocked()
             nodes_by_track[entry.second.track_id].push_back (entry.second.graph_node_id.uid);
 
     // 2) 每轨两条口径：
-    //    own_total  —— 只看本轨节点（报表里的"单轨最大延迟"）；
-    //    full_total —— 再往下穿组链（真正决定补偿量）。
+    // own_total  —— 只看本轨节点（报表里的"单轨最大延迟"）；
+    // full_total —— 再往下穿组链（真正决定补偿量）。
     std::map<int, int> own_total, full_total;
     for (const auto& entry : nodes_by_track)
     {
@@ -1102,9 +1097,9 @@ MixEngine::LatencyReport MixEngine::RefreshLatencyCompensationLocked()
         report.max_track_latency = juce::jmax (report.max_track_latency, entry.second);
 
     // 3) 组 id：组输出节点**不补**。
-    //    组是总线：它的链路延迟已经算进了每条子轨的 full_total，子轨在进组之前
-    //    就补平了；再给组输出补一次等于全场整齐地又晚一截（而且子轨之间的相对
-    //    关系已经对了，补了纯属多余）。
+    // 组是总线：它的链路延迟已经算进了每条子轨的 full_total，子轨在进组之前
+    // 就补平了；再给组输出补一次等于全场整齐地又晚一截（而且子轨之间的相对
+    // 关系已经对了，补了纯属多余）。
     std::set<int> group_ids;
     for (const auto& entry : _group_audio_in_nodes)
         group_ids.insert (entry.first);

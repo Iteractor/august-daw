@@ -1,18 +1,15 @@
 #pragma once
 
 //==============================================================================
-// 第 66 轮：**AI 对话状态机**（不碰 UI、不碰网络实现）。
-//
+// **AI 对话状态机**（不碰 UI、不碰网络实现）。
 // 一次"指派任务"的完整回合：
-//   用户消息 → POST 给模型 → 模型要调工具 → 在**消息线程**执行工具
-//   → 把工具结果回填给模型 → 再 POST …… 直到模型给出最终文字。
-//
+// 用户消息 → POST 给模型 → 模型要调工具 → 在**消息线程**执行工具
+// → 把工具结果回填给模型 → 再 POST …… 直到模型给出最终文字。
 // 把循环抽出来（而不是写在窗口里）有两个理由：
-//   ① 可以 headless 测试：注入假的 PostFn / 工具执行器，就能验证多轮工具调用；
-//   ② 窗口只负责显示 Event、收集输入 —— 逻辑与界面互不缠绕。
-//
+// ① 可以 headless 测试：注入假的 PostFn / 工具执行器，就能验证多轮工具调用；
+// ② 窗口只负责显示 Event、收集输入 —— 逻辑与界面互不缠绕。
 // ★ 线程约定：本类所有方法都只在消息线程调用。`PostFn` 负责把 HTTP 放到
-//   工作线程，并在**消息线程**上调用 done 回调（窗口用 MessageManager::callAsync）。
+// 工作线程，并在**消息线程**上调用 done 回调（窗口用 MessageManager::callAsync）。
 //==============================================================================
 
 #include "AiChatClient.h"
@@ -35,9 +32,9 @@ struct AiToolSpec
 };
 
 // 过滤 + 转成 OpenAI `tools` 数组的元素。
-//   · `include_destructive=false` 时剔除删除类工具（默认）；
-//   · `project_load` **永远剔除** —— 运行中的宿主换工程会打乱界面引用
-//     （与 MCP TCP 活会话同一条约定）。
+// · `include_destructive=false` 时剔除删除类工具（默认）；
+// · `project_load` **永远剔除** —— 运行中的宿主换工程会打乱界面引用
+// （与 MCP TCP 活会话同一条约定）。
 juce::var BuildOpenAiToolsJson (const std::vector<AiToolSpec>& tools, bool include_destructive);
 std::vector<AiToolSpec> FilterToolsForModel (const std::vector<AiToolSpec>& tools,
                                              bool include_destructive);
@@ -103,7 +100,7 @@ public:
     bool IsConfigured() const noexcept { return _endpoint.isNotEmpty(); }
 
     void ResetHistory();
-    // 第 66 轮（每个工程一份对话历史）：把磁盘上的历史装回状态机。
+    // （每个工程一份对话历史）：把磁盘上的历史装回状态机。
     void RestoreHistory (const juce::Array<juce::var>& messages);
     int GetHistorySize() const noexcept { return _messages.size(); }
     juce::Array<juce::var> GetHistory() const { return _messages; }
@@ -144,7 +141,7 @@ private:
     juce::String _system_prompt;
     bool _include_destructive = false;
 
-    juce::Array<juce::var> _messages;   // 不含 system（每轮现拼）
+    juce::Array<juce::var> _messages;   // 不含 system（每次现拼）
     std::shared_ptr<Job> _job;
     bool _busy = false;
     int _tool_round = 0;

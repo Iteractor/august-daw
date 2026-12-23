@@ -44,7 +44,7 @@ bool AppendOperationLogToFile (const juce::File& file, const juce::String& text,
     obj->setProperty ("text", trimmed);
 
     // ★ 第二个参数必须是 true（allOnOneLine）—— false 会输出带缩进的多行 JSON，
-    //   那就不叫 JSONL 了（读的时候每行都是半截，一条也读不出来）。
+    // 那就不叫 JSONL 了（读的时候每行都是半截，一条也读不出来）。
     const auto line = juce::JSON::toString (entry, true) + "\n";
     if (! file.existsAsFile())
         return file.replaceWithText (line, false, false, "\n");

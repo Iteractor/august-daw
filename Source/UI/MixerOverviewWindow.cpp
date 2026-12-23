@@ -1,7 +1,7 @@
 #include "MixerOverviewWindow.h"
 #include "Theme.h"
 #include "../Model/ProjectModelInternal.h"
-// 第 145 轮：电平表要问宿主引擎拿峰值。本轮只允许改两个文件，
+// 电平表要问宿主引擎拿峰值。当时只允许改两个文件，
 // 没法让 MainComponent 把 MixEngine 传进来 —— 见 ResolveEngine()。
 #include "../MainComponent.h"
 #include "NodeGraphEditor.h"
@@ -18,38 +18,18 @@ namespace
 {
 juce::String TypeShort (MixNodeType type, const juce::String& title, const juce::String& label)
 {
+    // 与节点图同一张中文命名表，避免混音总览里又回到 com/vol/VST3。
     switch (type)
     {
-        case MixNodeType::kAudioIn:           return juce::String (u8"AudioIn");
-        case MixNodeType::kMidiIn:            return juce::String (u8"MidiIn");
-        case MixNodeType::kTrackAudioOut:     return juce::String (u8"TrackOut");
-        case MixNodeType::kGroupAudioIn:      return juce::String (u8"GroupIn");
-        case MixNodeType::kGroupAudioOut:     return juce::String (u8"GroupOut");
         case MixNodeType::kPluginFX:
-        case MixNodeType::kPluginInstrument:  return title.isNotEmpty() ? title : juce::String ("VST3");
-        case MixNodeType::kBroadcastSender:   return juce::String (u8"发送: ") + label;
-        case MixNodeType::kBroadcastReceiver: return juce::String (u8"接收: ") + label;
-        case MixNodeType::kCombine:           return "com";
-        case MixNodeType::kSplit:             return "sep";
-        case MixNodeType::kCrossover:         return "spl";
-        case MixNodeType::kSwap:              return "chg";
-        case MixNodeType::kMonoFold:          return "mono";
-        case MixNodeType::kVolumeLin:
-        case MixNodeType::kVolumeDB:          return "vol";
-        case MixNodeType::kBalance:           return "bal";
-        case MixNodeType::kPan:               return "pan";
-        case MixNodeType::kDelayMs:
-        case MixNodeType::kDelayBeats:        return "delay";
-        case MixNodeType::kHoldMs:
-        case MixNodeType::kHoldBeats:         return "hold";
-        case MixNodeType::kMidiTranspose:     return "trans";
-        case MixNodeType::kMidiNormalize:     return "norm";
+        case MixNodeType::kPluginInstrument:  return title.isNotEmpty() ? title
+                                                                         : MixNodeTypeName (type);
+        case MixNodeType::kBroadcastSender:   return juce::String (u8"广播发送: ") + label;
+        case MixNodeType::kBroadcastReceiver: return juce::String (u8"广播接收: ") + label;
         case MixNodeType::kMidiSender:        return juce::String (u8"MIDI 发送: ") + label;
         case MixNodeType::kMidiReceiver:      return juce::String (u8"MIDI 接收: ") + label;
-        case MixNodeType::kMeter:             return "meter";
-        case MixNodeType::kProbe:             return "probe";
-        case MixNodeType::kEnv:               return "env";
-        default:                              return title.isNotEmpty() ? title : juce::String ("node");
+        default:                              return title.isNotEmpty() ? title
+                                                                         : MixNodeTypeName (type);
     }
 }
 
@@ -65,7 +45,7 @@ juce::String FormatFaderDb (double db)
 } // namespace
 
 //==============================================================================
-// 第 145 轮：通道条（每轨一条 / 末尾一条主输出）。
+// 通道条（每轨一条 / 末尾一条主输出）。
 //==============================================================================
 class MixerOverviewComponent::ChannelStrip final : public juce::Component
 {
@@ -106,7 +86,7 @@ private:
     static constexpr int kReadoutHeight = 16;
 
     static constexpr double kMinDb = -60.0;
-    static constexpr double kMaxDb = 6.0206;   // 第 176 轮：推子量程 0%–200%（线性 ×2）
+    static constexpr double kMaxDb = 6.0206;   // 推子量程 0%–200%（线性 ×2）
 
     MixerOverviewComponent& _owner;
     ProjectModel& _model;
@@ -140,14 +120,26 @@ MixerOverviewComponent::ChannelStrip::ChannelStrip (MixerOverviewComponent& owne
 
     _fader.setSliderStyle (juce::Slider::LinearVertical);
     _fader.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
-    _fader.setRange (kMinDb, kMaxDb, 0.1);
-    _fader.setValue (0.0, juce::dontSendNotification);
-    _fader.setDoubleClickReturnValue (true, 0.0);
-    // 第 167 轮：推子读数换成百分比（0 dB = 100%），提示语跟着改口径。
+    // （用户："fader 的 volume 旋钮还是对数尺度的"）：普通轨道推子
+    // 的行程直接是 0..200% 线性百分比；仅在写入模型时换算成 dB/线性增益。
+    // 主输出那条隐藏的推子仍保留 dB 值（它只服务于兼容/调试，不显示）。
+    if (_master)
+    {
+        _fader.setRange (kMinDb, kMaxDb, 0.1);
+        _fader.setValue (0.0, juce::dontSendNotification);
+        _fader.setDoubleClickReturnValue (true, 0.0);
+    }
+    else
+    {
+        _fader.setRange (0.0, 200.0, 0.1);
+        _fader.setValue (100.0, juce::dontSendNotification);
+        _fader.setDoubleClickReturnValue (true, 100.0);
+    }
+    // 推子读数换成百分比（0 dB = 100%），提示语跟着改口径。
     _fader.setTooltip (_master ? juce::String (u8"主输出电平（总线推子在图里控制）")
                                : juce::String (u8"音量 0% .. 200%（0 dB = 100%，双击复位 100%）"));
     _fader.setEnabled (! _master);
-    // 第 157 轮：Master 电平由总线推子在图里控制，这条通道条上的推子永远不可操作，
+    // Master 电平由总线推子在图里控制，这条通道条上的推子永远不可操作，
     // 显示它只会让人误以为点了有用 —— 直接隐藏，保留电平表和 dB 读数。
     _fader.setVisible (! _master);
     _fader.onValueChange = [this] { OnFaderChanged(); };
@@ -197,7 +189,7 @@ void MixerOverviewComponent::ChannelStrip::ApplyThemeColours()
     const bool muted = ! _master && _model.IsTrackMuted (_track_id);
     const bool soloed = ! _master && _model.IsTrackSoloed (_track_id);
 
-    // 关：control_bg + 主题主文字（第 144 轮配色巡检要求"control_bg 上的字 = 主文字"）；
+    // 关：control_bg + 主题主文字（配色巡检要求"control_bg 上的字 = 主文字"）；
     // 开：状态色底 + 按底色明度自动选的黑/白字（warning 底上压深字才读得清）。
     const auto apply = [] (juce::TextButton& b, bool on, august::ui::ThemeSlot slot)
     {
@@ -220,7 +212,7 @@ juce::String MixerOverviewComponent::ChannelStrip::OutputTargetName() const
     if (_master)
         return juce::String (u8"全部信号的终点");
 
-    // 第 151 轮（用户："总览通道条显示的路由目标不正确"）：
+    // （用户："总览通道条显示的路由目标不正确"）：
     // 旧版只读图级 GetTrackTargetGroups()，而引擎里真正生效的是**每个输出节点**
     // 各自的 route_targets（多 AudioOut 可各送不同组），外加广播 send。图级目标
     // 只是老工程的回退值。现在逐个输出节点读真实目标，节点多个时带序号；
@@ -318,7 +310,7 @@ void MixerOverviewComponent::ChannelStrip::SyncFromModel()
     {
         const double gain = (double) track.getProperty (kPropTrackVolume, 1.0);
         const double db = gain > 0.0 ? juce::Decibels::gainToDecibels (gain, kMinDb) : kMinDb;
-        _fader.setValue (juce::jlimit (kMinDb, kMaxDb, db), juce::dontSendNotification);
+        _fader.setValue (august::FaderPercentFromDb (db), juce::dontSendNotification);
     }
     if (! _pan.isMouseButtonDown())
         _pan.setValue (juce::jlimit (-1.0, 1.0, (double) track.getProperty (kPropTrackPan, 0.0)),
@@ -370,7 +362,7 @@ void MixerOverviewComponent::ChannelStrip::OnFaderChanged()
     if (_updating || _master)
         return;
 
-    const double db = _fader.getValue();
+    const double db = august::FaderDbFromPercent (_fader.getValue());
     const double gain = juce::Decibels::decibelsToGain (db, kMinDb);
     // 一次拖动 = 一个撤销事务（连续回调 < 300ms 不切事务）。
     _model.BeginUndoTransactionIfIdle ("mixer fader");
@@ -483,7 +475,7 @@ void MixerOverviewComponent::ChannelStrip::paint (juce::Graphics& g)
 
         if (bar.getWidth() > 2)
         {
-            // 双声道两段（引擎只给单声道峰值，左右同值 —— 见 .h 第 145 轮说明）
+            // 双声道两段（引擎只给单声道峰值，左右同值 —— 见 .h 说明）
             auto left = bar.removeFromLeft (bar.getWidth() / 2);
             g.setColour (fill);
             g.fillRect (left.withTrimmedRight (1));
@@ -514,11 +506,12 @@ void MixerOverviewComponent::ChannelStrip::paint (juce::Graphics& g)
     // ④ dB 读数（等宽，1 位小数）
     if (! _db_bounds.isEmpty())
     {
-        const double shown = _master ? (double) _meter_db : _fader.getValue();
+        const double shown = _master ? (double) _meter_db
+                                     : august::FaderDbFromPercent (_fader.getValue());
         g.setColour (august::ui::Theme::ReadableTextOn (bg));
         g.setFont (juce::Font (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(),
                                                   12.0f, juce::Font::plain)));
-        // 第 167 轮：普通轨读百分比；主输出那条读的是**电平表**（表用 dB 才看得出
+        // 普通轨读百分比；主输出那条读的是**电平表**（表用 dB 才看得出
         // 动态余量），保持 dB 不变 —— 用户说的"fader 上的 vol"是推子，不是电平表。
         g.drawText (_master ? FormatFaderDb (shown) : august::FormatFaderPercent (shown),
                     _db_bounds, juce::Justification::centred, false);
@@ -554,19 +547,20 @@ void MixerOverviewComponent::ChannelStrip::mouseExit (const juce::MouseEvent&)
 
 juce::String MixerOverviewComponent::ChannelStrip::DebugSummary() const
 {
-    const double db = _master ? (double) _meter_db : _fader.getValue();
+    const double db = _master ? (double) _meter_db
+                              : august::FaderDbFromPercent (_fader.getValue());
     return juce::String (_track_id) + ":" + _name + ":" + FormatFaderDb (db)
            + ":" + juce::String (_pan.getValue(), 2)
            + ":" + (_master ? juce::String ("-") : juce::String (_model.IsTrackMuted (_track_id) ? 1 : 0))
            + juce::String (_master ? "-" : juce::String (_model.IsTrackSoloed (_track_id) ? 1 : 0))
-           // 第 152 轮：效果器链预览已删，摘要不再有槽位字段。
-           // 第 151 轮：路由目标进摘要（探针验"多输出节点各送不同组"显示正确）。
+           // 效果器链预览已删，摘要不再有槽位字段。
+           // 路由目标进摘要（探针验"多输出节点各送不同组"显示正确）。
            + ":out=" + _output_name;
 }
 
 //==============================================================================
-// 第 145 轮：拓扑画布（放在内部 Viewport 里，工具条才能钉住）。
-// 绘制/命中全部转交 MixerOverviewComponent —— 第 104~111 轮的逻辑一行没改。
+// 拓扑画布（放在内部 Viewport 里，工具条才能钉住）。
+// 绘制/命中全部转交 MixerOverviewComponent —— 原有逻辑一行没改。
 //==============================================================================
 class MixerOverviewComponent::TopologyCanvas final : public juce::Component,
                                                      public juce::SettableTooltipClient
@@ -637,7 +631,7 @@ MixerOverviewComponent::MixerOverviewComponent (ProjectModel& model,
     addAndMakeVisible (_topology_viewport);
     _topology_viewport.setVisible (false);
 
-    // 第 152 轮：路由页直接用 R 编辑器本体（同一套节点卡片/旋钮/连线/缩放平移）。
+    // 路由页直接用 R 编辑器本体（同一套节点卡片/旋钮/连线/缩放平移）。
     RebuildMergedGraph();
     if (_engine_ptr != nullptr)
     {
@@ -649,7 +643,7 @@ MixerOverviewComponent::MixerOverviewComponent (ProjectModel& model,
                 const auto it = _merged_map.find (id);
                 return it != _merged_map.end() ? it->second.owner : 0;
             });
-        // 第 157 轮：轨道 → 目标组 GroupAudioIn 的路由线。模型里它是"目标组"
+        // 轨道 → 目标组 GroupAudioIn 的路由线。模型里它是"目标组"
         // 元数据而不是连线，所以 R 页必须单独画，否则看起来像直连设备输出。
         _route_editor->SetExternalRouteProvider ([this]
         {
@@ -757,7 +751,7 @@ void MixerOverviewComponent::parentHierarchyChanged()
 
 void MixerOverviewComponent::UpdateViewButtons()
 {
-    // 与通道条 M/S 同一套规则（第 144 轮）：未选中 = control_bg + 主文字，
+    // 与通道条 M/S 同一套规则：未选中 = control_bg + 主文字，
     // 选中 = control_on + 按底色取色。
     auto style = [] (juce::TextButton& b, bool on)
     {
@@ -828,7 +822,7 @@ void MixerOverviewComponent::paint (juce::Graphics& g)
     g.setColour (t.dim_text);
     g.setFont (juce::Font (august::ui::UiFontOptions (12.0f)));
     // 右侧留出 34px：窗口的「书」按钮（ManualButton）浮在视口右上角。
-    // 第 151 轮：让用户看得见"总览本身就是编辑器"。
+    // 让用户看得见"总览本身就是编辑器"。
     g.drawText (_view == View::kTopology
                     ? juce::String (u8"同单轨 R：拖节点/引脚连线 · 右键菜单 · 中键平移 · 滚轮缩放")
                     : juce::String (u8"双击推子复位 100%（0 dB）"),
@@ -965,12 +959,12 @@ float MixerOverviewComponent::PeakOfMaster() const
     return 0.0f;
 }
 
-// 第 145 轮：宿主引擎的取用。
-// ★ 妥协：本轮只允许改 MixerOverviewWindow.{h,cpp}，无法让 MainComponent 把
-//   MixEngine 注入进来。这里沿"主窗口内容组件 = MainComponent"这个既有事实
-//   反查一次并缓存（SafePointer 在宿主销毁后自动置空）。离屏探针没有主窗口时
-//   返回 nullptr，电平表保持 0（不崩、不刷错误日志）。
-//   MainComponent 的文件一旦可以改，改成构造时传入 provider 即可删掉这段。
+// 宿主引擎的取用。
+// ★ 妥协：当时只允许改 MixerOverviewWindow.{h,cpp}，无法让 MainComponent 把
+// MixEngine 注入进来。这里沿"主窗口内容组件 = MainComponent"这个既有事实
+// 反查一次并缓存（SafePointer 在宿主销毁后自动置空）。离屏探针没有主窗口时
+// 返回 nullptr，电平表保持 0（不崩、不刷错误日志）。
+// MainComponent 的文件一旦可以改，改成构造时传入 provider 即可删掉这段。
 MixEngine* MixerOverviewComponent::ResolveEngine() const
 {
     auto* host = _host.getComponent();
@@ -1122,7 +1116,7 @@ void MixerOverviewComponent::rebuild()
         n.owner_name = ownerName;
         n.type = type;
         n.master = master;
-        n.tint = OwnerColour (owner);   // 第 107 轮：连线/色条按所属轨道·组着色
+        n.tint = OwnerColour (owner);   // 连线/色条按所属轨道·组着色
         nodes.push_back (n);
         index[key] = (int) nodes.size() - 1;
         return index[key];
@@ -1143,15 +1137,14 @@ void MixerOverviewComponent::rebuild()
     std::vector<GraphRef> graphs;
 
     //==========================================================================
-    // 第 156 轮（用户："现在一个轨道明明应该先发给 Master 再经过 master 的链路
+    // （用户："现在一个轨道明明应该先发给 Master 再经过 master 的链路
     // 再输出，但是现在在总览里看起来直接就到音频设备了，而且我打开总览
     // Master 链路上的效果器都消失了"）：
-    //
     // 真因：`GetGroupIds()` **跳过组 0**（Master 是特殊组，由 EnsureMasterGroup
     // 单独维护），所以这里收集图时 Master 的图从来没进 graphs ——
-    //   · Master 上挂的 EQ/压缩/混响节点不在 nodes 里 → 画不出来（"消失了"）；
-    //   · 所有轨道/组的输出都直接连到下面合成的 `MasterBus` 终点
-    //     → 看起来"绕过 Master 直接到设备"。
+    // · Master 上挂的 EQ/压缩/混响节点不在 nodes 里 → 画不出来（"消失了"）；
+    // · 所有轨道/组的输出都直接连到下面合成的 `MasterBus` 终点
+    // → 看起来"绕过 Master 直接到设备"。
     // 修法：把组 0 的图也收进来（名字固定 "Master"），并把"终点"改成
     // "组 0 的 GroupAudioOut → MasterBus（设备）"这一段真实链路。
     //==========================================================================
@@ -1216,7 +1209,7 @@ void MixerOverviewComponent::rebuild()
                                     MixNodeType::kGroupAudioOut, true);
     sig = sig * 31u + (juce::uint32) nodes.size();
 
-    // 第 156 轮：Master 组的输出节点 -> MasterBus（设备）。这一条边就是
+    // Master 组的输出节点 -> MasterBus（设备）。这一条边就是
     // "Master 链路的终点"，没有它，Master 的节点会孤零零地挂在图上。
     if (const auto* master_graph = _model.GetTrackGraph (0); master_graph != nullptr)
         for (const auto& entry : master_graph->GetNodes())
@@ -1233,7 +1226,7 @@ void MixerOverviewComponent::rebuild()
             for (const auto& entry : graph->GetNodes())
                 if (entry.second.type == MixNodeType::kGroupAudioIn)
                 {
-                    // 第 156 轮：组 0（Master）现在也进 index 了，但仍要容错 ——
+                    // 组 0（Master）现在也进 index 了，但仍要容错 ——
                     // 组图可能只建了一半（没有 in 节点）或刚被删。
                     const auto it = index.find (std::make_pair (group_id, entry.first));
                     return it != index.end() ? it->second : -1;
@@ -1275,7 +1268,7 @@ void MixerOverviewComponent::rebuild()
                 int dest = -1;
                 if (g == 0)
                 {
-                    // 第 156 轮：0 = Master。组 0 有图时先接它的 GroupAudioIn，
+                    // 0 = Master。组 0 有图时先接它的 GroupAudioIn，
                     // 这样 Master 上的效果器才会出现在信号流中间；没有图才直连设备。
                     // 组 0 自己的输出节点不能接自己的输入（成环）—— 那条边在上面
                     // 单独连到 master_idx 了。
@@ -1359,7 +1352,7 @@ void MixerOverviewComponent::rebuild()
     }
 
     // 摆位：同列先按插入序堆叠，再做**两遍重心排序**（左→右、右→左）——
-    // 第 105 轮（用户："尽可能减少混音台的线的相交"）。
+    // （用户："尽可能减少混音台的线的相交"）。
     std::map<int, std::vector<int>> columns;
     for (int i = 0; i < n; ++i)
         columns[layer[(size_t) i]].push_back (i);
@@ -1436,7 +1429,7 @@ void MixerOverviewComponent::rebuild()
             nodes[(size_t) i].layer = kv.first;
             juce::Rectangle<float> bounds ((float) x, (float) y,
                                            (float) kNodeWidth, (float) kNodeHeight);
-            // 第 151 轮：用户拖过的节点保留其画布位置，不被 2Hz 自动布局冲掉。
+            // 用户拖过的节点保留其画布位置，不被 2Hz 自动布局冲掉。
             const auto manual = _manual_positions.find (
                 std::make_pair (nodes[(size_t) i].owner, nodes[(size_t) i].id));
             if (manual != _manual_positions.end())
@@ -1461,7 +1454,7 @@ void MixerOverviewComponent::rebuild()
     _index = std::move (index);
     _hover_node = -1;
 
-    // 第 145 轮：拓扑画布在内部 Viewport 里 —— 尺寸给画布，不再撑大本组件
+    // 拓扑画布在内部 Viewport 里 —— 尺寸给画布，不再撑大本组件
     // （否则顶部工具条会跟着滚走）。
     if (_canvas != nullptr)
     {
@@ -1472,13 +1465,11 @@ void MixerOverviewComponent::rebuild()
 }
 
 //==============================================================================
-// 第 152 轮（用户："路由预览完全按照我在一个轨道上打开 R 的编辑方式，
+// （用户："路由预览完全按照我在一个轨道上打开 R 的编辑方式，
 // 只是包含所有节点而已"）：
-//
 // 合并图不是"另画一张图"，而是把所有源图的节点/连线**平铺进一张
 // NodeGraphModel**，原样交给 NodeGraphEditorComponent（R 本体）。因此节点卡片、
 // 引脚、旋钮、贝塞尔连线、缩放平移、框选、右键菜单与单轨 R **逐像素同源**。
-//
 // 节点 ID 由 ProjectModel 全局分配（跨图唯一），所以一张合并图里不会撞 ID；
 // 编辑后靠 _merged_node_owner 把每个节点写回它原本的图。
 //==============================================================================
@@ -1502,17 +1493,16 @@ void CopyMixNodeFields (const MixNode& src, NodeGraphModel& dst_graph, MixNodeID
     dst_graph.SetNodeInputCount (dst_id, src.num_input_pins);
     dst_graph.SetNodeOutputCount (dst_id, src.num_output_pins);
     // 引脚数会重建 pins，所以必须在最后恢复源图里被改过类型/通道的引脚。
-    //
-    // ★ 第 155 轮（用户："总览没有被连线"）：**引脚 ID 必须改写成新节点 ID**。
-    //   MixPin.id 是 {node_id, pin_index}，合并图给每个节点重新分配了 ID，
-    //   直接拷 src.pins 会把引脚仍指向**源图**的节点号。后果：
-    //   `NodeGraphEditorComponent::ComputePinLayouts()` 按 `pin.id` 建 `_pin_layouts`，
-    //   `GetPinWorldPosition(connection.source)` 按连线里的 ID（合并图 ID）去查 ——
-    //   一个都查不到 → 返回 {0,0} → 每条线都是零长度曲线，**画不出来**；
-    //   同时 HitTestPin 会拿错节点。模型层连线其实一直在（GetNumConnections 正常），
-    //   所以第 152 轮的探针只断言节点、没断言连线，一直是假绿。
-    //   迁移/粘贴那两处（ProjectModel.cpp / NodeGraphSelection.cpp）本来就会改写 ID，
-    //   只有这里漏了。
+    // ★ （用户："总览没有被连线"）：**引脚 ID 必须改写成新节点 ID**。
+    // MixPin.id 是 {node_id, pin_index}，合并图给每个节点重新分配了 ID，
+    // 直接拷 src.pins 会把引脚仍指向**源图**的节点号。后果：
+    // `NodeGraphEditorComponent::ComputePinLayouts()` 按 `pin.id` 建 `_pin_layouts`，
+    // `GetPinWorldPosition(connection.source)` 按连线里的 ID（合并图 ID）去查 ——
+    // 一个都查不到 → 返回 {0,0} → 每条线都是零长度曲线，**画不出来**；
+    // 同时 HitTestPin 会拿错节点。模型层连线其实一直在（GetNumConnections 正常），
+    // 所以的探针只断言节点、没断言连线，一直是假绿。
+    // 迁移/粘贴那两处（ProjectModel.cpp / NodeGraphSelection.cpp）本来就会改写 ID，
+    // 只有这里漏了。
     {
         std::vector<MixPin> pins = src.pins;
         for (auto& pin : pins)
@@ -1533,7 +1523,7 @@ void CopyMixNodeFields (const MixNode& src, NodeGraphModel& dst_graph, MixNodeID
 void MixerOverviewComponent::RebuildMergedGraph()
 {
     // ★ 必须原地复用同一个 NodeGraphModel 对象：编辑器持有它的引用，
-    //   make_unique 换掉对象会让编辑器里的节点组件拿到悬空引用（切视图时静默崩）。
+    // make_unique 换掉对象会让编辑器里的节点组件拿到悬空引用（切视图时静默崩）。
     if (_merged_graph == nullptr)
         _merged_graph = std::make_unique<NodeGraphModel>();
     else
@@ -1571,7 +1561,7 @@ void MixerOverviewComponent::RebuildMergedGraph()
         }
     };
 
-    // 第 154 轮：Master（组 0）现在也有自己的图（group in -> group out -> 设备），
+    // Master（组 0）现在也有自己的图（group in -> group out -> 设备），
     // 总览里必须能看到它的节点，否则"在 Master 上挂的插件"在总览里凭空消失。
     _model.EnsureMasterGroup();
     addGraph (0, _model.GetTrackGraph (0));
@@ -1834,7 +1824,7 @@ juce::Colour MixerOverviewComponent::TypeColour (MixNodeType type) const
 }
 
 //==============================================================================
-// 第 111 轮：MasterBus 钉在可视区右边缘（现在可视区是内部拓扑视口）。
+// MasterBus 钉在可视区右边缘（现在可视区是内部拓扑视口）。
 //==============================================================================
 juce::Rectangle<float> MixerOverviewComponent::EffectiveBounds (int node_index) const
 {
@@ -1920,7 +1910,7 @@ void MixerOverviewComponent::paintTopology (juce::Graphics& g)
     {
         const auto& nd = _nodes[i];
         const auto bounds = EffectiveBounds ((int) i);
-        // 第 144 轮：卡片底色 = 主题控件底 + 类型色染色；文字按实际底色取色。
+        // 卡片底色 = 主题控件底 + 类型色染色；文字按实际底色取色。
         const auto card = august::ui::Theme::Current().control_bg.interpolatedWith (
             TypeColour (nd.type), august::ui::Theme::IsLight() ? 0.30f : 0.60f);
         g.setColour (card);
@@ -1950,7 +1940,7 @@ void MixerOverviewComponent::paintTopology (juce::Graphics& g)
                               : nd.owner_name,
                     bottom_band, juce::Justification::centredLeft, true);
 
-        // 第 151 轮：选中高亮 + 左右引脚圆点（连线热区的视觉提示）。
+        // 选中高亮 + 左右引脚圆点（连线热区的视觉提示）。
         if (! nd.master && nd.owner > 0)
         {
             if ((int) i == _selected_node)
@@ -2054,7 +2044,7 @@ void MixerOverviewComponent::mouseDownTopology (const juce::MouseEvent& event)
     }
     if (hit < 0 || hit >= (int) _nodes.size())
     {
-        // 第 151 轮：右键空白 = 新建节点（落到当前选中节点所属的图；
+        // 右键空白 = 新建节点（落到当前选中节点所属的图；
         // 没有选中时落到第一条非主输出轨）。
         _selected_node = -1;
         if (event.mods.isRightButtonDown() || event.mods.isPopupMenu())
@@ -2068,7 +2058,7 @@ void MixerOverviewComponent::mouseDownTopology (const juce::MouseEvent& event)
     if (nd.master || nd.owner <= 0)
         return;
 
-    // 第 107 轮兼容：右键节点 = 直接开这个节点的插件编辑器（没有插件时退回节点图）。
+    // 兼容：右键节点 = 直接开这个节点的插件编辑器（没有插件时退回节点图）。
     if (event.mods.isRightButtonDown() || event.mods.isPopupMenu())
     {
         if (_on_open_plugin != nullptr)
@@ -2078,7 +2068,7 @@ void MixerOverviewComponent::mouseDownTopology (const juce::MouseEvent& event)
         return;
     }
 
-    // 第 151 轮：左键引脚 = 开始连线；左键节点体 = 选中并准备拖动。
+    // 左键引脚 = 开始连线；左键节点体 = 选中并准备拖动。
     int pin_node = -1;
     bool pin_is_output = false;
     MixPinID pin {};
@@ -2195,7 +2185,7 @@ void MixerOverviewComponent::NotifyGraphEdited (int owner)
 }
 
 //==============================================================================
-// 第 151 轮：拓扑视图的编辑交互
+// 拓扑视图的编辑交互
 //==============================================================================
 NodeGraphModel& MixerOverviewComponent::GetModelGraph (int owner)
 {
@@ -2313,7 +2303,7 @@ void MixerOverviewComponent::ShowTopologyNodeMenu (int node_index, juce::Point<f
     menu.addItem (4, juce::String (u8"调整参数…"));
     menu.addSeparator();
     menu.addItem (3, juce::String (u8"删除节点"));
-    menu.showMenuAsync (juce::PopupMenu::Options(),
+    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this),
         [this, node_index, canvas_pos, owner = nd.owner, node_id = nd.id] (int r)
         {
             if (r == 1 && _on_open_plugin != nullptr)
@@ -2353,7 +2343,7 @@ void MixerOverviewComponent::ShowTopologyParamMenu (int owner, MixNodeID node_id
                                   + juce::String (value, 2) + def.unit;
         menu.addItem (100 + i, line);
     }
-    menu.showMenuAsync (juce::PopupMenu::Options(),
+    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this),
         [this, owner, node_id, defs] (int r)
         {
             if (r < 100 || r >= 100 + (int) defs.size())
@@ -2422,7 +2412,7 @@ void MixerOverviewComponent::ShowTopologyBlankMenu (juce::Point<float> canvas_po
     menu.addSeparator();
     menu.addItem (8, juce::String (u8"音频输出（可再选目标组）"));
 
-    menu.showMenuAsync (juce::PopupMenu::Options(),
+    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this),
         [this, owner, canvas_pos] (int r)
         {
             switch (r)
@@ -2464,7 +2454,7 @@ bool MixerOverviewComponent::keyPressed (const juce::KeyPress& key)
     return false;
 }
 
-// 第 145 轮：组件级 mouseMove/mouseDown 保留为拓扑入口 —— 第 107 轮探针直接用
+// 组件级 mouseMove/mouseDown 保留为拓扑入口 —— 探针直接用
 // 组件坐标喂 mouseDown 验证"右键开插件"，这条路径不能断。
 // 真实 UI 里通道条是子控件，点击不会冒泡到这里。
 void MixerOverviewComponent::mouseMove (const juce::MouseEvent& event)
@@ -2488,7 +2478,7 @@ void MixerOverviewComponent::mouseUp (const juce::MouseEvent& event)
 }
 
 //==============================================================================
-// 第 104 / 107 轮诊断
+// 诊断
 //==============================================================================
 juce::String MixerOverviewComponent::DebugColourInfo() const
 {

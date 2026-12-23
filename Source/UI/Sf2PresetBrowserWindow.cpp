@@ -146,7 +146,7 @@ public:
     {
         if (_owner._graph.GetNode (_owner._node_id) == nullptr)
             return;
-        // 第 174 轮：走统一的 SetNodePlugin（同时恢复标题），再通知节点图刷新。
+        // 走统一的 SetNodePlugin（同时恢复标题），再通知节点图刷新。
         _owner._graph.SetNodePlugin (_owner._node_id, _original_plugin);
         if (_original_path.isNotEmpty())
         {
@@ -231,7 +231,7 @@ private:
 
         if (_owner._graph.GetNode (_owner._node_id) == nullptr)
             return;
-        // 第 174 轮（测评报告 6.4：节点标题停留在「内置音色 · 正弦」、缩略图不刷新）：
+        // （测评报告 6.4：节点标题停留在「内置音色 · 正弦」、缩略图不刷新）：
         // 旧实现直接改 `node->plugin`，绕过了 SetNodePlugin 的标题同步，也没有
         // 通知节点图重画 -> 标题永远是旧音色，波形缩略图也不刷新。
         _owner._graph.SetNodePlugin (_owner._node_id, info);

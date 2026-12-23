@@ -1,6 +1,5 @@
 //==============================================================================
-// AudioEngine · 响度测量实现（第 146 轮 · 批次 2）
-//
+// AudioEngine · 响度测量实现（ · 批次 2）
 // 见 AudioEngineLoudness.h 的协议说明与自测基准。本文件是**纯计算**：
 // 不分配大块内存、不做文件 I/O（文件读取在 MeasureLoudnessOfFile 里，
 // 调用方在消息线程同步执行）。
@@ -87,9 +86,9 @@ void LoudnessMeter::Prepare (double sample_rate, int num_channels)
     const auto coeffs = MakeKWeighting (_sample_rate);
 
     // 真峰值插值核：32 抽头（每相 8 抽头）窗化 sinc，4 倍过采样。
-    //   · 对称核 → 输出有 (K-1)/2 个样本的固定延迟，对"峰值"这种只看幅度、
-    //     不看相位的测量完全无影响；
-    //   · 每相单独归一化（直流增益 = 1），避免插值把整体电平抬/压。
+    // · 对称核 → 输出有 (K-1)/2 个样本的固定延迟，对"峰值"这种只看幅度、
+    // 不看相位的测量完全无影响；
+    // · 每相单独归一化（直流增益 = 1），避免插值把整体电平抬/压。
     constexpr int kTaps = 32;
     constexpr int kPhases = 4;
     _tp_kernel.assign ((size_t) (kPhases - 1) * kTaps, 0.0);

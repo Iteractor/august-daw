@@ -1,16 +1,13 @@
 //==============================================================================
-// 时间轴全局概览（第 162 轮，用户 #26）。
-//
+// 时间轴全局概览（，用户 #26）。
 // 需求原文："预览放在界面右下角，是一个长宽比较大的长方形，按下 ~ 时才显示"。
-//
-//   ① 默认隐藏，主界面 keyPressed 收到 `~`（KeyPress::backquoteKey / '`' 同码）时
-//      调 TimelineComponent::ToggleMinimap()；
-//   ② 贴在时间轴右下角，宽 ≈ 视口宽 × 0.42（下限 240，上限 720），高固定 64
-//      —— 一个明显"扁长"的长方形；
-//   ③ 全曲按拍映射到条宽：每行一条轨道，片段画成小色块；播放头一条竖线；
-//      当前可见范围画成半透明框；
-//   ④ 点击/拖动：把视口横向滚到对应的拍位（跳哪看哪）。
-//
+// ① 默认隐藏，主界面 keyPressed 收到 `~`（KeyPress::backquoteKey / '`' 同码）时
+// 调 TimelineComponent::ToggleMinimap()；
+// ② 贴在时间轴右下角，宽 ≈ 视口宽 × 0.42（下限 240，上限 720），高固定 64
+// —— 一个明显"扁长"的长方形；
+// ③ 全曲按拍映射到条宽：每行一条轨道，片段画成小色块；播放头一条竖线；
+// 当前可见范围画成半透明框；
+// ④ 点击/拖动：把视口横向滚到对应的拍位（跳哪看哪）。
 // 不写模型、不碰数据：纯读取 + 改 Viewport 的 viewPosition（消息线程）。
 //==============================================================================
 
@@ -34,7 +31,7 @@ TimelineMinimap::TimelineMinimap (TimelineComponent& owner) : _owner (owner)
 
 double TimelineMinimap::TotalBeats() const noexcept
 {
-    // 第 163 轮：旧实现把下限设成 512 拍，内容只有几十拍时所有片段挤在最左
+    // 旧实现把下限设成 512 拍，内容只有几十拍时所有片段挤在最左
     // 几个像素里，看起来像"概览条什么也没有"。下限改成 32 拍，按真实内容铺满。
     double rightmost = 32.0;
     for (const auto& track : _owner.GetModelRef().GetTracksTree())
@@ -50,7 +47,7 @@ void TimelineMinimap::paint (juce::Graphics& g)
     const auto& th = ui::Theme::Current();
     const auto area = getLocalBounds();
 
-    // 第 163 轮：完全不透明 + 明确的边框。半透明时下面的 lane 网格会透出来，
+    // 完全不透明 + 明确的边框。半透明时下面的 lane 网格会透出来，
     // 看起来像"概览条没画出来"（截图验收时就是这么误判的）。
     g.fillAll (th.panel_bg);
     g.setColour (th.grid_line.brighter (0.7f));
@@ -147,7 +144,7 @@ void TimelineComponent::ToggleMinimap() noexcept
         return;
     const bool show = ! _minimap->isVisible();
     _minimap->setVisible (show);
-    // 第 167 轮：显示时提到最前。它虽然是在 _viewport 之后 addAndMakeVisible 的，
+    // 显示时提到最前。它虽然是在 _viewport 之后 addAndMakeVisible 的，
     // 但用户报"按了没反应"时也可能只是被后加的子控件盖住了 —— 显式置顶更稳。
     if (show)
         _minimap->toFront (false);

@@ -1,10 +1,9 @@
 //==============================================================================
-// AudioEngine · 轨道参数与可听性 / Pattern 展开（第 23 轮从 AudioEngine.cpp 拆出）
-//
+// AudioEngine · 轨道参数与可听性 / Pattern 展开（从 AudioEngine.cpp 拆出）
 // 职责：轨道推子/声像写回处理器（RefreshAllTrackOutParams / UpdateTrackOutParams）、
-//       可听性判定（IsTrackAudible / IsNestedTrackAudible，含 solo/mute 与组门控）、
-//       pattern 轨道的片段与音符展开（FlattenPattern*）、
-//       pattern 轨道图同步与"是否位于 pattern 数据内"的判定。
+// 可听性判定（IsTrackAudible / IsNestedTrackAudible，含 solo/mute 与组门控）、
+// pattern 轨道的片段与音符展开（FlattenPattern*）、
+// pattern 轨道图同步与"是否位于 pattern 数据内"的判定。
 //==============================================================================
 
 #include "AudioEngineInternal.h"
@@ -19,7 +18,7 @@ void AudioEngine::RefreshAllTrackOutParams()
         const int track_id = (int) track.getProperty (kPropTrackId);
         UpdateTrackOutParams (track_id);
 
-        // pattern 内嵌套轨道（第 10 轮）：与外部轨道一致，推子/静音独奏生效。
+        // pattern 内嵌套轨道：与外部轨道一致，推子/静音独奏生效。
         if ((TrackType) (int) track.getProperty (kPropTrackType) != TrackType::kPattern)
             continue;
         const auto clips = track.getChildWithName (kNodeClips);
@@ -77,7 +76,7 @@ void AudioEngine::UpdateTrackOutParams (int track_id)
     const double pan = (double) track.getProperty (kPropTrackPan);
 
     // 可听性：主树轨道走全局独奏规则；pattern 内嵌套轨道再叠加
-    // 嵌套静音/独奏 + 父 pattern 轨道可听性（第 10 轮）。
+    // 嵌套静音/独奏 + 父 pattern 轨道可听性。
     bool audible;
     const int parent_clip_id = _model.GetPatternClipOfTrack (track_id);
     if (parent_clip_id > 0)
@@ -86,7 +85,7 @@ void AudioEngine::UpdateTrackOutParams (int track_id)
         audible = IsTrackAudible (track);
 
     //==========================================================================
-    // 第 146 轮（冻结轨）：图内输出一律关死。
+    // （冻结轨）：图内输出一律关死。
     // 冻结轨的声音由 RenderFrozenTracks 直接叠加到主输出；图里如果再出声
     // （插件空转振荡 / 残音 / 片段）就是双份。MIDI 也已不再调度（见 Midi.cpp）。
     //==========================================================================
@@ -94,24 +93,22 @@ void AudioEngine::UpdateTrackOutParams (int track_id)
         audible = false;
 
     //==========================================================================
-    // 第 38 轮：**推子是一个普通节点**（`MixNodeType::kFader`，音量+声像组合）。
-    //   · 图里有推子节点 → 音量/声像写进**它**的参数（输出节点只留静音门）；
-    //     这样它在图上看得见、能改接、能删，也让"推子后发送"成为可能。
-    //   · 图里没有（用户删了，或工程来自"推子还在输出节点内部"的旧版本）
-    //     → 回退到老行为：音量/声像写进输出节点（音量控制不会因为删个节点就失效）。
+    // **推子是一个普通节点**（`MixNodeType::kFader`，音量+声像组合）。
+    // · 图里有推子节点 → 音量/声像写进**它**的参数（输出节点只留静音门）；
+    // 这样它在图上看得见、能改接、能删，也让"推子后发送"成为可能。
+    // · 图里没有（用户删了，或工程来自"推子还在输出节点内部"的旧版本）
+    // → 回退到老行为：音量/声像写进输出节点（音量控制不会因为删个节点就失效）。
     // 静音/独奏**始终**由输出节点的 gain 承担（0/1 门）—— 推子被删也还能静音。
     //==========================================================================
     const MixNodeID fader_node = graph.FindFaderNode();
 
     //==========================================================================
-    // 第 136 轮（用户："对于多乐器的轨道（midi 输入连接了多个 vsti），
+    // （用户："对于多乐器的轨道（midi 输入连接了多个 vsti），
     // M（禁音）和 S（独奏）不起作用了"）：
-    //
     // 一根轨道图里**可以有多个** TrackAudioOut / GroupAudioOut 节点（多乐器时
     // 最自然的接法就是每个 VSTi 各接一个输出，引擎也允许每个输出节点独立路由）。
     // 旧实现只对 `graph.GetOutputNode()`（"声明的"那一个）设静音门 —— 其它输出
     // 节点照旧 output，于是 M/S 只掐掉一条支路，别的 VSTi 还在响。
-    //
     // 现在：**遍历本轨图里所有输出节点处理器**，逐个设门。音量/声像仍然只写
     // 一个地方（有推子写推子；没推子写声明输出），否则同一轨的多个输出会
     // 各自乘一次音量 = 越加越响。
@@ -185,7 +182,7 @@ void AudioEngine::UpdateTrackOutParams (int track_id)
         }
     }
 
-    // 第 16 轮：宿主侧音符表情（力度/声像）只对**第三方插件乐器轨**启用。
+    // 宿主侧音符表情（力度/声像）只对**第三方插件乐器轨**启用。
     // 内置乐器已在合成器内部按力度与 CC10 处理，若再叠加一层会双重衰减/双重声像。
     bool third_party_instrument = false;
     {
@@ -206,7 +203,7 @@ void AudioEngine::UpdateTrackOutParams (int track_id)
         }
     }
     //==========================================================================
-    // 第 128 轮（用户："同一位置 C3 和 A3，我只改了 A3 的 V，C3 也被改了；
+    // （用户："同一位置 C3 和 A3，我只改了 A3 的 V，C3 也被改了；
     // 而且同一位置两个 V 不同的音符会有音量闪烁"）：
     // 真因就在这条"宿主侧逐音符表情"链：TrackOut 每个音频块只**挑一个**音符
     // （按块起点落在哪个音符里），把它的 velocity/pan 当成整轨增益 ——
@@ -220,13 +217,13 @@ void AudioEngine::UpdateTrackOutParams (int track_id)
     for (auto& entry : out_processors)
         entry.second->SetExpressionEnabled (false);
 
-    // 第 146 轮：冻结轨的推子/声像/静音是在 RenderFrozenTracks 里施加的
+    // 冻结轨的推子/声像/静音是在 RenderFrozenTracks 里施加的
     // （它不走图），所以模型推子一变就要刷新那份快照 —— 否则拖推子不会变响。
     if (IsTrackFrozenModel (track_id))
         RefreshFrozenSnapshot();
 }
 
-// pattern 内嵌套轨道可听性（第 10 轮）：嵌套静音/独奏规则 + 父 pattern 轨道
+// pattern 内嵌套轨道可听性：嵌套静音/独奏规则 + 父 pattern 轨道
 // 在主树的可听性（父轨道静音/被全局独奏抑制时整条嵌套轨静音）。
 bool AudioEngine::IsNestedTrackAudible (const juce::ValueTree& pattern_track,
                                         int pattern_clip_id) const noexcept
@@ -273,7 +270,7 @@ void AudioEngine::FlattenPatternClips (int clip_id, double offset,
     if (! pattern_tracks.isValid())
         return;
 
-    // 静音/独奏（第 7 轮）：有任一轨道独奏时只播放独奏轨道；静音轨道不播放。
+    // 静音/独奏：有任一轨道独奏时只播放独奏轨道；静音轨道不播放。
     bool any_solo = false;
     for (const auto& track : pattern_tracks)
     {
@@ -292,7 +289,7 @@ void AudioEngine::FlattenPatternClips (int clip_id, double offset,
             continue;
         if (any_solo && ! _model.IsPatternTrackSoloed (clip_id, pattern_track_id))
             continue;
-        // 第 10 轮：嵌套轨道不再有"隐藏路由链"——路由即该轨节点图输出
+        // 嵌套轨道不再有"隐藏路由链"——路由即该轨节点图输出
         // （TrackAudioOut -> 目标组），试听预览始终混合全部内容。
 
         FlattenPatternTrackClips (clip_id, pattern_track_id, offset, out, depth);
@@ -300,7 +297,7 @@ void AudioEngine::FlattenPatternClips (int clip_id, double offset,
 }
 
 //==============================================================================
-// 第 164 轮：音频鼓机的"每格触发一次完整采样"展开（主树与 pattern 内共用）。
+// 音频鼓机的"每格触发一次完整采样"展开（主树与 pattern 内共用）。
 //==============================================================================
 double AudioEngine::BuildDrumVoicesForClip (int clip_id, const TrackClipPlaybackData& base,
                                             double abs_start_beat, double bpm,
@@ -367,7 +364,7 @@ void AudioEngine::FlattenPatternTrackClips (int clip_id, int pattern_track_id, d
     if (depth > 3)
         return;
 
-    // 第 142 轮：pattern 内的相对拍用父片段起点的 BPM 换算成秒（缺省 = 0 拍 BPM）。
+    // pattern 内的相对拍用父片段起点的 BPM 换算成秒（缺省 = 0 拍 BPM）。
     const double nested_bpm = bpm_override > 0.0 ? bpm_override : _model.GetBpmAtBeat (0.0);
 
     const auto track = _model.GetPatternTrack (clip_id, pattern_track_id);
@@ -394,14 +391,14 @@ void AudioEngine::FlattenPatternTrackClips (int clip_id, int pattern_track_id, d
         {
             // 子 pattern：保留循环语义（pattern_length + 递归展平）。
             nested_data.pattern_length = _model.GetPatternLoopLength (nested_id);
-            // 第 166 轮：子 pattern 的内容也要挂在**绝对拍**上（见下面的说明）。
+            // 子 pattern 的内容也要挂在**绝对拍**上（见下面的说明）。
             FlattenPatternClips (nested_id, start, nested_data.pattern_clips, depth + 1);
             out.push_back (nested_data);
             continue;
         }
 
         //==========================================================================
-        // 第 164 轮（用户："pattern 内的鼓机只有第一个格子有声音"）：
+        // （用户："pattern 内的鼓机只有第一个格子有声音"）：
         // 鼓机片段在这里必须**展开成每格一个伪片段**，与主树同一套实现。
         // 旧代码直接把它当普通音频片段压进 out —— 一个 pattern 循环里只从片段
         // 起点播一次整段采样，所以听上去只有第一个格子响。
@@ -414,7 +411,7 @@ void AudioEngine::FlattenPatternTrackClips (int clip_id, int pattern_track_id, d
             {
                 for (auto& voice : voices)
                 {
-                    // pattern 内的"拍 → 秒"以父片段起点 BPM 为基准（第 142 轮约定）。
+                    // pattern 内的"拍 → 秒"以父片段起点 BPM 为基准（约定）。
                     voice.start_bpm = nested_bpm;
                     out.push_back (std::move (voice));
                 }
@@ -425,14 +422,13 @@ void AudioEngine::FlattenPatternTrackClips (int clip_id, int pattern_track_id, d
         }
 
         //==========================================================================
-        // 第 166 轮（用户："我在 Pattern 里的音频也被扭曲了…我把它挪走程序好像
+        // （用户："我在 Pattern 里的音频也被扭曲了…我把它挪走程序好像
         // 还没意识到，还是播放扭曲版"）：
-        //
         // 旧实现只给嵌套片段填了 buffer / 采样率，**音频编辑参数一个都没搬**：
         // 音频模式恒 0、伸缩率恒 1、源内偏移/淡变/极性全丢 —— 于是
-        //   · pattern 内的音频按"相对拍 + 工程速度曲线"算读指针，摆到第 40 小节
-        //     仍在用第 0 小节的速度 → 听起来被拉长/变调（用户说的"扭曲"）；
-        //   · 把片段挪走 / 改倍率 / 切模式之后，快照里读的还是老一套参数。
+        // · pattern 内的音频按"相对拍 + 工程速度曲线"算读指针，摆到第 40 小节
+        // 仍在用第 0 小节的速度 → 听起来被拉长/变调（用户说的"扭曲"）；
+        // · 把片段挪走 / 改倍率 / 切模式之后，快照里读的还是老一套参数。
         // 现在与主树完全同一套字段（同一份 ComputeClipEffectiveStretchRatio）。
         //==========================================================================
         const auto decoded_it = _decoded_clips.find (nested_id);
@@ -448,6 +444,9 @@ void AudioEngine::FlattenPatternTrackClips (int clip_id, int pattern_track_id, d
             const juce::String am = _model.GetClipAudioMode (nested_id);
             nested_data.audio_mode = am == "none" ? 0 : (am == "tape" ? 2 : 1);
         }
+        nested_data.source_bpm = juce::jmax (0.0, (double) clip.getProperty ("sourceBpm", 0.0));
+        nested_data.manual_stretch = juce::jlimit (
+            0.25, 4.0, (double) clip.getProperty (kPropClipStretchRatio, 1.0));
         nested_data.source_offset_beats =
             juce::jmax (0.0, (double) clip.getProperty (kPropClipSourceOffsetBeats, 0.0));
         nested_data.polarity_invert =
@@ -464,7 +463,7 @@ void AudioEngine::FlattenPatternTrackClips (int clip_id, int pattern_track_id, d
 }
 
 // 展平单个 pattern 内乐器轨的音符（绝对拍，含 pattern 循环重复）。
-// 第 10 轮：pattern 内乐器轨 = 独立混音轨（音符经该轨自己的 MidiIn 链播放），
+// pattern 内乐器轨 = 独立混音轨（音符经该轨自己的 MidiIn 链播放），
 // 因此只展平指定轨道；静音/独奏由该轨 TrackAudioOut 推子处理（与外部轨道一致）。
 // base_beat：pattern 片段在主时间线上的起点；clip_span：该片段覆盖的拍数。
 void AudioEngine::FlattenPatternTrackNotes (int clip_id, int pattern_track_id, double base_beat,
@@ -484,7 +483,7 @@ void AudioEngine::FlattenPatternTrackNotes (int clip_id, int pattern_track_id, d
         return;
 
     // 按 pattern 循环重复：音符在片段覆盖范围内每隔 pattern_length 重复一次。
-    // 第 8 轮：超出片段覆盖范围的重复被丢弃（拉长的尾巴播到一半就终止），
+    // 超出片段覆盖范围的重复被丢弃（拉长的尾巴播到一半就终止），
     // 音符尾部超过片段结尾时截断（片段结束后不再发声）。
     const int repeats = juce::jmax (1, (int) std::ceil (clip_span / pattern_length));
     const double clip_end_abs = base_beat + clip_span;
@@ -501,7 +500,7 @@ void AudioEngine::FlattenPatternTrackNotes (int clip_id, int pattern_track_id, d
             const int pitch = (int) note.getProperty (kPropNotePitch);
             const double note_start = (double) note.getProperty (kPropNoteStartBeat);
             const double note_length = (double) note.getProperty (kPropNoteLengthBeats);
-            // 第 106 轮：逐音符力度（缺属性默认 0.8；播放下限 1/127，避免量化成 0）。
+            // 逐音符力度（缺属性默认 0.8；播放下限 1/127，避免量化成 0）。
             const float velocity = juce::jlimit (
                 1.0f / 127.0f, 1.0f,
                 (float) (double) note.getProperty (kPropNoteVelocity, 0.8));
@@ -524,16 +523,18 @@ void AudioEngine::FlattenPatternTrackNotes (int clip_id, int pattern_track_id, d
                 ns.length_beats = juce::jmin (note_length,
                                               juce::jmax (0.0, clip_end_abs - abs_start));
                 ns.velocity = velocity;
-                ns.pan = pan;   // 第 14 轮：pattern 音符声像
-                ns.one_shot = one_shot;   // 第 115 轮：pattern 内鼓机格子同样完整触发
-                ns.track_id = pattern_track_id;   // 第 10 轮：投递到嵌套轨道自己的 MidiIn
+                ns.pan = pan;   // pattern 音符声像
+                ns.one_shot = one_shot;   // pattern 内鼓机格子同样完整触发
+                ns.track_id = pattern_track_id;   // 投递到嵌套轨道自己的 MidiIn
+                ns.channel = juce::jlimit (
+                    1, 16, (int) note.getProperty (kPropNoteChannel, 1));
                 out.push_back (ns);
             }
         }
     }
 }
 
-// 同步全部 pattern 内嵌套轨道的混音图（第 10 轮）。
+// 同步全部 pattern 内嵌套轨道的混音图。
 // pattern 轨道自身是纯循环容器（无混音图/不参与全局图）；
 // 嵌套轨道（音频/乐器）与外部轨道完全一致：各自有独立节点图，
 // 同步进全局图（插件/连线/路由到组），静音独奏经 TrackAudioOut 推子生效。
@@ -609,7 +610,7 @@ bool AudioEngine::IsInsidePatternData (const juce::ValueTree& tree)
 }
 
 //==============================================================================
-// 第 128 轮：读出"CC 曲线当前对本轨施加的调制"（给轨道头旋钮显示用）。
+// 读出"CC 曲线当前对本轨施加的调制"（给轨道头旋钮显示用）。
 // 只在消息线程调用；读的是 TrackOut 上的两个原子量，不加锁渲染。
 //==============================================================================
 bool AudioEngine::GetTrackCurveModulation (int track_id, float& gain, float& pan) const

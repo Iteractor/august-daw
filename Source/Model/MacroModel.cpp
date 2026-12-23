@@ -24,8 +24,8 @@ juce::String Number (double v)
 }
 
 // 旧版 mods（0..1 域）翻译成 % 域表达式：
-//   v = base + Σ(scale*src + offset)
-//   v% = base*100 + Σ(scale*#src + offset*100)
+// v = base + Σ(scale*src + offset)
+// v% = base*100 + Σ(scale*#src + offset*100)
 juce::String ModsToExpression (const Macro& m)
 {
     juce::String s = Number (m.base * 100.0);
@@ -226,7 +226,7 @@ void MacroBank::FromJson (const juce::var& v)
                     m.mods.push_back (mod);
                 }
 
-        // 第 114 轮迁移：旧工程只有 mods、没有 expr → 翻成等价表达式。
+        // 迁移：旧工程只有 mods、没有 expr → 翻成等价表达式。
         // mods 原样保留（旧版程序打开仍能用），但新求值以表达式为准。
         if (m.expression.trim().isEmpty() && ! m.mods.empty())
             m.expression = ModsToExpression (m);
@@ -243,12 +243,12 @@ void MacroBank::FromJson (const juce::var& v)
 }
 
 //==============================================================================
-// 第 114 轮编译：
-//   ① 消息线程解析所有表达式，收集 #编号 依赖；
-//   ② Kahn 拓扑排序；成环/自引用时把剩余宏标记 degraded（表达式作废，
-//      降级到自动化 / 默认值），绝不产生递归求值或读到未初始化的值；
-//   ③ 把 kPushMacro 的 macro_id 翻成拓扑序下标，且只准引用已算好的（rank < 当前）；
-//   ④ 没有表达式的宏仍走旧版 mods 路径（兼容旧探针 / 旧工程）。
+// 编译：
+// ① 消息线程解析所有表达式，收集 #编号 依赖；
+// ② Kahn 拓扑排序；成环/自引用时把剩余宏标记 degraded（表达式作废，
+// 降级到自动化 / 默认值），绝不产生递归求值或读到未初始化的值；
+// ③ 把 kPushMacro 的 macro_id 翻成拓扑序下标，且只准引用已算好的（rank < 当前）；
+// ④ 没有表达式的宏仍走旧版 mods 路径（兼容旧探针 / 旧工程）。
 //==============================================================================
 MacroProgram MacroBank::Compile() const
 {

@@ -5,7 +5,7 @@ namespace august {
 
 namespace {
 //==============================================================================
-// 第 84 轮⑧：与轨道栏同一套颜色弹窗 —— 旧的 CallOutBox 会被窗口边缘裁掉、
+// ⑧：与轨道栏同一套颜色弹窗 —— 旧的 CallOutBox 会被窗口边缘裁掉、
 // 被列表挡住；改成固定大小的 AlertWindow（模态、总在最前）：
 // ColourSelector + #RRGGBB 输入框（实时预览）。
 // 确定才写回 module.colour，取消不改；输入非法时保留上一次合法颜色并给红框。
@@ -110,7 +110,7 @@ GroupManagerWindow::GroupManagerWindow (ProjectModel& model, std::function<void(
                             juce::DocumentWindow::allButtons),
       _on_closed (std::move (on_closed))
 {
-    setUsingNativeTitleBar (false);   // 第 105 轮：统一深色自绘标题栏
+    setUsingNativeTitleBar (false);   // 统一深色自绘标题栏
     setResizable (true, true);
 
     _content = new GroupManagerComponent (model);
@@ -119,7 +119,7 @@ GroupManagerWindow::GroupManagerWindow (ProjectModel& model, std::function<void(
         if (OnOpenGroupMix)
             OnOpenGroupMix (group_id);
     };
-    // 第 28 轮：把"主组"按钮从这里转发出去（按钮本体在组管理器里）。
+    // 把"主组"按钮从这里转发出去（按钮本体在组管理器里）。
     _content->OnConvertMasterToGroup = [this]
     {
         if (OnConvertMasterToGroup)
@@ -145,7 +145,7 @@ GroupManagerWindow::GroupManagerComponent::GroupManagerComponent (ProjectModel& 
     addAndMakeVisible (_title_label);
     addAndMakeVisible (_manual_button);
 
-    // 第 8 轮重构：组不是轨道——组的创建/重命名/删除都在这里（顶栏入口）。
+    // 重构：组不是轨道——组的创建/重命名/删除都在这里（顶栏入口）。
     _new_button.setButtonText (u8"新建");
     _new_button.setTooltip (u8"新建一个组（不是轨道）");
     _new_button.onClick = [this] { AddNewGroup(); };
@@ -160,7 +160,7 @@ GroupManagerWindow::GroupManagerComponent::GroupManagerComponent (ProjectModel& 
     _delete_button.onClick = [this] { DeleteSelectedGroup(); };
     addAndMakeVisible (_delete_button);
 
-    // 第 83 轮（C5）：给选中的组自由选色（写回组 colour 属性）。
+    // （C5）：给选中的组自由选色（写回组 colour 属性）。
     _colour_button.setButtonText (juce::String (u8"颜色…"));
     _colour_button.setTooltip (juce::String (u8"为选中的组选择颜色"));
     _colour_button.onClick = [this] { ChangeSelectedGroupColour(); };
@@ -174,7 +174,7 @@ GroupManagerWindow::GroupManagerComponent::GroupManagerComponent (ProjectModel& 
     };
     addAndMakeVisible (_open_mix_button);
 
-    // 第 28 轮（用户要求）：这个按钮原来在**轨道栏顶部的工具条**上，现在挪到这里 ——
+    // （用户要求）：这个按钮原来在**轨道栏顶部的工具条**上，现在挪到这里 ——
     // 它做的是"把 Master Bus 变成一个普通组"，属于"组"的操作，放在组管理器才找得到。
     _convert_master_button.setButtonText (juce::String (u8"主组→普通组"));
     _convert_master_button.setTooltip (
@@ -216,17 +216,17 @@ void GroupManagerWindow::GroupManagerComponent::resized()
     _rename_button.setBounds (toolbar.removeFromLeft (80).reduced (2));
     _delete_button.setBounds (toolbar.removeFromLeft (70).reduced (2));
     _open_mix_button.setBounds (toolbar.removeFromLeft (140).reduced (2));
-    // 第 28 轮：这一行放不下了，单独占第二行（宽一点，中文按钮文字要够宽）。
+    // 这一行放不下了，单独占第二行（宽一点，中文按钮文字要够宽）。
     auto toolbar2 = area.removeFromTop (28);
     _convert_master_button.setBounds (toolbar2.removeFromLeft (160).reduced (2));
-    // 第 83 轮（C5）：这一行还有空位，把「颜色…」按钮放在主组按钮右侧。
+    // （C5）：这一行还有空位，把「颜色…」按钮放在主组按钮右侧。
     _colour_button.setBounds (toolbar2.removeFromLeft (90).reduced (2));
     _list_box.setBounds (area);
 }
 
 void GroupManagerWindow::GroupManagerComponent::RefreshList()
 {
-    // 第 154 轮（用户："在编组界面默认存在，不可删除"）：
+    // （用户："在编组界面默认存在，不可删除"）：
     // Master 作为组 0 固定占第一行。GetGroupIds() 不含 0（那些"可选目标组"列表
     // 都有自己的"主总线"项），所以这里手动补在最前面。
     _model.EnsureMasterGroup();
@@ -261,7 +261,7 @@ void GroupManagerWindow::GroupManagerComponent::DeleteSelectedGroup()
     if (_selected_row < 0 || _selected_row >= (int) _group_ids.size())
         return;
 
-    // 第 154 轮：Master（组 0）不可删除 —— 它是唯一的设备输出路径。
+    // Master（组 0）不可删除 —— 它是唯一的设备输出路径。
     // 不给"点了没反应"：明确告诉用户为什么。
     if (_group_ids[_selected_row] == 0)
     {
@@ -303,16 +303,15 @@ void GroupManagerWindow::GroupManagerComponent::RenameSelectedGroup()
     dialog->enterModalState (true, callback, false);
 }
 
-// 第 83 轮（C5）：给选中的组自由选色。
+// （C5）：给选中的组自由选色。
 // grep 确认过的真实接口：轨道 SetTrackColour/GetTrackColour(无)、组
 // SetGroupColour/GetGroupColour、绑定组(模块) SetModuleColour/GetModuleColour；
 // 本窗口列出的是 GetGroupIds() 的 Group 节点，故写回用 SetGroupColour。
-//
-// 第 84 轮⑧：弹层从 CallOutBox 换成**固定大小的 AlertWindow**
+// ⑧：弹层从 CallOutBox 换成**固定大小的 AlertWindow**
 //（CallOutBox 会被本窗口/列表裁掉、看起来像"点了没反应"）：
-//   · 里面是 ColourSelector + #RRGGBB 输入框（实时预览）；
-//   · 只有「确定」才写回模型，取消不改；输入非法不提交；
-//   · AlertWindow 不拥有 addCustomComponent 的组件，销毁统一推到 callAsync。
+// · 里面是 ColourSelector + #RRGGBB 输入框（实时预览）；
+// · 只有「确定」才写回模型，取消不改；输入非法不提交；
+// · AlertWindow 不拥有 addCustomComponent 的组件，销毁统一推到 callAsync。
 void GroupManagerWindow::GroupManagerComponent::ChangeSelectedGroupColour()
 {
     if (_selected_row < 0 || _selected_row >= (int) _group_ids.size())
@@ -361,7 +360,7 @@ void GroupManagerWindow::GroupManagerComponent::GroupListBoxModel::paintListBoxI
         g.fillRect (0, 0, width, height);
     }
 
-    // 第 83 轮（C5）：左侧色条显示组颜色，选完颜色能立刻在列表里看到。
+    // （C5）：左侧色条显示组颜色，选完颜色能立刻在列表里看到。
     g.setColour (juce::Colour ((juce::uint32) _owner._model.GetGroupColour (_owner._group_ids[row])));
     g.fillRect (0, 0, 5, height);
 

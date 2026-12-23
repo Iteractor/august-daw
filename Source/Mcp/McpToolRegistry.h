@@ -1,16 +1,14 @@
 #pragma once
 
 //==============================================================================
-// 第 61 轮：MCP 工具注册表。
-//
+// MCP 工具注册表。
 // 一个工具 = 名字 + 描述 + JSON Schema + 执行体。注册表只做三件事：
-//   ① 存/查（名字里的 `.` 与 `_` 视为等价 —— 规划文档用 `project.get_summary`，
-//      但 MCP 规范的推荐字符集是 [a-zA-Z0-9_-]，所以对外用下划线，两种都收）；
-//   ② 生成 `tools/list` 的 JSON；
-//   ③ 执行时**统一包装**：捕获 McpFailure → {ok:false, error, message}，
-//      捕获其它异常 → {ok:false, error:"internal"}，**保证永不把异常抛给协议层**
-//      （抛出去会让一个坏工具把整个连接打死）。
-//
+// ① 存/查（名字里的 `.` 与 `_` 视为等价 —— 规划文档用 `project.get_summary`，
+// 但 MCP 规范的推荐字符集是 [a-zA-Z0-9_-]，所以对外用下划线，两种都收）；
+// ② 生成 `tools/list` 的 JSON；
+// ③ 执行时**统一包装**：捕获 McpFailure → {ok:false, error, message}，
+// 捕获其它异常 → {ok:false, error:"internal"}，**保证永不把异常抛给协议层**
+// （抛出去会让一个坏工具把整个连接打死）。
 // 约定：工具实现**不打印、不弹窗、不碰音频线程**，只调 ProjectModel / AudioEngine。
 //==============================================================================
 
@@ -52,10 +50,10 @@ struct McpTool
     bool read_only = true;
     bool destructive = false;
     std::function<juce::var (McpSession&, const juce::var&)> run;
-    // 第 61 轮：这个工具要不要**独占一个 undo 事务**。
-    //   true  → 调用前 BeginUndoTransaction，失败时 UndoCurrentTransactionOnly 回滚，
-    //           成功时结果里带 "undo": "<事务名>"（用户按 Ctrl+Z 就退回这一整步）。
-    //   false → 只读工具、走带控制、undo/redo 自身。
+    // 这个工具要不要**独占一个 undo 事务**。
+    // true  → 调用前 BeginUndoTransaction，失败时 UndoCurrentTransactionOnly 回滚，
+    // 成功时结果里带 "undo": "<事务名>"（用户按 Ctrl+Z 就退回这一整步）。
+    // false → 只读工具、走带控制、undo/redo 自身。
     bool undoable = false;
 };
 
@@ -86,7 +84,7 @@ public:
     const McpTool* Find (const juce::String& name) const noexcept;
     int GetNumTools() const noexcept { return (int) _tools.size(); }
 
-    // 第 66 轮（应用内 AI 助手）：把工具表交给"模型工具描述"的适配层。
+    // （应用内 AI 助手）：把工具表交给"模型工具描述"的适配层。
     // 只读；顺序 = 注册顺序（读 / 写 / 重动作 / 分析）。
     const std::vector<McpTool>& GetAllTools() const noexcept { return _tools; }
 

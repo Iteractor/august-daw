@@ -1,6 +1,7 @@
 #pragma once
 
 #include <JuceHeader.h>
+#include "Model/MpeData.h"
 
 namespace august {
 
@@ -14,11 +15,15 @@ struct ImportedMidiNote
     double start_beat = 0.0;
     double length_beats = 0.25;
     float velocity = 0.8f;
+    int channel = 1;      // MPE 每个音符可占一个成员通道
 };
 
 struct ImportedMidiData
 {
     std::vector<ImportedMidiNote> notes;
+    // 非音符的逐通道表情数据（弯音 / 通道压力 / CC / 复音触后），
+    // 含 MPE 配置 RPN（CC101/100/6/38，按普通 CC 事件原样保留）。
+    std::vector<MpeEvent> mpe_events;
     double length_beats = 0.0;
 };
 

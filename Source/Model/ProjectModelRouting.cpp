@@ -1,10 +1,9 @@
 //==============================================================================
-// ProjectModel · 组 / 组路由 / 模块 / 轨道属性（第 23 轮从 ProjectModel.cpp 拆出）
-//
+// ProjectModel · 组 / 组路由 / 模块 / 轨道属性（从 ProjectModel.cpp 拆出）
 // 职责：组（Group）的增删改查、轨道 -> 组的悬挂与 Pre-FX 抽头校验
-//       （ValidateGroupTarget 做反向可达 DFS 环路检查）、节点级路由目标、
-//       模块（Module）的增删改查与轨道归属，以及轨道名称/颜色/推子/声像/
-//       静音/独奏/插件信息等属性的 Setter/Getter。
+// （ValidateGroupTarget 做反向可达 DFS 环路检查）、节点级路由目标、
+// 模块（Module）的增删改查与轨道归属，以及轨道名称/颜色/推子/声像/
+// 静音/独奏/插件信息等属性的 Setter/Getter。
 //==============================================================================
 
 #include "ProjectModelInternal.h"
@@ -12,7 +11,7 @@
 namespace august {
 
 //==============================================================================
-// 组（第 8 轮重构）：Groups -> Group(id/name/colour)。组不是轨道；
+// 组（重构）：Groups -> Group(id/name/colour)。组不是轨道；
 // 组的节点图仍存于 _track_graphs（键 = 组 ID），路由/插件与普通轨道一致。
 juce::ValueTree ProjectModel::GetGroupTree (int group_id) const noexcept
 {
@@ -33,7 +32,7 @@ bool ProjectModel::IsGroup (int group_id) const noexcept
 }
 
 //==============================================================================
-// 第 154 轮：Master = 组 0（固定存在、不可删除）。幂等。
+// Master = 组 0（固定存在、不可删除）。幂等。
 // 颜色用主界面主输出的蓝（与通道条里 Master 一致）。
 //==============================================================================
 void ProjectModel::EnsureMasterGroup()
@@ -78,7 +77,7 @@ int ProjectModel::AddGroup (const juce::String& name)
 
 void ProjectModel::RemoveGroup (int group_id)
 {
-    // 第 154 轮：Master（组 0）不可删除 —— 它是唯一的设备输出路径。
+    // Master（组 0）不可删除 —— 它是唯一的设备输出路径。
     if (group_id == 0)
         return;
 
@@ -132,7 +131,7 @@ juce::Array<int> ProjectModel::GetGroupIds() const
     const auto groups = _state.getChildWithName (kNodeGroups);
     for (const auto& group : groups)
     {
-        // 第 154 轮：组 0 = Master，固定总线。它不参与"目标组"选择
+        // 组 0 = Master，固定总线。它不参与"目标组"选择
         // （路由菜单/总览/频谱都有各自的"主总线"表示），这里排除掉。
         const int group_id = (int) group.getProperty (kPropGroupId);
         if (group_id != 0)
@@ -142,7 +141,7 @@ juce::Array<int> ProjectModel::GetGroupIds() const
 }
 
 //==============================================================================
-// 组目标校验（第 5 轮起；第 7 轮扇出；第 8 轮 Pre-FX 抽头）。
+// 组目标校验（；扇出； Pre-FX 抽头）。
 
 juce::String ProjectModel::SetTrackTargetGroup (int track_id, int group_id)
 {
@@ -188,7 +187,7 @@ juce::String ProjectModel::AddTrackTargetGroup (int track_id, int group_id)
 
 juce::String ProjectModel::AddPreFxTrackTargetGroup (int track_id, int group_id)
 {
-    // 第 9 轮（P1-4）：废除 Post/Pre-FX 物理开关，路由一律为“完整信号”。
+    // （P1-4）：废除 Post/Pre-FX 物理开关，路由一律为“完整信号”。
     // Pre-FX 接口保留为兼容别名（旧工程加载时已合并），行为与 Post 一致。
     return AddTrackTargetGroup (track_id, group_id);
 }
@@ -204,7 +203,7 @@ juce::String ProjectModel::RemoveTrackTargetGroup (int track_id, int group_id)
 
 juce::String ProjectModel::RemovePreFxTrackTargetGroup (int track_id, int group_id)
 {
-    // 第 9 轮（P1-4）：兼容别名——与普通目标共用同一张路由表。
+    // （P1-4）：兼容别名——与普通目标共用同一张路由表。
     return RemoveTrackTargetGroup (track_id, group_id);
 }
 
@@ -235,7 +234,7 @@ juce::Array<int> ProjectModel::GetTrackTargetGroups (int track_id) const
 
 juce::Array<int> ProjectModel::GetTrackPreFxTargetGroups (int track_id) const
 {
-    // 第 9 轮（P1-4）：Pre-FX 已废除，返回空（旧代码调用方不再收到干信号路由）。
+    // （P1-4）：Pre-FX 已废除，返回空（旧代码调用方不再收到干信号路由）。
     ignoreUnused (track_id);
     return {};
 }
@@ -287,7 +286,7 @@ juce::Array<int> ProjectModel::GetNodeRouteTargets (int track_id, MixNodeID node
 }
 
 //==============================================================================
-// 模块（第 7 轮）：_state 下 Modules -> Module 节点（id/name/colour/folded），
+// 模块：_state 下 Modules -> Module 节点（id/name/colour/folded），
 // 轨道归属存于轨道属性 moduleId（0 = 不属于任何模块）。
 
 juce::ValueTree ProjectModel::GetModuleTree (int module_id) const noexcept
@@ -439,7 +438,7 @@ void ProjectModel::SetTrackName (int track_id, const juce::String& new_name)
     {
         track.setProperty (kPropTrackName, new_name, &_undo_manager);
 
-        // 第 103 轮 c（用户"名称跟随 pattern 轨道"）：pattern 的关联组同名。
+        // c（用户"名称跟随 pattern 轨道"）：pattern 的关联组同名。
         if (const int group_id = GetPatternGroupIdOfTrack (track_id); group_id > 0)
             SetGroupName (group_id, new_name);
     }
@@ -456,7 +455,7 @@ void ProjectModel::SetTrackVolume (int track_id, double new_volume)
 {
     auto track = GetTrack (track_id);
     if (track.isValid())
-        // 第 59 轮：上限从 1.0（0 dB）放宽到 +24 dB —— 见
+        // 上限从 1.0（0 dB）放宽到 +24 dB —— 见
         // `ProjectModel::kMaxTrackVolumeGain` 的说明（推子被夹回 0 的根因）。
         track.setProperty (kPropTrackVolume,
                            juce::jlimit (0.0, kMaxTrackVolumeGain, new_volume),
@@ -496,7 +495,7 @@ bool ProjectModel::IsTrackSoloed (int track_id) const noexcept
     return track.isValid() && (bool) track.getProperty (kPropTrackSoloed);
 }
 
-// 第 34 轮（MIDI 录制）：录音预备开关。
+// （MIDI 录制）：录音预备开关。
 int ProjectModel::GetArmedTrackId() const noexcept
 {
     // 主树轨道
@@ -578,7 +577,7 @@ int ProjectModel::SetExclusiveArmedTrack (int track_id)
 }
 
 //==============================================================================
-// 第 103 轮 g：自动化轨"影响参数"开关（嵌套轨也支持）。
+// g：自动化轨"影响参数"开关（嵌套轨也支持）。
 //==============================================================================
 bool ProjectModel::IsTrackAutoEnabled (int track_id) const noexcept
 {
@@ -595,7 +594,7 @@ void ProjectModel::SetTrackAutoEnabled (int track_id, bool enabled)
 
 void ProjectModel::SetTrackArmed (int track_id, bool armed)
 {
-    // 第 103 轮 d（用户："pattern 内部轨道也要能录制"）：armed 也要支持嵌套轨道。
+    // d（用户："pattern 内部轨道也要能录制"）：armed 也要支持嵌套轨道。
     auto track = GetTrackAnywhere (track_id);
     if (track.isValid())
         track.setProperty (kPropTrackArmed, armed, &_undo_manager);
@@ -603,15 +602,15 @@ void ProjectModel::SetTrackArmed (int track_id, bool armed)
 
 bool ProjectModel::IsTrackArmed (int track_id) const noexcept
 {
-    // 第 103 轮 d：嵌套轨道（pattern 内）也要能 armed。
+    // d：嵌套轨道（pattern 内）也要能 armed。
     const auto track = GetTrackAnywhere (track_id);
     return track.isValid() && (bool) track.getProperty (kPropTrackArmed);
 }
 
-// 第 113 轮：鼓机模式只决定"打开哪个编辑器"，不改播放结构；
+// 鼓机模式只决定"打开哪个编辑器"，不改播放结构；
 // 用 GetTrackAnywhere 让 pattern 内的乐器轨也能切换。
 //==============================================================================
-// 第 125 轮（用户："鼓机不再在轨道头开启，而是右键片段转换"）：
+// （用户："鼓机不再在轨道头开启，而是右键片段转换"）：
 // 片段级标记。转换入口在 TimelineComponent::ShowClipContextMenu。
 //==============================================================================
 void ProjectModel::SetClipDrum (int clip_id, bool enabled)
@@ -731,7 +730,7 @@ void ProjectModel::SetTrackDrumPitch (int track_id, int pitch)
         track.setProperty (kPropTrackDrumPitch, juce::jlimit (0, 127, pitch), &_undo_manager);
 }
 
-// 第 35 轮：第一支已点亮录音预备的乐器轨（0 = 没有）。
+// 第一支已点亮录音预备的乐器轨（0 = 没有）。
 // 顺序遍历 Tracks 子树，取第一个 armed 的乐器轨 —— 录制目标解析的兜底用。
 int ProjectModel::GetFirstArmedInstrumentTrackId() const noexcept
 {
@@ -743,7 +742,7 @@ int ProjectModel::GetFirstArmedInstrumentTrackId() const noexcept
             && (bool) track.getProperty (kPropTrackArmed, false))
             return (int) track.getProperty (kPropTrackId);
 
-        // 第 103 轮 d：pattern 内乐器轨也参与"录到哪一轨"的兜底选择。
+        // d：pattern 内乐器轨也参与"录到哪一轨"的兜底选择。
         const auto clips = track.getChildWithName (kNodeClips);
         if (! clips.isValid())
             continue;
@@ -815,8 +814,7 @@ void ProjectModel::BeginUndoTransaction (const juce::String& name)
 }
 
 //==============================================================================
-// 第 98 轮：撤销事务自动分组。
-//
+// 撤销事务自动分组。
 // JUCE 的 UndoManager::perform 不是 virtual，ValueTree::setProperty 会把
 // 所有连续写入塞进当前事务；只有 beginNewTransaction 才能切开。
 // 显式 BeginUndoTransaction 仍是最高优先级（调用后下一次 IfIdle 会因为
@@ -830,14 +828,14 @@ void ProjectModel::BeginUndoTransactionIfIdle (const juce::String& name)
     if (_last_undo_action_ms == 0 || timed_out || different_action)
     {
         _undo_manager.beginNewTransaction (name);
-        RecordOperation (name);   // 第 161 轮：只有真的切了新事务才记一条
+        RecordOperation (name);   // 只有真的切了新事务才记一条
     }
     _last_undo_action_ms = now;
     _last_undo_action_name = name;
 }
 
 //==============================================================================
-// 第 161 轮：操作清单（用户 P0-5，并要求"能持久化"）。
+// 操作清单（用户 P0-5，并要求"能持久化"）。
 // 内存里保留最近 kMaxOperationLog 条；宿主钩子负责追加到 .jsonl。
 //==============================================================================
 void ProjectModel::RecordOperation (const juce::String& text)

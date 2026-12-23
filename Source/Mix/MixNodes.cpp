@@ -8,8 +8,7 @@
 
 #include <cmath>
 //==============================================================================
-// MixEngine 的**公开节点 / 连线 API**（第 20 轮从 MixEngine.cpp 拆出）。
-//
+// MixEngine 的**公开节点 / 连线 API**（从 MixEngine.cpp 拆出）。
 // 内容：广播总线（sender/receiver 注册、清理、双缓冲交换）、插件节点的装载与
 // 移除、模型节点到图节点的增删连线入口，以及 UI 侧要用的节点查询/参数/电平 API。
 // 全部在**消息线程**调用；与音频线程之间只靠 _graph_lock 隔离。
@@ -19,14 +18,14 @@
 namespace august {
 
 //==============================================================================
-// 广播（第 4 轮）
+// 广播
 //==============================================================================
 void MixEngine::RegisterBroadcastSenders (int track_id, const NodeGraphModel& graph_model,
                                           MixError& first_error)
 {
     for (const auto& entry : graph_model.GetNodes())
     {
-        // 第 112 轮：MIDI 发送器走同一套标签注册/双缓冲总线。
+        // MIDI 发送器走同一套标签注册/双缓冲总线。
         if (entry.second.type != MixNodeType::kBroadcastSender
             && entry.second.type != MixNodeType::kMidiSender)
             continue;
@@ -105,7 +104,7 @@ void MixEngine::BindBroadcastReceivers (int track_id, const NodeGraphModel& grap
     // 更新本轨道模型接收器节点的引擎引脚定义（输出类型跟随源））
     for (const auto& entry : graph_model.GetNodes())
     {
-        // 第 112 轮：MIDI 接收器也在这里绑定总线。
+        // MIDI 接收器也在这里绑定总线。
         if (entry.second.type != MixNodeType::kBroadcastReceiver
             && entry.second.type != MixNodeType::kMidiReceiver)
             continue;

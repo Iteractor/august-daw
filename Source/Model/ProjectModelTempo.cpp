@@ -1,13 +1,10 @@
 //==============================================================================
-// ProjectModel · 速度 / 拍号标记（第 141 轮）
-//
+// ProjectModel · 速度 / 拍号标记
 // 用户要求："让 BPM 和拍号的更改用在时间轴上标记的方法"。
-//
 // 存储分两处，**刻意不合并**：
-//   · 根属性 bpm / timeSigNum / timeSigDen = 0 拍那一段（旧工程、旧代码、TAP、
-//     自动化回写全部照旧写这三个值，一行都不用改）；
-//   · TempoMap 子节点 = 拍 > 0 的标记，每项一个 Tempo 子节点（beat/bpm/num/den）。
-//
+// · 根属性 bpm / timeSigNum / timeSigDen = 0 拍那一段（旧工程、旧代码、TAP、
+// 自动化回写全部照旧写这三个值，一行都不用改）；
+// · TempoMap 子节点 = 拍 > 0 的标记，每项一个 Tempo 子节点（beat/bpm/num/den）。
 // 好处：没有标记的工程，所有查询退化成"整首一个速度"，行为与改动前完全一致；
 // 有标记时，标记之前的部分也仍然由根属性决定，不会因为"多了一个节点"而变味。
 //==============================================================================
@@ -72,8 +69,7 @@ void ProjectModel::RebuildTempoMap()
 }
 
 //==============================================================================
-// 第 157 轮：有效 BPM 曲线的采样式积分。
-//
+// 有效 BPM 曲线的采样式积分。
 // 只含标记的 TempoMap::SecondsAt 不够 —— BPM 自动化命中时它完全没有那一段，
 // 于是"秒轴的小节线间隔 / 片段起点 / none 片段的真实秒数"全都会错。
 // 这里把 GetEffectiveBpmAt（唯一权威）在消息线程采样；采样点额外包含
@@ -82,11 +78,10 @@ void ProjectModel::RebuildTempoMap()
 void ProjectModel::RebuildTempoCurve()
 {
     //==========================================================================
-    // 第 163 轮（用户："一个 BPM 自动化新建第一个关键点会卡一下"）：
+    // （用户："一个 BPM 自动化新建第一个关键点会卡一下"）：
     // 旧实现每采一个点都调 GetEffectiveBpmAt() —— 那个函数**逐个轨道/片段扫树**
     // 并**现建一个 std::vector**。曲线按 0.25 拍采到 4096 拍 ≈ 1.6 万个点，
     // 于是"第一次出现控制点"的瞬间要做 1.6 万次树遍历 + 分配，直接卡一下。
-    //
     // 现在先把所有 BPM 自动化片段（区间 + 键）收集一次，再在 lambda 里纯算；
     // 与 GetEffectiveBpmAt 的优先级、映射（0..1 → 1..999 BPM）逐字一致，
     // 只是不再重复扫模型。
@@ -297,17 +292,15 @@ void ProjectModel::SetTimeSigAtPlayhead (int num, int den)
 
 //==============================================================================
 // 有效 BPM 唯一权威。
-//
-// 第 156 轮（用户："让 BPM 优先级为 Auto > 标记 > 根"）：
-// 第 150 轮曾把速度标记完全踢出 BPM（"BPM 只由自动化决定"），结果是
+// （用户："让 BPM 优先级为 Auto > 标记 > 根"）：
+// 曾把速度标记完全踢出 BPM（"BPM 只由自动化决定"），结果是
 // "在变拍标记上调 BPM 不影响播放速度，只改显示" —— 用户要的是标记真的生效。
 // 现在的优先级是三级：
-//   ① 该拍落在某个 "bpm" 自动化片段内 → 曲线值（0..1 → 1..999）；
-//   ② 否则该拍处有速度标记（>0 拍）→ 标记的 bpm；
-//   ③ 否则 → 顶栏根属性。
+// ① 该拍落在某个 "bpm" 自动化片段内 → 曲线值（0..1 → 1..999）；
+// ② 否则该拍处有速度标记（>0 拍）→ 标记的 bpm；
+// ③ 否则 → 顶栏根属性。
 // 引擎侧 ApplyAutomationForBlock 每块复位 _render_bpm 时用的是同一条规则
 //（先取地图的 BpmAt，自动化命中再覆盖），两边不会打架。
-//
 // 映射与引擎 ApplyAutomationForBlock 完全一致：曲线值 0..1 -> BPM 1..999。
 //==============================================================================
 double ProjectModel::GetBpmIgnoringAutomationAt (double beat) const
@@ -335,7 +328,7 @@ double ProjectModel::GetEffectiveBpmAt (double beat) const
                 continue;
 
             const int curve_mode = (int) clip.getProperty (kPropAutomationCurveMode, 0);
-            // 第 158 轮：BPM 曲线也可能带分段张力（拖控制点），必须走带张力的求值，
+            // BPM 曲线也可能带分段张力（拖控制点），必须走带张力的求值，
             // 否则"画出来的 BPM 曲线"和"真正跑的速度"会不一致。
             std::vector<august::AutomationKey> keys;
             const auto pts = clip.getChildWithName (kNodeAutomationPoints);
@@ -345,13 +338,11 @@ double ProjectModel::GetEffectiveBpmAt (double beat) const
                                   (double) point.getProperty (kPropAutomationPointTension, 0.0) });
 
             //==========================================================================
-            // 第 160 轮（用户："自动化一绑定 BPM 就崩"）：**空曲线必须当作"没有"**。
-            //
+            // （用户："自动化一绑定 BPM 就崩"）：**空曲线必须当作"没有"**。
             // 刚绑定、还没画任何控制点的 BPM 曲线，求值返回 0（没有任何点可用），
             // 映射成 BPM 就是 `1 + 0×998 = 1` —— 整个工程变成"一拍 60 秒"。
             // 于是 TempoCurve 积分出天文数字的秒数，下游按秒算样本数时直接溢出
             // （十几 GB 的缓冲 / 整数回绕），表现就是"一绑定就崩"。
-            //
             // 正确语义：没有控制点 = 这条曲线还不存在，落到下一级（速度标记 / 根值）。
             //==========================================================================
             if (keys.empty())
@@ -364,7 +355,7 @@ double ProjectModel::GetEffectiveBpmAt (double beat) const
     }
 
     // ② 速度标记：points[0] 是根值的镜像（beat = 0），所以 > 0 拍的点才是"标记"。
-    //    BpmAt 会返回该拍所在那一段的 bpm（段起点就是这个标记）。
+    // BpmAt 会返回该拍所在那一段的 bpm（段起点就是这个标记）。
     const auto& point = _tempo_map.At (beat);
     if (point.beat > TempoMap::kEps)
         return TempoMap::ClampBpm (point.bpm);

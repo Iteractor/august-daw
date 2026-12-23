@@ -13,7 +13,7 @@ namespace august {
 //==============================================================================
 namespace
 {
-// 第 112 轮截图自查：Label / TextEditor / Slider 的文字色不能靠默认 LnF
+// 截图自查：Label / TextEditor / Slider 的文字色不能靠默认 LnF
 // （浅色主题下会是白字压浅底，直接看不见）。统一按当前主题设。
 inline void ApplyTextColours (juce::Component& host, const ui::ThemePalette& t)
 {
@@ -43,7 +43,7 @@ inline void ApplyTextColours (juce::Component& host, const ui::ThemePalette& t)
             button->setColour (juce::TextButton::textColourOffId, t.text);
             button->setColour (juce::TextButton::buttonColourId, t.control_bg);
         }
-        // 第 112 轮：宏行里还有动态生成的调制/绑定行，必须递归下去。
+        // 宏行里还有动态生成的调制/绑定行，必须递归下去。
         ApplyTextColours (*child, t);
     }
 }
@@ -53,22 +53,19 @@ constexpr int kLineHeight = 26;
 constexpr int kLabelWidth = 92;
 
 //==============================================================================
-// 第 116 轮（用户："宏绑定参数要用和自动化绑定参数一样的方式，不要全部列出"）。
-//
+// （用户："宏绑定参数要用和自动化绑定参数一样的方式，不要全部列出"）。
 // 原来这里把所有轨道、所有节点的所有参数拍平成一个长菜单（几十上百条，
 // 插件参数一多就根本找不到）。现在改成**与自动化编辑器同一套分组**：
-//   最近使用 / 轨道推子（音量·声像）/ 每条轨道一个「插件：xxx」子菜单。
+// 最近使用 / 轨道推子（音量·声像）/ 每条轨道一个「插件：xxx」子菜单。
 // 枚举口径仍然和自动化一致（主树 + pattern 内嵌套轨道），只是多带了
 // track / 是否推子的信息，用来决定放进哪个子菜单，显示文本只保留参数名。
-//
 // 菜单 id 规则（整个菜单树共用一套 id 空间，必须全局唯一）：
-//   100 + 该目标在 items 里的下标 = 所有可绑定目标（推子与插件参数共用同一空间）
-//   100000 + i                   = 最近使用列表里的第 i 条
-//
-// ★ 第 151 轮修复：旧版推子用 100+i、插件用 200+i，i 是同一个 items 的下标。
-//   目标一多（items.size() > 100，VST3 参数几十上百条很常见）两段区间就重叠：
-//   后面轨道的推子 id 落进 >=200，被回调的插件分支先吃掉 —— 表现为
-//   "除了乐器1以外的轨道推子都绑不上"。现在两类共用 100+i，下标即 id，不再分段。
+// 100 + 该目标在 items 里的下标 = 所有可绑定目标（推子与插件参数共用同一空间）
+// 100000 + i                   = 最近使用列表里的第 i 条
+// ★ 修复：旧版推子用 100+i、插件用 200+i，i 是同一个 items 的下标。
+// 目标一多（items.size() > 100，VST3 参数几十上百条很常见）两段区间就重叠：
+// 后面轨道的推子 id 落进 >=200，被回调的插件分支先吃掉 —— 表现为
+// "除了乐器1以外的轨道推子都绑不上"。现在两类共用 100+i，下标即 id，不再分段。
 //==============================================================================
 struct TargetItem
 {
@@ -164,7 +161,7 @@ public:
     MacroRow (MacroWindowContent& owner, int macro_id)
         : _owner (owner), _id (macro_id)
     {
-        // 第 123 轮：勾选框无意义，改成显示固定编号（改名不变）。
+        // 勾选框无意义，改成显示固定编号（改名不变）。
         _id_label.setText (juce::String (u8"#") + juce::String (_id), juce::dontSendNotification);
         _id_label.setJustificationType (juce::Justification::centredLeft);
         addAndMakeVisible (_id_label);
@@ -200,7 +197,7 @@ public:
         _value.setJustificationType (juce::Justification::centredRight);
         addAndMakeVisible (_value);
 
-        // 第 114 轮：被调制 = 一条函数表达式（#编号变量，改名不变编号）。
+        // 被调制 = 一条函数表达式（#编号变量，改名不变编号）。
         _expr_lbl.setText (juce::String (u8"表达式"), juce::dontSendNotification);
         _expr_lbl.setJustificationType (juce::Justification::centredRight);
         addAndMakeVisible (_expr_lbl);
@@ -226,7 +223,7 @@ public:
 
     void mouseDown (const juce::MouseEvent& event) override
     {
-        // 第 123 轮：勾选框删掉后，点行的空白处也能选中这个宏。
+        // 勾选框删掉后，点行的空白处也能选中这个宏。
         // 子控件（名称输入框 / 滑杆 / 按钮）自己会消费事件，不会误触。
         if (! event.mods.isPopupMenu())
             _owner.SetSelected (_id);
@@ -336,7 +333,7 @@ private:
         }
         else
         {
-            // 第 123 轮：不显示常驻语法说明（说明书里有）；只在出错时给红字。
+            // 不显示常驻语法说明（说明书里有）；只在出错时给红字。
         }
         _expr_err.setText (msg, juce::dontSendNotification);
         _expr_err.setColour (juce::Label::textColourId,
@@ -378,7 +375,7 @@ private:
         }
         menu.addSeparator();
         menu.addItem (900, juce::String (u8"＋ 常数（加/减一个固定百分比）"));
-        menu.showMenuAsync (juce::PopupMenu::Options(), [this, &macros] (int r)
+        menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this), [this, &macros] (int r)
         {
             juce::ignoreUnused (macros);
             if (r <= 0)
@@ -417,13 +414,13 @@ private:
 
     void ShowAddBindMenu()
     {
-        // 第 116 轮：与自动化绑定同一套分组菜单（最近使用 / 轨道推子 / 每轨插件）。
+        // 与自动化绑定同一套分组菜单（最近使用 / 轨道推子 / 每轨插件）。
         std::vector<TargetItem> items;
         CollectBindTargets (_owner.GetModel(), _owner.GetEngine(), items);
 
         juce::PopupMenu menu;
 
-        // 第 123 轮：与旋钮绑定菜单同一套逻辑 —— 最近控制直接列在第一层，
+        // 与旋钮绑定菜单同一套逻辑 —— 最近控制直接列在第一层，
         // 不用再进一层子菜单。
         const auto& recent = RecentMacroTargets();
         if (! recent.empty())
@@ -445,7 +442,7 @@ private:
                 menu.addSubMenu (juce::String (u8"轨道推子"), fader_menu);
         }
 
-        // 第 123 轮（用户："展示全部参数的入口深一点，太卡了"）：
+        // （用户："展示全部参数的入口深一点，太卡了"）：
         // 插件参数不再按轨道直接铺在第一层，统一收进「全部参数」里再按轨道分组。
         {
             std::vector<int> track_order;
@@ -488,7 +485,7 @@ private:
             menu.addSubMenu (juce::String (u8"（空）"), empty);
         }
 
-        menu.showMenuAsync (juce::PopupMenu::Options(), [this, items] (int r)
+        menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this), [this, items] (int r)
         {
             if (r <= 0)
                 return;
@@ -508,7 +505,7 @@ private:
             }
             else if (r >= 100)
             {
-                // 第 151 轮：推子与插件参数共用 100+i。旧版这里按 200/100 分段，
+                // 推子与插件参数共用 100+i。旧版这里按 200/100 分段，
                 // 目标数超过 100 时后面轨道的推子会被插件分支误吞。
                 const int idx = r - 100;
                 if (idx >= 0 && idx < (int) items.size())
@@ -667,7 +664,7 @@ private:
         const auto* macro = _owner.GetModel().GetMacroBank().Find (_id);
         if (macro == nullptr)
             return;
-        // 第 114 轮：调制行已由表达式输入框取代；旧 ModLine 类保留但不再实例化。
+        // 调制行已由表达式输入框取代；旧 ModLine 类保留但不再实例化。
         for (int i = 0; i < (int) macro->bindings.size(); ++i)
         {
             auto* line = new BindLine (*this, i, macro->bindings[(size_t) i].target);
@@ -709,7 +706,7 @@ MacroWindowContent::MacroWindowContent (ProjectModel& model, AudioEngine& engine
     addAndMakeVisible (_title);
     addAndMakeVisible (_manual_button);
 
-    // 第 119 轮（用户：解释性小字全部删掉，说明书里有）：这一行不再显示。
+    // （用户：解释性小字全部删掉，说明书里有）：这一行不再显示。
 
     _add_button.onClick = [this] { AddMacro(); };
     _remove_button.onClick = [this] { RemoveSelected(); };
@@ -717,7 +714,7 @@ MacroWindowContent::MacroWindowContent (ProjectModel& model, AudioEngine& engine
     addAndMakeVisible (_remove_button);
     ApplyTextColours (*this, t);
 
-    // 第 112 轮：不能只靠 timer —— 离屏 / 隐藏窗口不跑消息循环时 timer 不触发，
+    // 不能只靠 timer —— 离屏 / 隐藏窗口不跑消息循环时 timer 不触发，
     // 换主题后控件会留着上一套配色（浅色输入框压深色底）。主题变更即时回调 + SafePointer。
     juce::Component::SafePointer<MacroWindowContent> safe (this);
     ui::Theme::AddChangeListener ([safe]() mutable

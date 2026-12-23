@@ -30,7 +30,7 @@ void CollectFromTrack (ProjectModel& model, const juce::ValueTree& track,
     if (track_id <= 0)
         return;
 
-    // ① 轨道级插件（第 9 轮前的旧工程；节点图权威时这里通常已被清掉）。
+    // ① 轨道级插件（前的旧工程；节点图权威时这里通常已被清掉）。
     if (track.hasProperty (kPropPluginName)
         && ! (bool) track.getProperty (kPropPluginValid, true))
     {
@@ -84,7 +84,7 @@ std::vector<juce::File> CollectPluginFiles (const std::vector<juce::File>& dirs)
 
     for (const auto& dir : dirs)
     {
-        // 第 140 轮：VST3 包在 Windows 上是**目录**，但个别安装器会放单文件 .vst3 ——
+        // VST3 包在 Windows 上是**目录**，但个别安装器会放单文件 .vst3 ——
         // 旧代码只找目录，单文件那种就永远"找不到"。这里两种都收。
         juce::Array<juce::File> bundles;
         dir.findChildFiles (bundles, juce::File::findFilesAndDirectories, true, "*.vst3");
@@ -99,7 +99,7 @@ std::vector<juce::File> CollectPluginFiles (const std::vector<juce::File>& dirs)
 
 #if AUGUST_VST2_ENABLED
         // VST2 / 旧格式：只收目录外层的 .dll，跳过 .vst3 包内部的二进制。
-        // 第 177 轮：只在 VST2 构建里找 .dll（否则"寻找缺失插件"会列出永远装不进的候选）。
+        // 只在 VST2 构建里找 .dll（否则"寻找缺失插件"会列出永远装不进的候选）。
         juce::Array<juce::File> dlls;
         dir.findChildFiles (dlls, juce::File::findFiles, true, "*.dll");
         for (const auto& f : dlls)
@@ -196,7 +196,7 @@ std::vector<RelocatedPlugin> FindRelocationsIn (
             by_name = true;
         }
 
-        // 多个候选绝不替用户选 —— 选错插件比不修更糟（第 9 轮 Vital→Bouncer）。
+        // 多个候选绝不替用户选 —— 选错插件比不修更糟（ Vital→Bouncer）。
         if (matches.size() != 1)
             continue;
 
@@ -205,7 +205,7 @@ std::vector<RelocatedPlugin> FindRelocationsIn (
         item.new_identifier = matches.front().getFullPathName();
         item.matched_by_name = by_name;
 
-        // 第 140 轮：路径没变也要给候选 —— 文件就在原处却加载失败，
+        // 路径没变也要给候选 —— 文件就在原处却加载失败，
         // 最常见的原因是插件升级后内部 UID 变了。旧代码在这里 continue，
         // 于是"插件明明在那里"却永远对不上。回写后由引擎在同一文件内按名字重对。
         if (item.new_identifier.equalsIgnoreCase (ref.identifier))
@@ -267,7 +267,7 @@ int ApplyRelocations (ProjectModel& model, const std::vector<RelocatedPlugin>& f
             auto info = *current;      // 复制：状态/UID/名字一个都不能丢
             info.identifier = item.new_identifier;
             info.valid = true;
-            // 第 137 轮：手动匹配到"不同 UID"的文件时，按用户的决定改写 UID；
+            // 手动匹配到"不同 UID"的文件时，按用户的决定改写 UID；
             // 旧状态是给另一个插件写的，留着反而可能让新插件崩，直接清掉。
             if (item.new_uid != 0)
                 info.uid = item.new_uid;

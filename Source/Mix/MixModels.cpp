@@ -28,30 +28,30 @@ bool IsUtilityNodeType (MixNodeType type) noexcept
         case MixNodeType::kPitch:
         case MixNodeType::kAudioInput:
         case MixNodeType::kAudioOutput:
-        // 第 38 轮：推子（音量+声像）也是一个普通内置 DSP 节点。
+        // 推子（音量+声像）也是一个普通内置 DSP 节点。
         case MixNodeType::kFader:
-        // 第 40 轮：极性翻转（相位 180°）。
+        // 极性翻转（相位 180°）。
         case MixNodeType::kPolarity:
-        // 第 112 轮：暂存释放 + MIDI 事件处理（收发器有独立处理器，也归内置节点）。
+        // 暂存释放 + MIDI 事件处理（收发器有独立处理器，也归内置节点）。
         case MixNodeType::kHoldMs:
         case MixNodeType::kHoldBeats:
         case MixNodeType::kMidiTranspose:
         case MixNodeType::kMidiNormalize:
         case MixNodeType::kMidiSender:
         case MixNodeType::kMidiReceiver:
-        // 第 145 轮（批次 1）：内置混音处理三件套（EQ / 压缩 / 混响）。
+        // （批次 1）：内置混音处理三件套（EQ / 压缩 / 混响）。
         case MixNodeType::kEq:
         case MixNodeType::kCompressor:
         case MixNodeType::kReverb:
-        // 第 148 轮（批次 4）：内置采样器（收 MIDI 的内置乐器，也是 UtilityNodeProcessor）。
+        // （批次 4）：内置采样器（收 MIDI 的内置乐器，也是 UtilityNodeProcessor）。
         case MixNodeType::kSampler:
-        // 第 153 轮：原生 SF2 采样器（同一个处理器，专用 kind）。
+        // 原生 SF2 采样器（同一个处理器，专用 kind）。
         case MixNodeType::kSf2:
-        // 第 154 轮：内置乐器 3x Osc（同样收 MIDI）。
+        // 内置乐器 3x Osc（同样收 MIDI）。
         case MixNodeType::kOsc3:
-        // 第 156 轮：内置乐器 Bit Invader（波表合成器，同样收 MIDI）。
+        // 内置乐器 Bit Invader（波表合成器，同样收 MIDI）。
         case MixNodeType::kBitInvader:
-        // 第 176 轮：内置限幅器。
+        // 内置限幅器。
         case MixNodeType::kLimiter:
             return true;
         default:
@@ -69,7 +69,7 @@ std::vector<NodeParamDef> GetNodeParamDefs (MixNodeType type)
             for (int i = 0; i < 16; ++i)
             {
                 NodeParamDef def;
-                def.name = "Gain " + juce::String (i + 1);
+                def.name = juce::String (u8"输入 ") + juce::String (i + 1) + juce::String (u8" 增益");
                 def.min_value = -60.0;
                 def.max_value = 12.0;
                 def.step = 0.1;
@@ -83,7 +83,7 @@ std::vector<NodeParamDef> GetNodeParamDefs (MixNodeType type)
             for (int i = 0; i < 15; ++i)
             {
                 NodeParamDef def;
-                def.name = "Xover " + juce::String (i + 1);
+                def.name = juce::String (u8"分频 ") + juce::String (i + 1);
                 def.min_value = 20.0;
                 def.max_value = 20000.0;
                 def.step = 1.0;
@@ -93,92 +93,92 @@ std::vector<NodeParamDef> GetNodeParamDefs (MixNodeType type)
             }
             break;
         case MixNodeType::kVolumeLin:
-            defs.push_back ({ "Gain (x)", 0.0, 2.0, 0.01, 1.0, "" });
+            defs.push_back ({ juce::String (u8"增益（倍数）"), 0.0, 2.0, 0.01, 1.0, "" });
             break;
         case MixNodeType::kVolumeDB:
-            defs.push_back ({ "Gain", -60.0, 24.0, 0.1, 0.0, "dB" });
+            defs.push_back ({ juce::String (u8"增益"), -60.0, 24.0, 0.1, 0.0, "dB" });
             break;
         case MixNodeType::kBalance:
-            defs.push_back ({ "Balance", -1.0, 1.0, 0.01, 0.0, "" });
+            defs.push_back ({ juce::String (u8"平衡"), -1.0, 1.0, 0.01, 0.0, "" });
             break;
         case MixNodeType::kPan:
-            defs.push_back ({ "Pan", -1.0, 1.0, 0.01, 0.0, "" });
+            defs.push_back ({ juce::String (u8"声像"), -1.0, 1.0, 0.01, 0.0, "" });
             break;
         case MixNodeType::kDelayMs:
-            // 第 26 轮（用户报告"delay 完全没效果"）：原来是**纯延迟线**，
+            // （用户报告"delay 完全没效果"）：原来是**纯延迟线**，
             // 默认 0ms 且没有湿度/反馈 —— 加了节点不改参数就听不出任何区别，
             // 对持续音源来说"整体后移"也几乎听不出来。改成主流 DAW 的回声延迟：
             // Delay（时间）+ Mix（干/湿）+ Feedback（重复次数），
             // 并给出开箱可听的默认值（250ms / 35% / 30%）。
             // 旧工程只存了 1 个参数值；读取按索引且有界（ProjectModel.cpp:434），
             // 新增的 Mix/Feedback 自动落到默认值，不会出错。
-            defs.push_back ({ "Delay", 0.0, 5000.0, 0.01, 250.0, "ms" });
-            defs.push_back ({ "Mix", 0.0, 1.0, 0.01, 0.35, "" });
-            defs.push_back ({ "Feedback", 0.0, 0.95, 0.01, 0.30, "" });
+            defs.push_back ({ juce::String (u8"延迟"), 0.0, 5000.0, 0.01, 250.0, "ms" });
+            defs.push_back ({ juce::String (u8"干湿比"), 0.0, 1.0, 0.01, 0.35, "" });
+            defs.push_back ({ juce::String (u8"反馈"), 0.0, 0.95, 0.01, 0.30, "" });
             break;
         case MixNodeType::kDelayBeats:
-            defs.push_back ({ "Delay", 0.03125, 32.0, 0.03125, 1.0, "beats" });
-            defs.push_back ({ "Mix", 0.0, 1.0, 0.01, 0.35, "" });
-            defs.push_back ({ "Feedback", 0.0, 0.95, 0.01, 0.30, "" });
+            defs.push_back ({ juce::String (u8"延迟"), 0.03125, 32.0, 0.03125, 1.0, "beats" });
+            defs.push_back ({ juce::String (u8"干湿比"), 0.0, 1.0, 0.01, 0.35, "" });
+            defs.push_back ({ juce::String (u8"反馈"), 0.0, 0.95, 0.01, 0.30, "" });
             break;
         //======================================================================
-        // 第 112 轮（用户："Delay 是指把一个音频信号存在那里，等一段时间再释放，
+        // （用户："Delay 是指把一个音频信号存在那里，等一段时间再释放，
         // 而不是像常规语境的 Delay 效果"）：
-        //   hold = 把输入写进缓冲，等 Hold 时间后把**那一份**原样放出来。
-        //   ★ 无干声直通、无反馈、不重复 —— 与旧 delay（dry/wet + feedback 回声）
-        //     是两种完全不同的效果。冲激输入只会在 Hold 处出现一次。
-        //   参数只有 2 个：Hold 时间 + Level 释放电平。旧工程的 3 个参数
-        //   （Delay/Mix/Feedback）在加载时显式迁移成 [Hold, 1.0]。
+        // hold = 把输入写进缓冲，等 Hold 时间后把**那一份**原样放出来。
+        // ★ 无干声直通、无反馈、不重复 —— 与旧 delay（dry/wet + feedback 回声）
+        // 是两种完全不同的效果。冲激输入只会在 Hold 处出现一次。
+        // 参数只有 2 个：Hold 时间 + Level 释放电平。旧工程的 3 个参数
+        // （Delay/Mix/Feedback）在加载时显式迁移成 [Hold, 1.0]。
         //======================================================================
         case MixNodeType::kHoldMs:
-            defs.push_back ({ "Hold", 0.0, 5000.0, 0.01, 250.0, "ms" });
-            defs.push_back ({ "Level", 0.0, 1.0, 0.01, 1.0, "" });
+            defs.push_back ({ juce::String (u8"暂存时间"), 0.0, 5000.0, 0.01, 250.0, "ms" });
+            defs.push_back ({ juce::String (u8"释放电平"), 0.0, 1.0, 0.01, 1.0, "" });
             break;
         case MixNodeType::kHoldBeats:
-            defs.push_back ({ "Hold", 0.03125, 32.0, 0.03125, 1.0, "beats" });
-            defs.push_back ({ "Level", 0.0, 1.0, 0.01, 1.0, "" });
+            defs.push_back ({ juce::String (u8"暂存时间"), 0.03125, 32.0, 0.03125, 1.0, "beats" });
+            defs.push_back ({ juce::String (u8"释放电平"), 0.0, 1.0, 0.01, 1.0, "" });
             break;
-        // 第 112 轮：MIDI 事件处理参数。
+        // MIDI 事件处理参数。
         case MixNodeType::kMidiTranspose:
-            defs.push_back ({ "Semitones", -24.0, 24.0, 1.0, 0.0, "st" });
+            defs.push_back ({ juce::String (u8"半音"), -24.0, 24.0, 1.0, 0.0, "st" });
             break;
         case MixNodeType::kMidiNormalize:
-            defs.push_back ({ "Note", 0.0, 127.0, 1.0, 60.0, "" });
-            defs.push_back ({ "Velocity", 1.0, 127.0, 1.0, 100.0, "" });
-            defs.push_back ({ "Fix Pitch", 0.0, 1.0, 1.0, 1.0, "" });
-            defs.push_back ({ "Fix Velocity", 0.0, 1.0, 1.0, 1.0, "" });
+            defs.push_back ({ juce::String (u8"目标音符"), 0.0, 127.0, 1.0, 60.0, "" });
+            defs.push_back ({ juce::String (u8"目标力度"), 1.0, 127.0, 1.0, 100.0, "" });
+            defs.push_back ({ juce::String (u8"固定音高"), 0.0, 1.0, 1.0, 1.0, "" });
+            defs.push_back ({ juce::String (u8"固定力度"), 0.0, 1.0, 1.0, 1.0, "" });
             break;
         case MixNodeType::kProbe:
-            defs.push_back ({ "Listen", 0.0, 1.0, 1.0, 0.0, "" });
+            defs.push_back ({ juce::String (u8"监听"), 0.0, 1.0, 1.0, 0.0, "" });
             break;
         case MixNodeType::kPitch:
-            // 第 19 轮（用户问题 6）：单位为**音分**（cent），100 音分 = 半音；
+            // （用户问题 6）：单位为**音分**（cent），100 音分 = 半音；
             // 范围 ±2400 音分（±2 个八度）——再宽移调算法会明显破碎。
-            defs.push_back ({ "Pitch", -2400.0, 2400.0, 1.0, 0.0, "cents" });
+            defs.push_back ({ juce::String (u8"音高"), -2400.0, 2400.0, 1.0, 0.0, "cents" });
             break;
         case MixNodeType::kAudioInput:
-            defs.push_back ({ "Input Gain", -60.0, 24.0, 0.1, 0.0, "dB" });
+            defs.push_back ({ juce::String (u8"输入增益"), -60.0, 24.0, 0.1, 0.0, "dB" });
             break;
         case MixNodeType::kAudioOutput:
-            defs.push_back ({ "Output Gain", -60.0, 24.0, 0.1, 0.0, "dB" });
+            defs.push_back ({ juce::String (u8"输出增益"), -60.0, 24.0, 0.1, 0.0, "dB" });
             break;
         case MixNodeType::kFader:
-            // 第 38 轮：推子 = 音量 + 声像两参数（与轨道推子同一套数学与量纲）。
+            // 推子 = 音量 + 声像两参数（与轨道推子同一套数学与量纲）。
             // 索引 0 = 音量（dB，-inf..+24），索引 1 = 声像（-1 全左 .. +1 全右）。
-            // 第 40 轮（用户要求）：再加索引 2 = 音高（半音），**由弯音轮推动**。
+            // （用户要求）：再加索引 2 = 音高（半音），**由弯音轮推动**。
             // 单位取半音而不是音分："演奏时随手推的弯音"用半音乐手才读得懂。
-            // 第 176 轮（用户："让Fader的音量是0%到200%，其他vol节点不变"）：
+            // （用户："让Fader的音量是0%到200%，其他vol节点不变"）：
             // 推子音量上限从 +24 dB（1585%）收到 +6.02 dB（= 线性 ×2 = 200%）。
             // 其他 vol 节点（kVolumeLin 0..2、kVolumeDB -60..+24 dB）保持不变。
-            defs.push_back ({ "Volume", -60.0, 6.0206, 0.01, 0.0, "dB" });
-            defs.push_back ({ "Pan", -1.0, 1.0, 0.01, 0.0, "" });
-            defs.push_back ({ "Pitch", -24.0, 24.0, 0.01, 0.0, "st" });
+            defs.push_back ({ juce::String (u8"音量"), -60.0, 6.0206, 0.01, 0.0, "dB" });
+            defs.push_back ({ juce::String (u8"声像"), -1.0, 1.0, 0.01, 0.0, "" });
+            defs.push_back ({ juce::String (u8"音高"), -24.0, 24.0, 0.01, 0.0, "st" });
             break;
         //======================================================================
-        // 第 145 轮（批次 1）：内置混音处理三件套。
-        //   eq   = 低架 + 中峰 + 高架（增益 0 dB 的那一段 DSP 直通，见 MixProcDsp.cpp）
-        //   comp = 前馈零延迟压缩器（第 2 批才做 lookahead + PDC）
-        //   rvrb = Freeverb + 预延迟（干湿为线性交叉，详见 DSP 实现）
+        // （批次 1）：内置混音处理三件套。
+        // eq   = 低架 + 中峰 + 高架（增益 0 dB 的那一段 DSP 直通，见 MixProcDsp.cpp）
+        // comp = 前馈零延迟压缩器（第 2 批才做 lookahead + PDC）
+        // rvrb = Freeverb + 预延迟（干湿为线性交叉，详见 DSP 实现）
         //======================================================================
         case MixNodeType::kEq:
             defs.push_back ({ juce::String (u8"低频增益"), -18.0, 18.0, 0.1, 0.0, "dB" });
@@ -205,11 +205,11 @@ std::vector<NodeParamDef> GetNodeParamDefs (MixNodeType type)
             defs.push_back ({ juce::String (u8"干湿"), 0.0, 1.0, 0.01, 0.25, "" });
             break;
         //======================================================================
-        // 第 176 轮（用户："做内置limiter"）：内置限幅器。
-        //   索引 0 = 阈值（同时就是输出上限，dB）
-        //   索引 1 = 释放（ms）
-        //   索引 2 = 补偿增益（dB，先进限幅器再削顶，等价于"驱动量"）
-        //   ★ 零延迟：瞬时压下、按释放时间回升，保证**逐样本**不超过阈值。
+        // （用户："做内置limiter"）：内置限幅器。
+        // 索引 0 = 阈值（同时就是输出上限，dB）
+        // 索引 1 = 释放（ms）
+        // 索引 2 = 补偿增益（dB，先进限幅器再削顶，等价于"驱动量"）
+        // ★ 零延迟：瞬时压下、按释放时间回升，保证**逐样本**不超过阈值。
         //======================================================================
         case MixNodeType::kLimiter:
             defs.push_back ({ juce::String (u8"阈值"), -36.0, 0.0, 0.1, -6.0, "dB" });
@@ -217,10 +217,10 @@ std::vector<NodeParamDef> GetNodeParamDefs (MixNodeType type)
             defs.push_back ({ juce::String (u8"补偿增益"), 0.0, 24.0, 0.1, 0.0, "dB" });
             break;
         //======================================================================
-        // 第 148 轮（批次 4）：内置采样器。
-        //   samp = 单采样槽（路径存在节点 plugin.identifier，照插件节点的存法）
-        //          + 音符移调（NoteOn 与根音差值映射到跨度范围内）+ ADSR + 循环。
-        //   音高跨度 = 根音上下各 span 半音（超出夹住），线性插值重采样。
+        // （批次 4）：内置采样器。
+        // samp = 单采样槽（路径存在节点 plugin.identifier，照插件节点的存法）
+        // + 音符移调（NoteOn 与根音差值映射到跨度范围内）+ ADSR + 循环。
+        // 音高跨度 = 根音上下各 span 半音（超出夹住），线性插值重采样。
         //======================================================================
         case MixNodeType::kSampler:
             defs.push_back ({ juce::String (u8"根音"), 24.0, 96.0, 1.0, 60.0, "" });
@@ -231,16 +231,16 @@ std::vector<NodeParamDef> GetNodeParamDefs (MixNodeType type)
             defs.push_back ({ juce::String (u8"循环"), 0.0, 1.0, 1.0, 0.0, "" });
             break;
         //======================================================================
-        // 第 153 轮：原生 SF2 采样器。
-        //   sf2 = SoundFont 2 播放器（路径 + bank + program 存在节点 plugin）。
-        //         音高/循环/包络全部来自音色库的 zone 定义，这里只留两项
-        //         用户真的会去动的：总增益、释音倍率（缩短尾巴做 layering）。
+        // 原生 SF2 采样器。
+        // sf2 = SoundFont 2 播放器（路径 + bank + program 存在节点 plugin）。
+        // 音高/循环/包络全部来自音色库的 zone 定义，这里只留两项
+        // 用户真的会去动的：总增益、释音倍率（缩短尾巴做 layering）。
         //======================================================================
         case MixNodeType::kSf2:
-            // 第 166 轮（用户："SF2 采样器没有和其他有统一标准（ADSR）"）：
+            // （用户："SF2 采样器没有和其他有统一标准（ADSR）"）：
             // 0..1 是两个原有参数（**顺序不能动** —— 老工程按位置存参数值），
             // 2..5 是新加的统一 ADSR，名字/单位与 3x Osc、Bit Invader 完全一致。
-            //   默认 0 / 0 / 1 / 0 = 完全跟随音色库自带包络（升级不改变老工程听感）。
+            // 默认 0 / 0 / 1 / 0 = 完全跟随音色库自带包络（升级不改变老工程听感）。
             defs.push_back ({ juce::String (u8"增益"), -24.0, 24.0, 0.1, 0.0, "dB" });
             defs.push_back ({ juce::String (u8"释音倍率"), 0.1, 10.0, 0.01, 1.0, "x" });
             defs.push_back ({ juce::String (u8"起音"), 0.0, 2000.0, 1.0, 0.0, "ms" });
@@ -249,15 +249,15 @@ std::vector<NodeParamDef> GetNodeParamDefs (MixNodeType type)
             defs.push_back ({ juce::String (u8"释音"), 0.0, 6000.0, 1.0, 0.0, "ms" });
             break;
         //======================================================================
-        // 第 154 轮：3x Osc（三振荡器内置乐器）。
-        //   参数顺序 = DSP 分支里的硬编码下标，两者必须同步（改动要一起改）：
-        //     0..2   OSC1 波形 / 音量 / 半音
-        //     3..5   OSC2 波形 / 音量 / 半音
-        //     6..8   OSC3 波形 / 音量 / 半音
-        //     9..12  ADSR（起音 / 衰减 / 持续 / 释音）
-        //     13     总增益
-        //   波形：0 正弦 / 1 三角 / 2 锯齿 / 3 方波 / 4 噪声。
-        //   默认 = 两个锯齿轻微失谐 + 一个三角，出箱即可听（不是"按了没声音")。
+        // 3x Osc（三振荡器内置乐器）。
+        // 参数顺序 = DSP 分支里的硬编码下标，两者必须同步（改动要一起改）：
+        // 0..2   OSC1 波形 / 音量 / 半音
+        // 3..5   OSC2 波形 / 音量 / 半音
+        // 6..8   OSC3 波形 / 音量 / 半音
+        // 9..12  ADSR（起音 / 衰减 / 持续 / 释音）
+        // 13     总增益
+        // 波形：0 正弦 / 1 三角 / 2 锯齿 / 3 方波 / 4 噪声。
+        // 默认 = 两个锯齿轻微失谐 + 一个三角，出箱即可听（不是"按了没声音")。
         //======================================================================
         case MixNodeType::kOsc3:
             defs.push_back ({ juce::String (u8"OSC1 波形"), 0.0, 4.0, 1.0, 2.0, "" });
@@ -276,17 +276,17 @@ std::vector<NodeParamDef> GetNodeParamDefs (MixNodeType type)
             defs.push_back ({ juce::String (u8"增益"), -24.0, 24.0, 0.1, -6.0, "dB" });
             break;
         //======================================================================
-        // 第 156 轮：Bit Invader（手绘波表合成器）。
-        //   参数顺序 = DSP 分支里的硬编码下标，两者必须同步：
-        //     0  周期（一个波形周期被量化成多少档）—— 越小越"糙"（8-bit 味）
-        //     1  插值（0 = 阶梯 / 1 = 线性）
-        //     2  音量
-        //     3  声像
-        //     4  移调（半音）
-        //     5  微调（音分）
-        //     6..9  ADSR（起音 / 衰减 / 持续 / 释音）
-        //     10 总增益
-        //   波表本身不在参数里（见 MixNode::wavetable）。
+        // Bit Invader（手绘波表合成器）。
+        // 参数顺序 = DSP 分支里的硬编码下标，两者必须同步：
+        // 0  周期（一个波形周期被量化成多少档）—— 越小越"糙"（8-bit 味）
+        // 1  插值（0 = 阶梯 / 1 = 线性）
+        // 2  音量
+        // 3  声像
+        // 4  移调（半音）
+        // 5  微调（音分）
+        // 6..9  ADSR（起音 / 衰减 / 持续 / 释音）
+        // 10 总增益
+        // 波表本身不在参数里（见 MixNode::wavetable）。
         //======================================================================
         case MixNodeType::kBitInvader:
             defs.push_back ({ juce::String (u8"周期"), 4.0, 1024.0, 1.0, 100.0, "" });
@@ -308,116 +308,69 @@ std::vector<NodeParamDef> GetNodeParamDefs (MixNodeType type)
 }
 
 //==============================================================================
-juce::String MixNodeTypeName (MixNodeType type)
+namespace
+{
+// （用户："内置插件命名格式与菜单要统一，现在中英文混杂太混乱"）：
+// 所有内置节点的显示名、类型名、新建菜单名、默认标题都走这一张表。
+juce::String BuiltinNodeName (MixNodeType type)
 {
     switch (type)
     {
-        case MixNodeType::kAudioIn:           return "Audio In";
-        case MixNodeType::kMidiIn:            return "Midi In";
-        case MixNodeType::kTrackAudioOut:     return "Track Audio Out";
-        case MixNodeType::kPluginFX:          return "Plugin FX";
-        case MixNodeType::kPluginInstrument:  return "Plugin Instrument";
-        case MixNodeType::kBroadcastSender:   return "Broadcast Sender";
-        case MixNodeType::kBroadcastReceiver: return "Broadcast Receiver";
-        case MixNodeType::kGroupAudioIn:      return "Group Audio In";
-        case MixNodeType::kGroupAudioOut:     return "Group Audio Out";
-        case MixNodeType::kCombine:           return "Combine";
-        case MixNodeType::kSplit:             return "Split";
-        case MixNodeType::kCrossover:         return "Crossover";
-        case MixNodeType::kSwap:              return "Swap";
-        case MixNodeType::kMonoFold:          return "Mono Fold";
-        case MixNodeType::kVolumeLin:         return "Volume Lin";
-        case MixNodeType::kVolumeDB:          return "Volume dB";
-        case MixNodeType::kBalance:           return "Balance";
-        case MixNodeType::kPan:               return "Pan";
-        case MixNodeType::kDelayMs:           return "Delay";
-        case MixNodeType::kDelayBeats:        return "Delay";
-        case MixNodeType::kMeter:             return "Meter";
-        case MixNodeType::kProbe:             return "Probe";
-        case MixNodeType::kEnv:               return "Envelope";
-        case MixNodeType::kPitch:             return "Pitch";
-        case MixNodeType::kAudioInput:           return "Audio Input";
-        case MixNodeType::kAudioOutput:          return "Audio Output";
-        case MixNodeType::kFader:                return "Fader";
-        case MixNodeType::kPolarity:             return "Polarity Invert";
-        case MixNodeType::kHoldMs:               return "Hold (ms)";
-        case MixNodeType::kHoldBeats:            return "Hold (beats)";
-        case MixNodeType::kMidiTranspose:        return "MIDI Transpose";
-        case MixNodeType::kMidiNormalize:        return "MIDI Normalize";
-        case MixNodeType::kMidiSender:           return "MIDI Sender";
-        case MixNodeType::kMidiReceiver:         return "MIDI Receiver";
-        // 第 145 轮（批次 1）：内置混音处理三件套。
-        case MixNodeType::kEq:                   return "EQ";
-        case MixNodeType::kCompressor:           return "Compressor";
-        case MixNodeType::kReverb:               return "Reverb";
-        // 第 148 轮（批次 4）：内置采样器。
-        case MixNodeType::kSampler:              return "Sampler";
-        // 第 153 轮：原生 SF2 采样器。
-        case MixNodeType::kSf2:                  return "SF2 Player";
-        // 第 154 轮：内置乐器 3x Osc。
-        case MixNodeType::kOsc3:                 return "3x Osc";
-        // 第 156 轮：内置乐器 Bit Invader。
-        case MixNodeType::kBitInvader:           return "Bit Invader";
-        // 第 176 轮：内置限幅器。
-        case MixNodeType::kLimiter:               return "Limiter";
-        default:                              return "Unknown Node";
+        case MixNodeType::kAudioIn:           return juce::String (u8"音频输入");
+        case MixNodeType::kMidiIn:            return juce::String (u8"MIDI 输入");
+        case MixNodeType::kTrackAudioOut:     return juce::String (u8"轨道输出");
+        case MixNodeType::kPluginFX:          return juce::String (u8"插件");
+        case MixNodeType::kPluginInstrument:  return juce::String (u8"乐器插件");
+        case MixNodeType::kBroadcastSender:   return juce::String (u8"广播发送");
+        case MixNodeType::kBroadcastReceiver: return juce::String (u8"广播接收");
+        case MixNodeType::kGroupAudioIn:      return juce::String (u8"编组输入");
+        case MixNodeType::kGroupAudioOut:     return juce::String (u8"编组输出");
+        case MixNodeType::kCombine:           return juce::String (u8"声道合并");
+        case MixNodeType::kSplit:             return juce::String (u8"声道拆分");
+        case MixNodeType::kCrossover:         return juce::String (u8"分频");
+        case MixNodeType::kSwap:              return juce::String (u8"交换左右");
+        case MixNodeType::kMonoFold:          return juce::String (u8"合并单声道");
+        case MixNodeType::kVolumeLin:         return juce::String (u8"线性音量");
+        case MixNodeType::kVolumeDB:          return juce::String (u8"分贝音量");
+        case MixNodeType::kBalance:           return juce::String (u8"平衡");
+        case MixNodeType::kPan:               return juce::String (u8"声像");
+        case MixNodeType::kDelayMs:           return juce::String (u8"延迟（毫秒）");
+        case MixNodeType::kDelayBeats:        return juce::String (u8"延迟（拍）");
+        case MixNodeType::kMeter:             return juce::String (u8"电平表");
+        case MixNodeType::kProbe:             return juce::String (u8"探针");
+        case MixNodeType::kEnv:               return juce::String (u8"包络");
+        case MixNodeType::kPitch:             return juce::String (u8"音高");
+        case MixNodeType::kAudioInput:        return juce::String (u8"音频入口");
+        case MixNodeType::kAudioOutput:       return juce::String (u8"音频出口");
+        case MixNodeType::kFader:             return juce::String (u8"推子");
+        case MixNodeType::kPolarity:          return juce::String (u8"极性反转");
+        case MixNodeType::kHoldMs:            return juce::String (u8"暂存（毫秒）");
+        case MixNodeType::kHoldBeats:         return juce::String (u8"暂存（拍）");
+        case MixNodeType::kMidiTranspose:     return juce::String (u8"MIDI 移调");
+        case MixNodeType::kMidiNormalize:     return juce::String (u8"MIDI 归一化");
+        case MixNodeType::kMidiSender:        return juce::String (u8"MIDI 发送");
+        case MixNodeType::kMidiReceiver:      return juce::String (u8"MIDI 接收");
+        case MixNodeType::kEq:                return juce::String (u8"均衡器");
+        case MixNodeType::kCompressor:        return juce::String (u8"压缩器");
+        case MixNodeType::kReverb:            return juce::String (u8"混响");
+        case MixNodeType::kSampler:           return juce::String (u8"采样器");
+        case MixNodeType::kSf2:               return juce::String (u8"SF2 采样器");
+        case MixNodeType::kOsc3:              return juce::String (u8"三路振荡器");
+        case MixNodeType::kBitInvader:        return juce::String (u8"波表合成器");
+        case MixNodeType::kLimiter:           return juce::String (u8"限幅器");
+        default:                              return juce::String (u8"未知节点");
     }
+}
+}
+
+juce::String MixNodeTypeName (MixNodeType type)
+{
+    return BuiltinNodeName (type);
 }
 
 juce::String MixNodeTypeDefaultTitle (MixNodeType type)
 {
-    switch (type)
-    {
-        case MixNodeType::kAudioIn:           return "Audio In";
-        case MixNodeType::kMidiIn:            return "Midi In";
-        case MixNodeType::kTrackAudioOut:     return "Track Out";
-        case MixNodeType::kPluginFX:          return "Plugin FX";
-        case MixNodeType::kPluginInstrument:  return "Plugin Instrument";
-        case MixNodeType::kBroadcastSender:   return "Broadcast Sender";
-        case MixNodeType::kBroadcastReceiver: return "Broadcast Receiver";
-        case MixNodeType::kGroupAudioIn:      return "Group Audio In";
-        case MixNodeType::kGroupAudioOut:     return "Group Audio Out";
-        case MixNodeType::kCombine:           return "com";
-        case MixNodeType::kSplit:             return "sep";
-        case MixNodeType::kCrossover:         return "spl";
-        case MixNodeType::kSwap:              return "chg";
-        case MixNodeType::kMonoFold:          return "mono";
-        case MixNodeType::kVolumeLin:         return "vol";
-        case MixNodeType::kVolumeDB:          return "vol";
-        case MixNodeType::kBalance:           return "bal";
-        case MixNodeType::kPan:               return "pan";
-        case MixNodeType::kDelayMs:           return "delay";
-        case MixNodeType::kDelayBeats:        return "delay";
-        case MixNodeType::kMeter:             return "meter";
-        case MixNodeType::kProbe:             return "probe";
-        case MixNodeType::kEnv:               return "env";
-        case MixNodeType::kPitch:             return "pitch";
-        case MixNodeType::kAudioInput:           return "a-in";
-        case MixNodeType::kAudioOutput:          return "a-out";
-        case MixNodeType::kFader:                return "Fader";
-        case MixNodeType::kPolarity:             return "inv";
-        case MixNodeType::kHoldMs:               return "hold";
-        case MixNodeType::kHoldBeats:            return "hold";
-        case MixNodeType::kMidiTranspose:        return "trans";
-        case MixNodeType::kMidiNormalize:        return "norm";
-        case MixNodeType::kMidiSender:           return "m-send";
-        case MixNodeType::kMidiReceiver:         return "m-recv";
-        // 第 145 轮（批次 1）：节点框宽度有限，标题保持短名。
-        case MixNodeType::kEq:                   return "EQ 3";
-        case MixNodeType::kCompressor:           return "Comp";
-        case MixNodeType::kReverb:               return "Reverb";
-        // 第 148 轮（批次 4）：内置采样器（默认标题 "Sampler"）。
-        case MixNodeType::kSampler:              return "Sampler";
-        // 第 153 轮：SF2 采样器（默认标题 "SF2"）。
-        case MixNodeType::kSf2:                  return "SF2";
-        // 第 154 轮：3x Osc（默认标题 "3xOsc"）。
-        case MixNodeType::kOsc3:                 return "3xOsc";
-        // 第 156 轮：Bit Invader（默认标题 "BitInvader"）。
-        case MixNodeType::kBitInvader:           return "bwave";
-        // 第 176 轮：内置限幅器（默认标题 "Limiter"）。
-        case MixNodeType::kLimiter:               return "Limiter";
-        default:                              return "Node";
-    }
+    return BuiltinNodeName (type);
 }
 
 juce::String PinDataTypeName (PinDataType type)
@@ -532,7 +485,7 @@ MixError ValidateConnectionTypes (PinDataType source_type, PinDataType dest_type
 }
 
 //==============================================================================
-// 按节点实例（含 com/spl 可调引脚数）创建标准引脚定义（第 12 轮）。
+// 按节点实例（含 com/spl 可调引脚数）创建标准引脚定义。
 std::vector<MixPin> CreatePinsForNode (const MixNode& node)
 {
     std::vector<MixPin> pins;
@@ -626,7 +579,7 @@ std::vector<MixPin> CreatePinsForNode (const MixNode& node)
             break;
 
         case MixNodeType::kSampler:
-            // 第 148 轮：内置采样器与 VST3 乐器同引脚布局 —— MIDI 输入（紫色）
+            // 内置采样器与 VST3 乐器同引脚布局 —— MIDI 输入（紫色）
             // + 立体声音频输出。没有音频输入引脚（采样来自文件，不吃输入信号）。
             add_pin (PinKind::kInput, PinDataType::kMidi, PinVisualType::kMidi, 0, 1);
             add_pin (PinKind::kOutput, PinDataType::kAudio, PinVisualType::kMainAudio, 0,
@@ -634,28 +587,28 @@ std::vector<MixPin> CreatePinsForNode (const MixNode& node)
             break;
 
         case MixNodeType::kSf2:
-            // 第 153 轮：SF2 采样器与采样器同布局（MIDI 入 / 立体声出）。
+            // SF2 采样器与采样器同布局（MIDI 入 / 立体声出）。
             add_pin (PinKind::kInput, PinDataType::kMidi, PinVisualType::kMidi, 0, 1);
             add_pin (PinKind::kOutput, PinDataType::kAudio, PinVisualType::kMainAudio, 0,
                      kAudioChannelsPerPin);
             break;
 
         case MixNodeType::kOsc3:
-            // 第 154 轮：3x Osc 与采样器/插件乐器同布局（MIDI 入 / 立体声出）。
+            // 3x Osc 与采样器/插件乐器同布局（MIDI 入 / 立体声出）。
             add_pin (PinKind::kInput, PinDataType::kMidi, PinVisualType::kMidi, 0, 1);
             add_pin (PinKind::kOutput, PinDataType::kAudio, PinVisualType::kMainAudio, 0,
                      kAudioChannelsPerPin);
             break;
 
         case MixNodeType::kBitInvader:
-            // 第 156 轮：Bit Invader 与其它内置乐器同布局（MIDI 入 / 立体声出）。
+            // Bit Invader 与其它内置乐器同布局（MIDI 入 / 立体声出）。
             add_pin (PinKind::kInput, PinDataType::kMidi, PinVisualType::kMidi, 0, 1);
             add_pin (PinKind::kOutput, PinDataType::kAudio, PinVisualType::kMainAudio, 0,
                      kAudioChannelsPerPin);
             break;
 
         //======================================================================
-        // 第 112 轮：MIDI 事件节点。引脚必须是 PinDataType::kMidi ——
+        // MIDI 事件节点。引脚必须是 PinDataType::kMidi ——
         // 落到 default 会拿到立体声音频引脚，MIDI 连线就永远建不起来。
         // 收发器的引脚类型跟广播源一致（sender 只有输入，receiver 只有输出）。
         //======================================================================

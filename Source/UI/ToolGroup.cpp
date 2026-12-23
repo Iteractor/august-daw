@@ -1,6 +1,6 @@
 #include "ToolGroup.h"
 #include "UiAnim.h"
-#include "UI/Theme.h"   // 第 144 轮：配色统一后用到主题槽位
+#include "UI/Theme.h"   // 配色统一后用到主题槽位
 
 namespace august {
 
@@ -9,7 +9,7 @@ void ToolGroup::Init (juce::Button* header, const juce::String& name,
 {
     _header = header;
     _name = name;
-    // 第 83 轮 A2：组头文字里的小白点 / 箭头装饰一律去掉 —— 显示名只留纯组名。
+    // A2：组头文字里的小白点 / 箭头装饰一律去掉 —— 显示名只留纯组名。
     // 宿主万一传了带前缀的名字，这里也统一清洗（所有组头共用同一入口）。
     _display = display.trim();
     for (const auto& deco : { juce::String (u8"• "), juce::String (u8"· "),
@@ -19,7 +19,7 @@ void ToolGroup::Init (juce::Button* header, const juce::String& name,
             _display = _display.substring (deco.length()).trim();
     _expanded = expanded;
 
-    // 第 83 轮 A18：窄窗口放不下时用这颗「⋮」把被藏起来的按钮列进菜单。
+    // A18：窄窗口放不下时用这颗「⋮」把被藏起来的按钮列进菜单。
     _overflow_button.setButtonText (juce::String (u8"⋮"));
     _overflow_button.setTooltip (juce::String (u8"这一组放不下的按钮都在这里"));
     _overflow_button.setWantsKeyboardFocus (false);
@@ -50,7 +50,7 @@ void ToolGroup::SetExpanded (bool expanded, bool notify)
 
     // 收起：立刻隐藏（让位要快，用户是在腾地方）。
     // 展开：先让宿主重排（OnExpandedChanged -> resized -> LayoutIn 把子控件摆好），
-    //       再对每个子控件做「淡入 + 左移 6px」——这才是"东西滑出来了"的观感。
+    // 再对每个子控件做「淡入 + 左移 6px」——这才是"东西滑出来了"的观感。
     if (! _expanded)
     {
         for (const auto& e : _entries)
@@ -73,19 +73,19 @@ void ToolGroup::UpdateHeader()
 {
     if (_header == nullptr)
         return;
-    // 第 83 轮 A2：所有组头都不再画 ▾/▸/• 这类装饰，按钮文字就是纯组名。
+    // A2：所有组头都不再画 ▾/▸/• 这类装饰，按钮文字就是纯组名。
     // 折叠状态仍靠「子控件是否可见」+ 头部 tooltip（点击展开/收起）表达。
     _header->setButtonText (_display);
 }
 
-// 第 83 轮 A18：展开但放不下时，本组只占「组头 + ⋮」这一小块。
+// A18：展开但放不下时，本组只占「组头 + ⋮」这一小块。
 int ToolGroup::GetCollapsedWidth() const noexcept
 {
     const int header_width = kHeaderBase + (int) _display.length() * kHeaderUnit;
     return header_width + (_expanded ? kOverflowWidth : 0);
 }
 
-// 第 83 轮 A18：空间不够时被隐藏的子控件不再"凭空消失"，全部列进弹出菜单。
+// A18：空间不够时被隐藏的子控件不再"凭空消失"，全部列进弹出菜单。
 void ToolGroup::ShowOverflowMenu()
 {
     juce::PopupMenu menu;
@@ -106,7 +106,9 @@ void ToolGroup::ShowOverflowMenu()
     }
 
     // 菜单回调里不同步销毁 / 触发组件动作：结果统一推到下一次消息循环。
-    menu.showMenuAsync (juce::PopupMenu::Options(), [this] (int result)
+    juce::Component* menu_target = _header != nullptr ? _header
+        : (! _entries.empty() ? _entries.front().child : nullptr);
+    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (menu_target), [this] (int result)
     {
         if (result <= 0 || result > (int) _entries.size())
             return;
@@ -155,7 +157,7 @@ int ToolGroup::LayoutIn (juce::Component& host, juce::Rectangle<int> area)
 {
     const int header_width = kHeaderBase + (int) _display.length() * kHeaderUnit;
     const bool fits = area.getWidth() >= GetPreferredWidth();
-    // 第 83 轮 A18：只有「展开 + 空间不足」才算被挤掉，才需要溢出菜单。
+    // A18：只有「展开 + 空间不足」才算被挤掉，才需要溢出菜单。
     const bool need_overflow = _expanded && ! fits;
 
     // 溢出按钮按值挂在 ToolGroup 上，只 addAndMakeVisible 一次；
