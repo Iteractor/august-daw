@@ -74,7 +74,7 @@ CMakeLists.txt     构建配置
 
 - 仅提供 Windows 构建配置（源码主体为跨平台 JUCE 代码，其他平台未验证）。
 - 公开源代码仓库不包含 `docs/` 文档与界面截图；从源码构建后程序仍会尝试从可执行文件旁的 `docs/` 读取说明书，找不到时显示内置的最小说明。
-- AU（Audio Units）是 macOS 专用的插件格式，Windows 上不存在可加载的 AU 插件，因此本 Windows 版不支持 AU；当前支持的第三方插件格式为 VST3 与 CLAP（VST2 需自行开启构建开关）。
+- 当前支持的第三方插件格式为 VST3 与 CLAP（VST2 需自行开启构建开关）。
 - CLAP 插件会从标准目录（`C:\Program Files\Common Files\CLAP`、用户目录等）和自定义扫描目录里自动发现 `.clap` 文件，也可以在节点图里直接拖入 `.clap` 文件加载。
 - 默认构建不支持 VST2：未随仓库分发 VST2 SDK，软件界面中也不显示任何 VST2 入口或文案。如自行取得 Steinberg 许可与 SDK 头，可用 CMake 选项 `-DAUGUST_ENABLE_VST2=ON -DAUGUST_VST2_SDK_DIR=<SDK 目录>` 启用 VST2 构建（说明见 `Source/BuildFeatures.h`），届时节点图菜单会单独出现「加载 VST2 插件…」。VST3 插件需要用户自行安装并拥有相应授权。
 - 导出 MP3 需要本机有 LAME 编码器：本仓库不分发 `lame.exe`。可自行下载 LAME，把 `lame.exe` 放到程序所在目录或加入系统 PATH，也可以在第一次导出 MP3 时通过文件选择框指定（软件会记住位置）。MP3 导入/播放不需要 LAME（内置解码器已启用）。

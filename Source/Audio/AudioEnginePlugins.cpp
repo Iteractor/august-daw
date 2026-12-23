@@ -769,7 +769,7 @@ std::unique_ptr<juce::AudioProcessor> AudioEngine::CreatePluginInstanceFromInfo 
     }
     else if (info.format.isNotEmpty() && ! info.identifier.isEmpty())
     {
-        // 非 VST3（如 AU 等格式）：仅当保存的 UID 非 0 时校验；UID 为 0 的旧文件
+        // 非 VST3 格式：仅当保存的 UID 非 0 时校验；UID 为 0 的旧文件
         // 直接尝试按描述加载（无法精确校验，失败即置灰）。
     }
 
